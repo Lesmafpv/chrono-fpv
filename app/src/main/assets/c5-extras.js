@@ -152,6 +152,10 @@
     '.c5x-beta{flex:0 0 auto;font:700 9px/1 var(--mono,monospace);letter-spacing:.08em;padding:3px 5px;border-radius:5px;border:1px solid var(--accent);color:var(--accent);margin-left:6px;align-self:center}',
     '@media (max-width:400px){html[data-theme=oled] header .title{letter-spacing:.03em !important}}',
     '.c5x-betanote{margin:10px 0;padding:10px 12px;border-radius:10px;border:1px solid var(--accent);font-size:14px}',
+    '.c5x-updnew b{font-size:16px}.c5x-updnotes{margin:8px 0 0;white-space:pre-line;font-size:14px;color:var(--soft);max-height:220px;overflow:auto;overflow-wrap:anywhere}',
+    '.c5x-updbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 8px 8px 14px;margin:0 0 12px;background:var(--panel2);color:var(--text);border:1px solid var(--accent);border-radius:14px;font-size:15px}.c5x-updbar[hidden]{display:none}',
+    '.c5x-updbar>span{flex:1;min-width:0}.c5x-updbar button{min-height:44px;padding:0 14px;white-space:nowrap}body.c5x-running .c5x-updbar,body.c5x-big.c5x-running .c5x-updbar{display:none}',
+    '#c5xTabs button.c5x-dot{position:relative}#c5xTabs button.c5x-dot::after{content:"";position:absolute;top:8px;left:calc(50% + 9px);width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg,#000)}',
     '.c5x-stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px;text-align:center}',
     '.c5x-stat div{background:var(--panel2);border-radius:8px;padding:8px 4px}.c5x-stat b{display:block;font:600 20px var(--mono);color:var(--text)}',
     '.c5x-stat span{font-size:12px;color:var(--muted)}',
@@ -2110,15 +2114,148 @@
         var h0 = history();
         return h0.length + " session" + (h0.length > 1 ? "s" : "") + " · " + registry().length + L(" pilote", " pilot") + (registry().length > 1 ? "s" : "") + " · " + drones().length + " drone" + (drones().length > 1 ? "s" : "");
       case "about":
-        return "Chrono FPV " + versionLabel();
+        return "Chrono FPV " + versionLabel() + (updHasNews() && upd.info ? L(" · mise à jour ", " · update ") + updVer(upd.info.version) + L(" disponible", " available") : "");
     }
     return "";
   }
   function THEMES_L() { return window.C5LANG === "en" ? { neon: "Neon", oled: "OLED", osd: "OSD", soleil: "Sunlight", classique: "Classic" } : THEMES; }
   function appVersion() { try { return (N && N.appVersion && N.appVersion()) || ""; } catch (e) { return ""; } }
-  // « 1.0-beta » s'affiche « 1.0 bêta » (ou « 1.0 beta » en anglais).
-  function versionLabel() { return appVersion().replace(/-beta$/i, L(" bêta", " beta")); }
-  function isBeta() { return /-beta$/i.test(appVersion()); }
+  // « 1.0-beta2 » s'affiche « 1.0 bêta 2 » (ou « 1.0 beta 2 » en anglais).
+  function versionLabel() {
+    var v = appVersion();
+    if (window.C5Update && C5Update.parse(v)) return C5Update.label(v, window.C5LANG === "en");
+    return v.replace(/-beta(\d*)$/i, function (m, n) { return L(" bêta", " beta") + (n && n !== "1" ? " " + n : ""); });
+  }
+  function isBeta() { return /-beta\d*$/i.test(appVersion()); }
+
+  // ---- mises à jour de l'appli (1.0 bêta 2) ----------------------------------------------------
+  // L'appli native lit les releases GitHub du projet ; c5-update.js choisit la version à proposer.
+  // Jamais de téléchargement sans un appui, jamais d'installation pendant une course ; Android
+  // demande toujours une confirmation finale (appli hors magasin).
+  var upd = { state: "idle", info: null, done: 0, total: 0, msg: "", manual: false };
+  function updSupported() { return !!(N && N.updateCheck && window.C5Update); }
+  function updAuto() { return prefs.updAuto !== false; }
+  function updBetas() { return typeof prefs.updBeta === "boolean" ? prefs.updBeta : isBeta(); }
+  function updRunning() { return document.body.classList.contains("c5x-running"); }
+  function updCheck(manual) {
+    if (!updSupported() || upd.state === "checking" || upd.state === "downloading") return;
+    upd.state = "checking"; upd.manual = !!manual; upd.msg = "";
+    updRender();
+    try { N.updateCheck(); } catch (e) { upd.state = "error"; upd.msg = String(e && e.message || e); updRender(); }
+  }
+  function updStartup() {
+    if (!updSupported()) return;
+    try { var rv = N.updateReady && N.updateReady(); if (rv) { upd.state = "ready"; upd.info = { version: rv, title: "", notes: "", size: 0 }; } } catch (e) {}
+    if (upd.state === "idle" && C5Update.due(prefs.updLast || 0, Date.now(), updAuto())) updCheck(false);
+    updRender();
+  }
+  function updateEvent(o) {
+    if (!o) return;
+    if (o.t === "check") {
+      prefs.updLast = Date.now(); savePrefs();
+      if (!o.ok) { upd.state = "error"; upd.msg = o.msg || ""; if (upd.manual) toast(L("Vérification impossible (pas de connexion ?)", "Couldn't check (no connection?)"), 3000, "warn"); }
+      else {
+        var info = C5Update.pick(o.releases, appVersion(), updBetas());
+        if (upd.state !== "ready" || info) { upd.info = info; upd.state = info ? "avail" : "none"; }
+        if (upd.manual && !info) toast(L("Chrono FPV est à jour ✓", "Chrono FPV is up to date ✓"), 2400);
+      }
+    } else if (o.t === "progress") { upd.state = "downloading"; upd.done = o.done || 0; upd.total = o.total || (upd.info && upd.info.size) || 0; }
+    else if (o.t === "ready") { upd.state = "ready"; if (upd.info && o.version) upd.info.version = o.version; toast(L("Mise à jour téléchargée et vérifiée", "Update downloaded and verified"), 2600); }
+    else if (o.t === "permission") { upd.state = "perm"; }
+    else if (o.t === "denied") { upd.state = "ready"; toast(L("Autorisation refusée : l'installation n'a pas été lancée", "Permission refused: the install wasn't started"), 4000, "warn"); }
+    else if (o.t === "installing") { upd.state = "ready"; }
+    else if (o.t === "error") {
+      var why = {
+        cancel: L("Téléchargement annulé.", "Download cancelled."),
+        network: L("Téléchargement interrompu. Vérifie ta connexion et réessaie.", "Download interrupted. Check your connection and try again."),
+        signature: L("Fichier refusé : il n'est pas signé par l'auteur de Chrono FPV.", "File refused: it isn't signed by the author of Chrono FPV."),
+        "package": L("Fichier refusé : ce n'est pas Chrono FPV.", "File refused: it isn't Chrono FPV."),
+        older: L("Fichier refusé : il n'est pas plus récent que ta version.", "File refused: it isn't newer than your version."),
+        invalid: L("Fichier refusé : APK illisible.", "File refused: unreadable APK."),
+        url: L("Lien de téléchargement refusé.", "Download link refused."),
+        missing: L("Le fichier téléchargé n'est plus là : télécharge-le à nouveau.", "The downloaded file is gone: download it again."),
+      }[o.code] || L("Échec : ", "Failed: ") + (o.msg || o.code || "");
+      upd.state = o.code === "cancel" || o.code === "missing" ? (upd.info ? "avail" : "idle") : "fail";
+      upd.msg = why;
+      if (o.code !== "cancel") toast(why, 4500, "bad");
+    }
+    updRender();
+  }
+  function updMB(b) { return b > 0 ? nb1(b / 1048576) + L(" Mo", " MB") : ""; }
+  function updVer(v) { return C5Update.label(v, window.C5LANG === "en"); }
+  function updSectionHtml() {
+    if (!updSupported()) return muted(L("Les mises à jour automatiques fonctionnent dans l'appli Android.", "Automatic updates work in the Android app."), 0);
+    var i = upd.info, h = "", st = upd.state, busy = st === "checking" || st === "downloading";
+    if (st === "avail" || st === "downloading" || st === "ready" || st === "perm" || (st === "fail" && i)) {
+      h += '<div class="c5x-updnew"><b>' + L("Nouvelle version : ", "New version: ") + esc(i ? updVer(i.version) : "") + "</b>" +
+        (i && i.prerelease ? ' <span class="c5x-badge">' + L("bêta", "beta") + "</span>" : "") +
+        (i && i.notes ? '<p class="c5x-updnotes">' + esc(C5Update.plainNotes(i.notes, 700)) + "</p>" : "") + "</div>";
+      if (st === "downloading") {
+        var pc = upd.total ? Math.round(100 * upd.done / upd.total) : 0;
+        h += '<div class="c5x-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '"><i style="width:' + pc + '%"></i></div>' +
+          '<p class="muted" style="margin:6px 0 0">' + L("Téléchargement… ", "Downloading… ") + pc + " % · " + updMB(upd.done) + (upd.total ? " / " + updMB(upd.total) : "") + "</p>" +
+          '<button class="ghost" id="c5xUpdCancel" style="width:100%;margin-top:8px">' + L("Annuler", "Cancel") + "</button>";
+      } else if (st === "ready" || st === "perm") {
+        h += (st === "perm" ? '<p class="c5x-betanote">' + L("Android demande d'autoriser Chrono FPV à installer des applis : active l'option puis reviens ici, l'installation se lance.", "Android asks you to allow Chrono FPV to install apps: turn it on then come back here, the install starts.") + "</p>" : "") +
+          '<button class="primary" id="c5xUpdInstall" style="width:100%;margin-top:10px"' + (updRunning() ? " disabled" : "") + ">" + L("Installer la mise à jour", "Install the update") + "</button>" +
+          muted(updRunning() ? L("Termine la course avant d'installer.", "Finish the race before installing.")
+            : L("Android affiche ensuite « Mettre à jour » : un appui suffit. Ton historique, tes pilotes et tes réglages sont conservés.", "Android then shows \"Update\": one tap is enough. Your history, pilots and settings are kept."), 6);
+      } else {
+        h += '<button class="primary" id="c5xUpdGet" style="width:100%;margin-top:10px">' + L("Mettre à jour", "Update") + "</button>" +
+          (st === "fail" && upd.msg ? '<p style="margin:6px 0 0;color:var(--bad)">' + esc(upd.msg) + "</p>" : "") +
+          muted((i && i.size ? updMB(i.size) + " · " : "") + L("Le fichier vient des releases GitHub de Chrono FPV. Il est vérifié (même signature que ton appli) avant l'installation.", "The file comes from Chrono FPV's GitHub releases. It's checked (same signature as your app) before installing."), 6);
+      }
+    } else {
+      var last = prefs.updLast ? new Date(prefs.updLast) : null;
+      h += '<div class="c5x-kvs"><div class="c5x-kv"><span>' + L("État", "Status") + "</span><b" + (st === "none" ? ' class="ok"' : st === "error" ? ' class="warn"' : "") + ">" +
+        (st === "checking" ? L("Vérification…", "Checking…") : st === "none" ? L("À jour ✓", "Up to date ✓") : st === "error" ? L("Vérification impossible", "Couldn't check") : st === "fail" ? L("Échec", "Failed") : "–") + "</b></div>" +
+        '<div class="c5x-kv"><span>' + L("Dernière vérification", "Last check") + "</span><b>" + (last ? esc(last.toLocaleDateString() + " " + last.toLocaleTimeString().slice(0, 5)) : "–") + "</b></div></div>" +
+        (st === "fail" && upd.msg ? '<p style="margin:6px 0 0;color:var(--bad)">' + esc(upd.msg) + "</p>" : "");
+    }
+    h += '<button class="ghost" id="c5xUpdCheck" style="width:100%;margin-top:10px"' + (busy ? " disabled" : "") + ">" + L("Vérifier maintenant", "Check now") + "</button>" +
+      '<label class="check" style="margin-top:10px"><input type="checkbox" id="c5xUpdAuto"' + (updAuto() ? " checked" : "") + ">" + L("Vérifier automatiquement (une fois par jour, au démarrage)", "Check automatically (once a day, at start-up)") + "</label>" +
+      '<label class="check"><input type="checkbox" id="c5xUpdBeta"' + (updBetas() ? " checked" : "") + ">" + L("Recevoir aussi les versions bêta", "Also get beta versions") + "</label>" +
+      muted(L("Seule la liste des versions est lue sur GitHub ; aucune donnée personnelle n'est envoyée.", "Only the list of versions is read from GitHub; no personal data is sent."), 6);
+    return h;
+  }
+  function updBind() {
+    var el = $("c5xUpd"); if (!el) return;
+    var b = $("c5xUpdCheck"); if (b) b.onclick = function () { updCheck(true); };
+    b = $("c5xUpdGet"); if (b) b.onclick = function () {
+      if (!upd.info) return;
+      upd.state = "downloading"; upd.done = 0; upd.total = upd.info.size || 0; upd.msg = ""; updRender();
+      N.updateDownload(upd.info.url);
+    };
+    b = $("c5xUpdCancel"); if (b) b.onclick = function () { N.updateCancel(); };
+    b = $("c5xUpdInstall"); if (b) b.onclick = function () { if (!updRunning()) N.updateInstall(); };
+    b = $("c5xUpdAuto"); if (b) b.onchange = function () { prefs.updAuto = this.checked; savePrefs(); };
+    b = $("c5xUpdBeta"); if (b) b.onchange = function () { prefs.updBeta = this.checked; savePrefs(); upd.state = "idle"; upd.info = null; updCheck(true); };
+  }
+  function updHasNews() { return upd.state === "avail" || upd.state === "ready" || upd.state === "perm" || upd.state === "downloading"; }
+  function updRender() {
+    var el = $("c5xUpd");
+    if (el) { el.innerHTML = updSectionHtml(); updBind(); }
+    var tab = document.querySelector('#c5xTabs button[data-tab="prefs"]');
+    if (tab) tab.classList.toggle("c5x-dot", updHasNews());
+    // carte discrète sur l'écran Chrono (jamais pendant une course), une fois par version
+    var bar = $("c5xUpdBar"), show = upd.state === "avail" && upd.info && prefs.updSnooze !== upd.info.version;
+    var host = $("scrSetup");
+    if (show && !bar && host) {
+      bar = document.createElement("div"); bar.id = "c5xUpdBar"; bar.className = "c5x-updbar"; bar.setAttribute("role", "status");
+      host.insertBefore(bar, host.firstChild);
+    }
+    if (bar) {
+      bar.hidden = !show;
+      if (show) {
+        bar.innerHTML = '<span>' + L("Nouvelle version ", "New version ") + "<b>" + esc(updVer(upd.info.version)) + "</b></span>" +
+          '<button class="primary" id="c5xUpdSee">' + L("Voir", "View") + '</button><button class="ghost" id="c5xUpdLater" aria-label="' + L("Plus tard", "Later") + '">' + L("Plus tard", "Later") + "</button>";
+        $("c5xUpdSee").onclick = function () { openCat("about"); };
+        $("c5xUpdLater").onclick = function () { prefs.updSnooze = upd.info.version; savePrefs(); updRender(); };
+      }
+    }
+    var st = document.querySelector('.c5x-cat[data-cat="about"] .st');
+    if (st) st.textContent = catStatus("about");
+  }
 
   // Récepteur : version du firmware lue dans les réponses texte de la C5 (« … firmware 1.3.0 … »).
   var rx = { hooked: false, fw: null, line: null };
@@ -2370,7 +2507,8 @@
           '<details class="c5x-more"><summary>' + L("Voir les boîtiers (2)", "Show the cases (2)") + "</summary>" +
           boxCard("boitier-waveshare-seule") + boxCard("boitier-2-cartes") + boxHelp() + "</details>");
       case "data": return '<div id="c5xBk"></div>';
-      case "about": return sec(L("L'application", "The app"), '<div class="c5x-kvs">' +
+      case "about": return sec(L("Mises à jour", "Updates"), '<div id="c5xUpd">' + updSectionHtml() + "</div>") +
+        sec(L("L'application", "The app"), '<div class="c5x-kvs">' +
           '<div class="c5x-kv"><span>' + L("Application", "App") + "</span><b>Chrono FPV</b></div>" +
           '<div class="c5x-kv"><span>Version</span><b>' + esc(versionLabel() || "–") + "</b></div>" +
           '<div class="c5x-kv"><span>' + L("Récepteur", "Receiver") + "</span><b>FPVGate C5MK" + (rx.fw ? " " + esc(rx.fw) : "") + "</b></div></div>" +
@@ -2554,6 +2692,7 @@
     } else if (id === "about") {
       $("c5xSrcXiao").onclick = function () { if (N && N.flashSaveSource) N.flashSaveSource(); };
       $("c5xGoNotice").onclick = function () { osdView = "notice"; openCat("osd"); };
+      updBind();
     }
   }
   function keyRender() {
@@ -2696,6 +2835,7 @@
     $("c5xPrefsBack").onclick = function () { if (!backToHub()) closePanels(); };
     initHosts();   // pilotes, sensibilité, temps minimum, voix, calibration : vers les Réglages
     setTimeout(fwInit, 600);   // dernière version officielle (API FPVGate) pour le bandeau firmware
+    setTimeout(updStartup, 2500);   // nouvelle version de l'appli sur GitHub ? (au plus 1 fois par jour)
     try { migrateOnce(); } catch (e) { console.error(e); }   // une seule fois, copie de l'historique avant
     syncRegistry();
     setTimeout(checkRecovery, 300);   // session interrompue ?
@@ -2833,6 +2973,7 @@
     pref: function (k) { return prefs[k]; },
     live: { save: liveSave, clear: liveClear },
     backupEvent: backupEvent,
+    updateEvent: updateEvent,
     rxBegin: rxBegin, rxEnd: rxEnd, rxTick: rxTick,
     get rxLive() { return rxA; },
     toast: toast,

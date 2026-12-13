@@ -1,4 +1,4 @@
-# Chrono FPV — version 1.0 bêta
+# Chrono FPV — version 1.0 bêta 2
 
 **🇫🇷 Français** · [🇬🇧 English below](#english) · 🌐 [Site / Website](https://lesmafpv.github.io/chrono-fpv/)
 
@@ -44,7 +44,17 @@ Fais d'abord *Réglages › Sauvegarde et restauration › Enregistrer le fichie
 ```
 36:31:5D:00:9F:28:94:97:90:71:7B:10:2D:C5:91:9B:06:F1:29:A4:A6:5C:05:4C:79:5F:13:ED:8D:EE:FF:A2
 ```
-(`apksigner verify --print-certs Chrono-FPV-1.0-beta.apk`)
+(`apksigner verify --print-certs Chrono-FPV-1.0-beta2.apk`)
+
+### Mises à jour
+
+Depuis la 1.0 bêta 2, l'appli vérifie une fois par jour s'il existe une nouvelle version dans les [Releases](../../releases).
+Si oui, une carte « Nouvelle version » s'affiche : *Voir › Mettre à jour*, puis Android demande de confirmer d'un appui.
+L'APK est vérifié avant l'installation (même signature que l'appli installée) et tes données sont conservées.
+Tout se règle dans *Réglages › À propos et support › Mises à jour* : vérification automatique, versions bêta, « Vérifier maintenant ».
+Seule la liste des versions est lue sur GitHub ; le chrono lui-même fonctionne toujours sans internet.
+
+**Si tu as la 1.0 bêta (la toute première)** : installe la 1.0 bêta 2 une fois à la main, par-dessus (même signature, données conservées).
 
 ## Prochainement
 
@@ -75,7 +85,7 @@ Voir [LICENSE](LICENSE).
 
 <a id="english"></a>
 
-# Chrono FPV — version 1.0 beta
+# Chrono FPV — version 1.0 beta 2
 
 **🇬🇧 English** · [🇫🇷 Français plus haut](#chrono-fpv--version-10-bêta)
 
@@ -114,6 +124,16 @@ First use *Settings › Backup and restore › Save the file…*, uninstall the 
 ```
 36:31:5D:00:9F:28:94:97:90:71:7B:10:2D:C5:91:9B:06:F1:29:A4:A6:5C:05:4C:79:5F:13:ED:8D:EE:FF:A2
 ```
+
+### Updates
+
+Since 1.0 beta 2, the app checks once a day for a new version in the [Releases](../../releases).
+If there is one, a "New version" card appears: *View › Update*, then Android asks you to confirm with one tap.
+The APK is checked before installing (same signature as the installed app) and your data is kept.
+Everything is in *Settings › About and support › Updates*: automatic check, beta versions, "Check now".
+Only the list of versions is read from GitHub; the timer itself still works without internet.
+
+**If you have 1.0 beta (the very first one)**: install 1.0 beta 2 once by hand, over it (same signature, data kept).
 
 ## Coming next
 

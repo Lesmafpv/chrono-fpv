@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var usb: UsbBridge
     private lateinit var flasher: FirmwareFlasher
+    private lateinit var updater: AppUpdater
     private lateinit var diagPanel: View
     private lateinit var diagText: TextView
     private val ui = Handler(Looper.getMainLooper())
@@ -86,6 +87,7 @@ class MainActivity : Activity() {
         usb.register()
         flasher = FirmwareFlasher(this, usb, ::runJs)
         flasher.register()
+        updater = AppUpdater(this) { o -> runJs("window.C5X && C5X.updateEvent && C5X.updateEvent(" + o + ")") }
         initTts()
 
         val root = FrameLayout(this)
@@ -150,6 +152,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         web.onResume()
+        if (::updater.isInitialized) updater.onResume()
     }
 
     override fun onPause() {
@@ -350,6 +353,12 @@ class MainActivity : Activity() {
         @JavascriptInterface fun flashSaveSource() = saveAsset("firmwares/pont-xiao-s3-source.zip", "application/zip")
         // Boîtiers à imprimer (STL dans un ZIP) : Téléchargements, ou partage (Drive, mail, Quick Share…) vers le PC.
         @JavascriptInterface fun appVersion(): String = version
+        @JavascriptInterface fun updateCheck() = updater.check()
+        @JavascriptInterface fun updateDownload(url: String) = updater.download(url)
+        @JavascriptInterface fun updateCancel() = updater.cancel()
+        @JavascriptInterface fun updateInstall() { ui.post { updater.install() } }
+        @JavascriptInterface fun updateReady(): String = updater.ready()
+        @JavascriptInterface fun updateBusy(): Boolean = updater.busy
         @JavascriptInterface fun saveBox(name: String) { if (name in BOXES) saveAsset("boitiers/$name.zip", "application/zip") }
         @JavascriptInterface fun shareBox(name: String) { if (name in BOXES) shareAsset("boitiers/$name.zip", "application/zip") }
     }
