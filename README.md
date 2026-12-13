@@ -1,6 +1,6 @@
 # Chrono FPV — version 1.0 bêta
 
-**🇫🇷 Français** · [🇬🇧 English below](#english)
+**🇫🇷 Français** · [🇬🇧 English below](#english) · 🌐 [Site / Website](https://lesmafpv.github.io/chrono-fpv/)
 
 Application Android **gratuite et non officielle** pour le récepteur de chronométrage FPV **FPVGate C5MK**.
 Branche le récepteur sur ton téléphone en USB-C : Chrono FPV compte tes tours, anime tes courses, suit ta progression et te coache. Tout fonctionne sur le téléphone, sans internet, sans compte et sans abonnement.
