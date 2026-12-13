@@ -1,0 +1,2846 @@
+// FPVGate C5MK - options de l'appli Android : thème, couleur d'accent, voix
+// française, grand chrono, historique des sessions.
+// Chargé dans <head>, après c5-android-shim.js et avant le script du chronomètre.
+(function () {
+  "use strict";
+  var N = window.C5Native || null;
+  var PREF_KEY = "c5x.prefs", HIST_KEY = "c5x.history", HIST_MAX = 300;
+
+  var ACCENTS = {
+    vert:      { label: "Vert",      c: "#3dff8f" },
+    lime:      { label: "Lime",      c: "#c6ff3d" },
+    turquoise: { label: "Turquoise", c: "#1de9b6" },
+    cyan:      { label: "Cyan",      c: "#46d9ff" },
+    bleu:      { label: "Bleu",      c: "#4f9dff" },
+    violet:    { label: "Violet",    c: "#a66bff" },
+    lavande:   { label: "Lavande",   c: "#c9a7ff" },
+    magenta:   { label: "Magenta",   c: "#f040e0" },
+    rose:      { label: "Rose",      c: "#ff4f9a" },
+    rouge:     { label: "Rouge",     c: "#ff4d5e" },
+    orange:    { label: "Orange",    c: "#ff6a1f" },
+    ambre:     { label: "Ambre",     c: "#ffb000" },
+    jaune:     { label: "Jaune",     c: "#ffd21f" },
+  };
+  var THEMES = { neon: "Néon", oled: "OLED", osd: "OSD", soleil: "Plein soleil", classique: "Classique" };
+  var THEME_HINT = {
+    neon: "Noir profond, accent néon, chiffres façon tableau de bord.",
+    osd: "Inspiré de l'OSD des lunettes : police monospace, crochets d'angle, cyan.",
+    soleil: "Fond blanc, noir épais, très gros chiffres : pour lire l'écran dehors.",
+    classique: "Le look d'origine de la page FPVGate.",
+    oled: "Noir pur pour les écrans OLED : très lisible la nuit et plus économe en batterie. Chiffres façon chrono de course.",
+  };
+  var THEME_ACCENT = { neon: "#3dff8f", oled: "#2f8bff", osd: "#46d9ff", soleil: "#ff6a1f" };
+  var BAR = { neon: "#07080a", oled: "#000000", osd: "#0a0f14", soleil: "#ffffff", classique: "#14161a" };
+
+  function loadJson(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function saveJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  var prefs = Object.assign({ theme: "neon", accent: "auto", voiceLang: "fr", voiceRate: 1.1, bigClock: false }, loadJson(PREF_KEY, {}));
+  function savePrefs() { saveJson(PREF_KEY, prefs); }
+  // Réglages des versions 1.1 à 1.3.
+  if (prefs.theme === "sombre") prefs.theme = "classique";
+  if (prefs.theme === "clair") prefs.theme = "soleil";
+  if (!THEMES[prefs.theme]) prefs.theme = "neon";
+  if (!ACCENTS[prefs.accent] && !(prefs.accent === "perso" && /^#[0-9a-f]{6}$/i.test(prefs.customAccent || ""))) prefs.accent = "auto";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  function fmt(s) {
+    if (s == null || !isFinite(s)) return "–";
+    if (s >= 60) { var m = Math.floor(s / 60); return m + ":" + (s - 60 * m).toFixed(2).padStart(5, "0"); }
+    return s.toFixed(2);
+  }
+
+  // ---- styles ------------------------------------------------------------------------
+  var css = [
+    '--bg:#000;--panel:#000;--panel2:#141414;--line:#ffffff;--line2:#ffffff;--text:#fff;--soft:#f2f2f2;--muted:#e6e6e6;--ok:#00ff6a;--warn:#ffd400;--bad:#ff4b4b}',
+    '--bg:#f4f5f7;--panel:#fff;--panel2:#eceef2;--line:#d5d9df;--line2:#b8bec7;--text:#14161a;--soft:#3d434c;--muted:#5a606a;--ok:#1d8a4e;--warn:#a86b00;--bad:#c23b2a}',
+    // Écrans ajoutés
+    '.c5x-top{display:flex;align-items:center;gap:10px}.c5x-top h1{flex:1;margin:0;font-size:24px}',
+    '.c5x-sw{display:flex;flex-wrap:wrap;gap:10px}',
+    '.c5x-sw button{width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;border:3px solid transparent}',
+    '.c5x-sw button.on{border-color:var(--text);box-shadow:0 0 0 2px var(--bg) inset}',
+    '.c5x-sw button,.c5x-perso{border-radius:50% !important;border:3px solid transparent !important}.c5x-sw button.on,.c5x-perso.on{border-color:var(--text) !important}',
+    '.c5x-perso{position:relative;width:48px;height:48px;border-radius:50%;border:3px solid transparent;display:grid;place-items:center;background:conic-gradient(#ff4d5e,#ffd21f,#3dff8f,#46d9ff,#a66bff,#f040e0,#ff4d5e);overflow:hidden}',
+    '.c5x-perso.on{border-color:var(--text)}',
+    '.c5x-perso input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}',
+    '.c5x-perso span{font-size:11px;font-weight:700;color:#0b0b0b;background:rgba(255,255,255,.85);padding:1px 4px;border-radius:4px;pointer-events:none}',
+    '.c5x-opts{display:grid;gap:18px}.c5x-opts h2{margin-bottom:8px}',
+    // Titres des réglages : bandeau teinté de la couleur d'accent + barre à gauche, séparateur entre sections
+    '.c5x-opts>div>h2{display:block;margin:0 0 12px !important;padding:10px 12px;border-left:4px solid var(--accent-fill,var(--accent));border-radius:8px;' +
+      'background:color-mix(in srgb,var(--accent-fill,var(--accent)) 18%,transparent);color:var(--text) !important;font-size:14px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;line-height:1.25}',
+    '.c5x-opts>div+div{border-top:1px solid var(--line);padding-top:18px}',
+    '.c5x-opts label.check{display:flex;align-items:center;gap:10px;color:var(--soft);min-height:44px}',
+    '.c5x-opts input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent-fill)}',
+    '.c5x-opts input[type=range]{width:100%;accent-color:var(--accent-fill)}',
+    '#segMode{grid-auto-flow:row !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important}#segMode button{min-width:0;font-size:14px;padding:6px 4px}',
+    '.c5x-pf{display:grid;gap:8px;margin-bottom:10px}.c5x-up{color:var(--ok) !important}.c5x-down{color:var(--bad) !important}',
+    '.c5x-trk{padding:10px 0;border-top:1px solid var(--line)}.c5x-trk:first-of-type{border-top:0}.c5x-trk .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}',
+    '.c5x-trk-r{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.c5x-trk-r div{background:var(--panel2);border-radius:10px;padding:8px 10px;display:grid;gap:2px;min-width:0}',
+    '.c5x-trk-r span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:700}.c5x-trk-r b{font:700 22px var(--mono);color:var(--text)}.c5x-trk-r i{font-style:normal;font-size:12px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.c5x-q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.c5x-q label{display:grid;gap:6px;color:var(--soft);font-size:14px;min-width:0}.c5x-q select{min-width:0}',
+    '.c5x-list{display:grid;gap:6px}.c5x-item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.c5x-item>span{flex:1;min-width:0;overflow-wrap:anywhere}.c5x-item button{min-height:40px;padding:4px 10px;font-size:14px}',
+    '.c5x-sess{border-top:1px solid var(--line);padding:12px 0}.c5x-sess:first-child{border-top:0;padding-top:0}',
+    '.c5x-sess .h{display:flex;gap:8px;align-items:baseline}.c5x-sess .h b{flex:1}',
+    '.c5x-sess .del{min-height:40px;min-width:40px;padding:0 10px}',
+    '.c5x-p{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:15px;color:var(--soft);margin-top:4px}',
+    '.c5x-p .best{color:var(--ok);font-family:var(--mono)}',
+    '.c5x-laps{margin-top:8px}.c5x-chart{width:100%;height:auto;display:block}',
+    '.c5x-htabs{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 0}',
+    '.c5x-htabs button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:999px;font-size:14px;background:var(--panel2);border:1px solid var(--line);color:var(--soft)}',
+    '.c5x-htabs button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#0b0b0b);font-weight:700}',
+    '.c5x-flts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px}',
+    '.c5x-flt{display:grid;gap:3px;font-size:12px;color:var(--muted)}.c5x-flt select{width:100%;min-height:40px;font-size:14px}',
+    '.c5x-warn{color:var(--warn);font-size:13px;margin:6px 0;border-left:3px solid var(--warn);padding-left:8px}',
+    '.c5x-h3{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 6px}',
+    '.c5x-ov{border-top:1px solid var(--line);padding:12px 0}.c5x-ov .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.c5x-ov .h b{flex:1;font-size:17px}',
+    '.c5x-ovg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;margin:8px 0 4px}',
+    '.c5x-ovg div{display:grid;align-content:space-between}.c5x-ovg span{font-size:12px;color:var(--muted)}.c5x-ovg b{font-family:var(--mono);font-size:17px;font-variant-numeric:tabular-nums}.c5x-ovg b.gold{color:var(--gold,#ffc531)}',
+    '.c5x-ovn{font-size:13px;margin:4px 0 0}.c5x-spread{width:100%;height:28px;display:block}',
+    '.c5x-rel{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}.c5x-rel.low{border-color:var(--warn);color:var(--warn)}',
+    '.c5x-tag{font-size:11px;padding:1px 6px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}.c5x-tag.warn{border-color:var(--warn);color:var(--warn)}',
+    '.c5x-cmp{margin-top:10px}.c5x-cr{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) 62px;gap:6px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line)}',
+    '.c5x-cr span{font-size:13px;color:var(--muted)}.c5x-cr b{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:15px;overflow:hidden;text-overflow:ellipsis}',
+    '.c5x-cr b.win{color:var(--ok)}.c5x-cr i{font-style:normal;font-family:var(--mono);font-size:13px;color:var(--soft);text-align:right}',
+    '.c5x-cr.head{border-top:0}.c5x-cr.head b{font-family:inherit;font-size:14px;white-space:nowrap}',
+    '.c5x-up{color:var(--ok)}.c5x-down{color:var(--bad)}',
+    '.c5x-trk{border-top:1px solid var(--line);padding:10px 0}.c5x-trk .h{display:flex;justify-content:space-between}.c5x-trk-r{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}',
+    '.c5x-trk-r div{display:grid}.c5x-trk-r span{font-size:12px;color:var(--muted)}.c5x-trk-r b{font-family:var(--mono);font-size:20px}.c5x-trk-r i{font-style:normal;font-size:13px;color:var(--soft)}',
+    '.c5x-reg{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}',
+    '.c5x-recov{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:16px}',
+    '.c5x-recov-in{background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:18px;max-width:440px;width:100%;max-height:92vh;overflow:auto}',
+    '.c5x-recov-in h2{margin:0 0 8px}.c5x-recov-p{font-family:var(--mono);font-size:14px;line-height:1.6;background:var(--panel2);border-radius:10px;padding:8px 10px}',
+    '.c5x-group{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:18px 4px 8px;font-weight:700}.c5x-group:first-child{margin-top:4px}',
+    '.c5x-bkc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0;text-align:center}',
+    '.c5x-bkc div{background:var(--panel2);border-radius:12px;padding:8px 4px;display:grid}.c5x-bkc b{font-family:var(--mono);font-size:20px}.c5x-bkc span{font-size:12px;color:var(--muted)}',
+    '.c5x-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.c5x-btns>button{flex:1 1 140px;min-height:48px}',
+    '.c5x-small{font-size:13px}.c5x-okmsg{color:var(--ok);font-weight:600;margin:10px 0 0}',
+    '.c5x-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,16px);opacity:0;pointer-events:none;z-index:9500;max-width:min(92vw,440px);background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:14px;padding:12px 16px;font-size:15px;box-shadow:0 8px 28px rgba(0,0,0,.45);transition:opacity .18s ease,transform .18s ease}',
+    '.c5x-toast.on{opacity:1;transform:translate(-50%,0)}.c5x-toast.warn{border-color:var(--warn);color:var(--warn)}.c5x-toast.bad{border-color:var(--bad);color:var(--bad)}',
+    '.c5x-rxchip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--soft);margin-left:8px;white-space:nowrap}',
+    '.c5x-rxchip i{width:8px;height:8px;border-radius:50%;background:var(--muted)}.c5x-rxchip.excellent i,.c5x-rxchip.good i{background:var(--ok)}.c5x-rxchip.medium i{background:var(--warn)}.c5x-rxchip.weak i{background:#ff8a3d}',
+    '.c5x-rxchip.critical{border-color:var(--bad);color:var(--bad)}.c5x-rxchip.critical i{background:var(--bad);animation:c5xBlink 1s steps(2) infinite}',
+    '@keyframes c5xBlink{50%{opacity:.25}}',
+    '.c5x-qbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--panel2);margin:6px 0}.c5x-qbar i{display:block;height:100%}',
+    '.c5x-qleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--soft)}.c5x-qleg span{display:inline-flex;align-items:center;gap:5px}.c5x-qleg i{width:10px;height:10px;border-radius:3px;display:inline-block}',
+    '.c5x-chk{border-left:3px solid var(--line2);padding:6px 0 6px 10px;margin:8px 0;display:grid;gap:2px}.c5x-chk.warn{border-color:var(--warn)}.c5x-chk b{font-size:15px}.c5x-chk span{font-size:13px;color:var(--soft)}',
+    '.c5x-gocalib{width:100%;margin-top:10px;min-height:48px}',
+    '.c5x-anoms{display:grid;gap:2px}.c5x-an{display:grid;grid-template-columns:44px 1fr;gap:0 8px;padding:6px 0;border-top:1px solid var(--line)}.c5x-an .t{grid-row:span 2;font-family:var(--mono);color:var(--muted);font-size:13px}.c5x-an b{font-size:14px}.c5x-an span:last-child{font-size:13px;color:var(--soft)}',
+    '.c5x-sheet{position:fixed;inset:0;z-index:8000;background:var(--bg);overflow:auto;padding:12px 16px calc(24px + env(safe-area-inset-bottom));animation:c5xIn .16s ease-out}',
+    '.c5x-sheet-in{max-width:760px;margin:0 auto;display:grid;gap:14px}.c5x-sheet .c5x-top h1{font-size:24px}',
+    'body.c5x-sheet-open{overflow:hidden}',
+    '.c5x-rxb{min-height:36px !important;padding:0 10px !important;font-size:13px !important}',
+    '.c5x-adv{margin-top:12px}.c5x-adv summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--soft)}',
+    '.c5x-num{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.c5x-num>span:first-child{display:grid}.c5x-num i{font-style:normal;font-size:12px;color:var(--muted)}',
+    '.c5x-num .in{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}.c5x-num input{width:76px;min-height:44px;text-align:right}',
+    '@keyframes c5xIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
+    '.c5x-conf{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap;vertical-align:middle}',
+    '.c5x-conf.medium{border-color:var(--accent);color:var(--accent)}.c5x-conf.high{border-color:var(--ok);color:var(--ok)}.c5x-conf.low{border-style:dashed}',
+    '.c5x-dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}',
+    '.c5x-kpi{display:grid;gap:4px;align-content:start}.c5x-kpi>span{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}.c5x-kpi>b{font-size:20px}.c5x-kpi>b.gold{color:var(--gold,#ffc531);font-family:var(--mono)}.c5x-kpi>i{font-style:normal;font-size:13px;color:var(--soft)}',
+    '.c5x-reco dl{margin:6px 0 0;display:grid;gap:2px}.c5x-reco dt{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:8px}.c5x-reco dd{margin:0;font-size:15px}.c5x-reco .h{display:flex;justify-content:space-between;align-items:center;gap:8px}',
+    '.c5x-goal{margin:6px 0 0;display:grid;gap:2px}.c5x-goal b{font-size:13px;color:var(--accent)}',
+    '.c5x-goalrow{border-top:1px solid var(--line);padding:8px 0}.c5x-goalrow:first-of-type{border-top:0}.c5x-goalrow button{min-height:40px;margin-top:4px}',
+    '.c5x-sw{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.c5x-sw>span:first-child{font-size:15px;flex:1}.c5x-sw>.c5x-conf{flex:0 0 auto;margin-top:2px}.c5x-sw.ok>span:first-child::before{content:"+ ";color:var(--ok);font-weight:700}.c5x-sw.warn>span:first-child::before{content:"• ";color:var(--warn);font-weight:700}',
+    '#coGLevel button{font-size:14px;padding:6px 4px}',
+    '.c5x-tips{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}',
+    '.c5x-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 4px}.c5x-step{display:grid;justify-items:center;gap:4px;text-align:center;font-size:12px;color:var(--muted)}',
+    '.c5x-step b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line2);font-family:var(--mono)}.c5x-step.done b{background:var(--ok);border-color:var(--ok);color:#06140b}.c5x-step.cur b{border-color:var(--accent);color:var(--accent)}.c5x-step.cur{color:var(--text);font-weight:600}',
+    '.c5x-prog{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.c5x-prog.rec b{color:var(--accent)}.c5x-prog button{flex:0 0 auto;min-height:44px}',
+    '.c5x-recoh{border-top:1px solid var(--line);padding:6px 0}.c5x-recoh summary{display:grid;gap:2px;cursor:pointer;min-height:44px;align-content:center}',
+    '.c5x-concl{font-size:17px;line-height:1.4;margin:4px 0 10px}.c5x-trn i{font-style:normal;font-size:12px;font-family:var(--mono)}.c5x-trn i.up{color:var(--ok)}.c5x-trn i.down{color:var(--bad)}',
+    '.c5x-beta{flex:0 0 auto;font:700 9px/1 var(--mono,monospace);letter-spacing:.08em;padding:3px 5px;border-radius:5px;border:1px solid var(--accent);color:var(--accent);margin-left:6px;align-self:center}',
+    '@media (max-width:400px){html[data-theme=oled] header .title{letter-spacing:.03em !important}}',
+    '.c5x-betanote{margin:10px 0;padding:10px 12px;border-radius:10px;border:1px solid var(--accent);font-size:14px}',
+    '.c5x-stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px;text-align:center}',
+    '.c5x-stat div{background:var(--panel2);border-radius:8px;padding:8px 4px}.c5x-stat b{display:block;font:600 20px var(--mono);color:var(--text)}',
+    '.c5x-stat span{font-size:12px;color:var(--muted)}',
+    // Réglages par catégories (v3.8)
+    '.c5x-hub{display:grid;gap:10px}',
+    '.c5x-cat,.c5x-sumrow{display:flex;align-items:center;gap:14px;width:100%;min-height:78px;padding:14px;text-align:left;border-radius:16px !important;' +
+      'background:var(--panel) !important;border:1px solid var(--line) !important;color:var(--text) !important;font:inherit;text-transform:none !important;letter-spacing:0 !important;clip-path:none !important;box-shadow:none !important}',
+    '.c5x-cat:active,.c5x-sumrow:active{transform:scale(.985)}',
+    '.c5x-cat .ic,.c5x-sumrow .ic{flex:none;width:48px;height:48px;border-radius:14px !important;display:grid;place-items:center;color:var(--accent);' +
+      'background:color-mix(in srgb,var(--accent-fill,var(--accent)) 16%,transparent)}',
+    '.c5x-cat .ic svg,.c5x-sumrow .ic svg{width:26px;height:26px}',
+    '.c5x-cat .tx,.c5x-sumrow .tx{flex:1;min-width:0;display:grid;gap:3px}',
+    '.c5x-cat .tx b,.c5x-sumrow .tx b{font-size:17px;font-weight:800;line-height:1.2}',
+    '.c5x-cat .tx>span,.c5x-sumrow .tx>span{font-size:14px;line-height:1.35;color:var(--muted);font-weight:500}',
+    '.c5x-cat .st{font-style:normal;font-size:13px;font-weight:700;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}',
+    '.c5x-cat .st:empty{display:none}',
+    '.c5x-cat .chev,.c5x-sumrow .chev{flex:none;width:20px;height:20px;color:var(--muted)}',
+    '.c5x-sum{display:grid;gap:8px}.c5x-sumrow{min-height:64px;padding:10px 12px;background:var(--panel2) !important}',
+    '.c5x-catdesc{margin:-4px 0 0;color:var(--muted);font-size:15px;line-height:1.4}',
+    '.c5x-hic svg{width:26px;height:26px;vertical-align:-4px;margin-right:10px;color:var(--accent)}',
+    '#c5xPrefs .c5x-top h1{display:flex;align-items:center;min-width:0}',
+    '.c5x-hubback{width:100%}',
+    '.c5x-sumrow.c5x-fwup{border-color:var(--warn) !important}.c5x-sumrow.c5x-fwup .ic{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}.c5x-sumrow.c5x-fwup .tx b{color:var(--warn)}',
+    '.c5x-fwbadge{min-height:0 !important;padding:3px 8px !important;border-radius:999px !important;border:0 !important;background:var(--warn) !important;color:#1a1200 !important;font:800 11px/1 var(--mono) !important;letter-spacing:.04em;text-transform:none !important;box-shadow:none !important;clip-path:none !important}',
+    '.c5x-more{margin-top:10px}.c5x-more>summary{display:flex;align-items:center;justify-content:center;min-height:48px;border:1px solid var(--line2);border-radius:12px;cursor:pointer;font-weight:600;color:var(--text);list-style:none}',
+    '.c5x-more>summary::-webkit-details-marker{display:none}.c5x-more[open]>summary{margin-bottom:4px}',
+    '.c5x-kvs{display:grid}.c5x-kv{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}',
+    '.c5x-kv:last-child{border-bottom:0}.c5x-kv span{color:var(--muted)}.c5x-kv b{text-align:right;color:var(--text);overflow-wrap:anywhere}.c5x-kv b.ok{color:var(--ok)}',
+    '.c5x-link{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:10px;padding:10px 14px;border:1px solid var(--accent-fill,var(--accent));border-radius:12px;color:var(--text) !important;text-decoration:none;font-weight:600;text-align:center}',
+    '.c5x-hwl{margin:0;padding-left:20px;line-height:1.45;color:var(--soft)}.c5x-hwl li+li{margin-top:6px}',
+    '.c5x-on{color:var(--ok);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-left:4px}',
+    '.c5x-item button+button{margin-left:0}',
+    '#c5xPrefs #setupPilots,#c5xPrefs #signalCard{grid-column:auto !important;grid-row:auto !important}',
+    '#c5xSlotSignal #signalCard{background:var(--panel2);margin:0}',
+    '#c5xSlotPilots #setupPilots>h2{display:block;margin:0 0 12px;padding:10px 12px;border-left:4px solid var(--accent-fill,var(--accent));border-radius:8px;' +
+      'background:color-mix(in srgb,var(--accent-fill,var(--accent)) 18%,transparent);color:var(--text);font-size:14px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}',
+    '#c5xSlotSens .seg,#c5xSlotMinLap .stepper{margin-top:0}',
+    '#c5xSlotSens>div>h2,#c5xSlotMinLap>div>h2{display:none !important}',
+    '#c5xSlotVoice label.check{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--soft)}',
+    // Grand chrono
+    '#c5xBig{min-height:40px;padding:4px 12px}',
+    'body.c5x-big #scrRun .lane{padding:12px 14px}',
+    'body.c5x-big #scrRun .lane .clock{font-size:min(calc(var(--bigk,30) * 1vw),44vh);line-height:1;margin:8px 0;text-align:center}',
+    'body.c5x-big #scrRun .lanes.n2 .clock{font-size:min(20vw,22vh)}',
+    'body.c5x-big #scrRun .lanes.n3 .clock,body.c5x-big #scrRun .lanes.n4 .clock{font-size:min(15vw,13vh)}',
+    'body.c5x-big #scrRun .lane .stats{justify-content:space-around;font-size:18px}',
+    'body.c5x-big #scrRun .lane .stats b{display:block;font-size:min(12vw,9vh);line-height:1.1}',
+    'body.c5x-big #scrRun .lanes.n3 .stats b,body.c5x-big #scrRun .lanes.n4 .stats b{font-size:min(7vw,5vh)}',
+    'body.c5x-big #scrRun .lane .name,body.c5x-big #scrRun .lane .lapno{font-size:22px}',
+    'body.c5x-big #scrRun .recent,body.c5x-big #scrRun .meter,body.c5x-big #scrRun #signalCard{display:none}',
+    'body.c5x-big.c5x-running footer{display:none}',
+  ].join("\n");
+
+  function accentColor() {
+    if (prefs.accent === "perso" && prefs.customAccent) return prefs.customAccent;
+    if (ACCENTS[prefs.accent]) return ACCENTS[prefs.accent].c;
+    return THEME_ACCENT[prefs.theme] || null;   // null : bleu d'origine (Classique)
+  }
+  function applyTheme() {
+    var root = document.documentElement, st = root.style;
+    root.dataset.theme = prefs.theme;
+    var c = accentColor();
+    if (c) {
+      st.setProperty("--accent", c); st.setProperty("--accent-fill", c); st.setProperty("--accent-fill-hover", c);
+      st.setProperty("--accent-dim", "color-mix(in srgb, " + c + " 22%, #000)"); st.setProperty("--accent-ink", inkFor(c));
+    } else {
+      ["--accent", "--accent-fill", "--accent-fill-hover", "--accent-dim", "--accent-ink"].forEach(function (k) { st.removeProperty(k); });
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", BAR[prefs.theme]);
+    if (N && N.setBars) try { N.setBars(BAR[prefs.theme], prefs.theme === "soleil"); } catch (e) {}
+  }
+  // Texte noir sur les couleurs claires, blanc sur les foncées (couleur perso).
+  function inkFor(hex) {
+    var n = parseInt(hex.slice(1), 16), ch = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) {
+      v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    var L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    return (L + 0.05) / 0.05 >= 1.05 / (L + 0.05) ? "#0b0b0b" : "#ffffff";
+  }
+  function pilotOneColor() { return accentColor() || "#3987e5"; }
+
+  var themeLink = document.createElement("link");
+  themeLink.rel = "stylesheet"; themeLink.href = "c5-themes.css";
+  document.head.appendChild(themeLink);
+
+  var styleEl = document.createElement("style");
+  styleEl.textContent = css;
+  document.head.appendChild(styleEl);
+  applyTheme();
+
+  // ---- voix française ----------------------------------------------------------------
+  function frNum(s) { return String(s).replace(".", ","); }
+  function toFrench(t) {
+    var m;
+    if (t === "Ready") return "Prêt";
+    if (/^Ready\. Fly through the gate/.test(t)) return "Prêts. Passez la porte pour démarrer.";
+    if (t === "Go") return "Partez !";
+    if ((m = /^(.*?)go$/.exec(t))) return m[1] + "c'est parti";
+    if ((m = /^(.*?)lap (\d+), ([\d.]+)(, best( three)?)?$/.exec(t)))
+      return m[1] + "tour " + m[2] + ", " + frNum(m[3]) + (m[5] ? ", meilleurs 3 tours" : m[4] ? ", record" : "");
+    if ((m = /^(.*?)finished(, position (\d+))?\. (\d+) laps$/.exec(t)))
+      return m[1] + "terminé" + (m[2] ? ", " + (m[3] === "1" ? "première place" : "position " + m[3]) : "") + ". " + m[4] + " tours";
+    if (t === "Time's up. Last lap") return "Temps écoulé. Dernier tour";
+    if (t === "Signal lost") return "Plus de signal";
+    if (t === "Weak signal") return "Signal faible";
+    if (t === "One minute left") return "Plus qu'une minute";
+    if (t === "30 seconds left") return "Plus que 30 secondes";
+    if ((m = /^(.*?)finished(, position (\d+))?\. ([\d.]+) seconds$/.exec(t)))
+      return m[1] + "terminé" + (m[2] ? ", " + (m[3] === "1" ? "première place" : "position " + m[3]) : "") + ". " + frNum(m[4]) + " secondes";
+    return t;
+  }
+  var synth = window.speechSynthesis;
+  if (synth && synth.speak) {
+    var speak0 = synth.speak.bind(synth);
+    synth.speak = function (u) {
+      var fr = prefs.voiceLang === "fr";
+      if (fr) u.text = toFrench(u.text);
+      u.lang = fr ? "fr-FR" : "en-US";
+      u.rate = prefs.voiceRate;
+      speak0(u);
+    };
+  }
+  function testVoice() {
+    if (!synth || !window.SpeechSynthesisUtterance) return;
+    synth.cancel();
+    synth.speak(new SpeechSynthesisUtterance(prefs.voiceLang === "fr" ? "lap 3, 12.4, best" : "lap 3, 12.4, best"));
+  }
+
+  // ---- modèles de drone et de gate -------------------------------------------------------------
+  var DRONES_KEY = "c5x.drones", GATES_KEY = "c5x.gates", TRACKS_KEY = "c5x.tracks";
+  // Pistes (tracés) : les records et la progression se comparent à piste égale.
+  function tracks() { return loadJson(TRACKS_KEY, []); }
+  function trackName(id) { var x = tracks().filter(function (t) { return t.id === id; })[0]; return x ? x.name : ""; }
+  function drones() { return loadJson(DRONES_KEY, []); }
+  function gates() { return loadJson(GATES_KEY, []); }
+  function newId(p) { return p + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
+  function droneName(id) { var d = drones().filter(function (x) { return x.id === id; })[0]; return d ? d.name : null; }
+  function droneOptions(sel) {
+    var en = window.C5LANG === "en";
+    return '<option value="">' + (en ? "Drone: not set" : "Drone : non précisé") + "</option>" +
+      drones().map(function (d) { return '<option value="' + d.id + '"' + (d.id === sel ? " selected" : "") + ">" + esc(d.name) + "</option>"; }).join("") +
+      '<option value="__manage">' + (en ? "+ Add / manage drones…" : "+ Ajouter / gérer les drones…") + "</option>";
+  }
+  function saveGate(name, enter, exit) {
+    var g = gates(), key = name.trim().toLowerCase();
+    var found = g.filter(function (x) { return x.name.trim().toLowerCase() === key; })[0];
+    if (found) { found.name = name.trim(); found.enter = enter; found.exit = exit; found.date = Date.now(); }
+    else { found = { id: newId("g"), name: name.trim(), enter: enter, exit: exit, date: Date.now() }; g.push(found); }
+    saveJson(GATES_KEY, g);
+    return found.id;
+  }
+  function gateName(id) { var x = gates().filter(function (g) { return g.id === id; })[0]; return x ? x.name : ""; }
+  function nb1(v) { return window.C5LANG === "en" ? v.toFixed(1) : v.toFixed(1).replace(".", ","); }
+
+  // Carte « Session » (écran Chrono) : drone du pilote 1 et modèle de gate.
+  function syncQuick() {
+    var dSel = $("c5xQDrone"), gSel = $("c5xQGate"), tSel = $("c5xQTrack");
+    if (!dSel || !hooks.quick) return;
+    if (tSel && document.activeElement !== tSel) {
+      var ts = tracks();
+      if (prefs.track && !trackName(prefs.track)) { prefs.track = ""; savePrefs(); }
+      tSel.innerHTML = '<option value="">' + L("Aucune piste précisée", "No track set") + "</option>" +
+        ts.map(function (t) { return '<option value="' + t.id + '"' + (t.id === prefs.track ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") +
+        '<option value="__manage">' + L("+ Ajouter / gérer les pistes…", "+ Add / manage tracks…") + "</option>";
+    }
+    var st = hooks.quick(), en = window.C5LANG === "en", gs = gates();
+    $("c5xQDroneLbl").textContent = st.pilots.length > 1 ? (en ? st.pilots[0] + "'s drone" : "Drone de " + st.pilots[0]) : "Drone";
+    if (document.activeElement !== dSel) dSel.innerHTML = droneOptions(st.drone);
+    if (document.activeElement !== gSel) {
+      gSel.innerHTML = (gs.length
+        ? '<option value="">' + (en ? "— current setting —" : "— réglage actuel —") + "</option>" +
+          gs.map(function (g) { return '<option value="' + g.id + '"' + (g.id === st.gate ? " selected" : "") + ">" + esc(g.name) + " (" + nb1(g.enter) + " / " + nb1(g.exit) + " dB)</option>"; }).join("")
+        : '<option value="">' + (en ? "No saved gate" : "Aucune gate enregistrée") + "</option>") +
+        '<option value="__calib">' + (en ? "+ Calibrate a gate…" : "+ Calibrer une gate…") + "</option>";
+    }
+  }
+  function scrollToDrones() { var el = $("c5xDrones"); if (el) el.scrollIntoView({ block: "start" }); }
+  function openDrones() { openCat("pilots", "c5xDrones"); setTimeout(function () { var i = $("c5xDroneName"); if (i) i.focus(); }, 80); }
+
+  // ---- historique ----------------------------------------------------------------------
+  // Historique : lecture prudente (c5-data.js). Un historique illisible n'est jamais
+  // écrasé en silence : son texte est d'abord copié (fichier de sauvegarde natif et
+  // clé de secours), puis l'appli repart d'une liste vide et le signale.
+  var histIssue = null;
+  function history() {
+    var raw = null;
+    try { raw = localStorage.getItem(HIST_KEY); } catch (e) {}
+    var r = window.C5Data ? C5Data.parseHistory(raw) : { ok: true, list: loadJson(HIST_KEY, []) };
+    if (!r.ok && raw) {
+      var tag = "history-unreadable-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+      backup(tag, raw);
+      try { localStorage.setItem("c5x.history.unreadable", raw); localStorage.removeItem(HIST_KEY); } catch (e) {}
+      histIssue = tag;
+    }
+    return r.list;
+  }
+  function saveHistory(list) { saveJson(HIST_KEY, list); }
+  function backup(name, text) {
+    try { if (N && N.backupWrite) N.backupWrite(name, text); } catch (e) {}
+  }
+  // Piste et gate de la session en cours (session en direct et historique).
+  function sessionContext() {
+    var o = {};
+    if (prefs.track && trackName(prefs.track)) { o.track = prefs.track; o.trackName = trackName(prefs.track); }
+    try { var q = hooks.quick ? hooks.quick() : null; if (q && q.gate) { o.gate = q.gate; o.gateName = gateName(q.gate); } } catch (e) {}
+    return o;
+  }
+  function sessionEnded(s) {
+    if (!s || !s.pilots || !s.pilots.some(function (p) { return p.laps.length; })) { liveClear(); return; }
+    var h = history();
+    if (!s.id) s.id = Date.now();
+    s.schema = window.C5Data ? C5Data.SCHEMA : 2;
+    var ctx = sessionContext();
+    Object.keys(ctx).forEach(function (k) { if (s[k] === undefined) s[k] = ctx[k]; });
+    h = window.C5Data ? C5Data.upsert(h, s, HIST_MAX) : h.concat([s]);   // même id : remplacée, jamais en double
+    // bilans de réception : le détail seconde par seconde n'est gardé que pour les 40 dernières sessions
+    if (window.C5Rx) { var withSeries = 0; for (var hi = h.length - 1; hi >= 0; hi--) { if (h[hi].rx && h[hi].rx.pilots && !h[hi].rx.thinned) { if (++withSeries > 40) h[hi].rx = C5Rx.thin(h[hi].rx); } } }
+    lastRx = s; setTimeout(rxResultsButton, 0);
+    setTimeout(function () { coachOnSession(s); }, 0);
+    saveHistory(h);
+    syncRegistry();
+    setTimeout(renderRecord, 0);
+  }
+  // Libellé d'un mode de course (historique, résumé).
+  function modeLabel(s) {
+    var m = s && s.mode, min = (s && s.timeMin) || 3;
+    switch (m) {
+      case "race": return L("Course · ", "Race · ") + s.lapsToWin + L(" tours", " laps");
+      case "timed": return L("Max de tours · ", "Most laps · ") + min + " min";
+      case "bestlap": return L("Meilleur tour · ", "Best lap · ") + min + " min";
+      case "consec3": return L("3 consécutifs · ", "3 in a row · ") + min + " min";
+      default: return L("Entraînement", "Practice");
+    }
+  }
+  function consec(laps, n) {
+    n = n || 3; var best = null;
+    for (var k = 0; k + n <= laps.length; k++) {
+      var sum = 0; for (var j = k; j < k + n; j++) sum += laps[j];
+      if (best === null || sum < best) best = sum;
+    }
+    return best;
+  }
+  function stats(laps) {
+    if (!laps.length) return { best: null, avg: null };
+    var best = Math.min.apply(null, laps), sum = laps.reduce(function (a, b) { return a + b; }, 0);
+    return { best: best, avg: sum / laps.length };
+  }
+  var dateFmt = { format: function (d) {
+    return new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
+  } };
+
+  // ---- Historique (v3.11) : Vue générale, Progression, Comparateur, Records, Sessions ----
+  // Les calculs viennent de c5-data.js ; pilotes et drones par identifiant permanent.
+  var histTab = "overview", confirmClear = false;
+  var hf = { pid: "", drone: "", track: null, period: "all", mode: "*" };   // filtres communs
+  var prog = { metric: "best" };
+  var cmp = { kind: "pilot", a: "", b: "" };
+  var CMP_COL = ["var(--accent)", "#ff9f1c"];
+
+  function droneLabel(key, fallback) {
+    if (!key) return L("Sans drone", "No drone");
+    if (key.indexOf("n:") === 0) return key.slice(2) || L("Sans drone", "No drone");
+    return droneName(key) || fallback || L("Drone supprimé", "Deleted drone");
+  }
+  function periodFrom(p) { return p === "all" ? 0 : Date.now() - Number(p) * 864e5; }
+  function filterFor(extra) {
+    var f = { track: hf.track, mode: hf.mode, from: periodFrom(hf.period) };
+    if (hf.pid) f.pid = hf.pid;
+    if (hf.drone) f.drone = hf.drone;
+    Object.keys(extra || {}).forEach(function (k) { f[k] = extra[k]; });
+    return f;
+  }
+  function f2(x) { return x == null || !isFinite(x) ? "–" : x.toFixed(2); }
+  function f3(x) { return x == null || !isFinite(x) ? "–" : x.toFixed(3); }
+  function pct(x) { return x == null || !isFinite(x) ? "–" : Math.round(x * 100) + " %"; }
+  function relBadge(r, nL, nS) {
+    var t = nL + " " + L(nL > 1 ? "tours" : "tour", nL === 1 ? "lap" : "laps") + " · " + nS + " session" + (nS > 1 ? "s" : "");
+    return '<span class="c5x-rel ' + r + '">' + t + (r === "low" ? L(" · peu de données", " · little data") : "") + "</span>";
+  }
+  function regularityWord(st) {
+    if (st.cv == null) return "";
+    return st.cv < 0.03 ? L("très régulier", "very consistent") : st.cv < 0.07 ? L("régulier", "consistent") : st.cv < 0.15 ? L("irrégulier", "inconsistent") : L("très irrégulier", "very inconsistent");
+  }
+  // Barre de dispersion : meilleur tour (point), quartiles (boîte), médiane (trait).
+  function spreadSvg(st, lo, hi) {
+    if (!st.n || lo == null || hi == null || hi <= lo) return "";
+    var W = 300, x = function (v) { return 6 + (W - 12) * Math.max(0, Math.min(1, (v - lo) / (hi - lo))); };
+    var top = Math.min(st.worst, hi);
+    return '<svg class="c5x-spread" viewBox="0 0 ' + W + ' 28" role="img" aria-label="' + L("Dispersion des temps", "Lap time spread") + '">' +
+      '<line x1="' + x(st.best) + '" x2="' + x(top) + '" y1="14" y2="14" stroke="var(--line2)" stroke-width="2"/>' +
+      '<rect x="' + x(st.q1) + '" y="6" width="' + Math.max(2, x(st.q3) - x(st.q1)) + '" height="16" rx="4" fill="color-mix(in srgb,var(--accent) 35%,transparent)" stroke="var(--accent)"/>' +
+      '<line x1="' + x(st.median) + '" x2="' + x(st.median) + '" y1="4" y2="24" stroke="var(--text)" stroke-width="2.5"/>' +
+      '<circle cx="' + x(st.best) + '" cy="14" r="5" fill="var(--gold,#ffc531)"/></svg>';
+  }
+  // Courbe(s) dans le temps. lowerIsBetter : l'axe est inversé (plus haut = mieux).
+  function lineChart(series, lowerIsBetter, unit) {
+    var all = []; series.forEach(function (s) { s.pts.forEach(function (p) { if (isFinite(p.v)) all.push(p); }); });
+    if (all.length < 2) return '<p class="muted">' + L("La courbe apparaît à partir de deux sessions.", "The chart appears after two sessions.") + "</p>";
+    var W = 400, H = 210, Lm = 50, R = 10, T = 12, B = 26;
+    var ys = all.map(function (p) { return p.v; }), ts = all.map(function (p) { return p.date; });
+    var lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys), pad = Math.max(unit === "%" ? 0.02 : 0.05, (hi - lo) * 0.15);
+    lo -= pad; hi += pad;
+    if (unit === "σ" || unit === "%") lo = Math.max(0, lo);   // pas d'écart-type ni de % négatif
+    if (unit === "%") hi = Math.min(1, hi);
+    var t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts); if (t1 === t0) t1 = t0 + 1;
+    var x = function (t) { return Lm + (W - Lm - R) * (t - t0) / (t1 - t0); };
+    var y = function (v) { var r = (v - lo) / (hi - lo); return T + (H - T - B) * (lowerIsBetter ? r : 1 - r); };
+    var s = '<svg class="c5x-chart" viewBox="0 0 ' + W + " " + H + '" role="img">';
+    for (var k = 0; k <= 3; k++) {
+      var v = lo + (hi - lo) * k / 3, yy = y(v);
+      s += '<line x1="' + Lm + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)" stroke-width="1"/>' +
+        '<text x="' + (Lm - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="15" fill="var(--muted)" font-family="var(--mono)">' + (unit === "%" ? Math.round(v * 100) : v.toFixed(unit === "σ" ? 2 : 1)) + "</text>";
+    }
+    series.forEach(function (sr, si) {
+      var pts = sr.pts.filter(function (p) { return isFinite(p.v); });
+      if (!pts.length) return;
+      // A sous B, plus épais : deux courbes identiques restent visibles toutes les deux
+      s += '<polyline fill="none" stroke="' + sr.color + '" stroke-width="' + (series.length > 1 && si === 0 ? 7 : 3) + '" stroke-linejoin="round" points="' + pts.map(function (p) { return x(p.date).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" ") + '"/>';
+      pts.forEach(function (p) { s += '<circle cx="' + x(p.date).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="' + (p.n < 5 ? 3 : 4.5) + '" fill="' + sr.color + '"' + (p.n < 5 ? ' opacity=".5"' : "") + "/>"; });
+    });
+    var short = new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "short" });
+    s += '<text x="' + Lm + '" y="' + (H - 6) + '" font-size="15" fill="var(--muted)">' + short.format(new Date(t0)) + "</text>" +
+      '<text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end" font-size="15" fill="var(--muted)">' + short.format(new Date(t1)) + "</text></svg>";
+    return s;
+  }
+
+  function renderHistory() {
+    var h = history(), box = $("c5xHistBody");
+    var notice = histIssue ? '<div class="card" style="border-color:var(--warn)"><p style="color:var(--warn);margin:0">' +
+      L("L'ancien historique était illisible : il a été mis de côté (copie de sécurité « ", "The previous history was unreadable: it was set aside (backup copy “") + esc(histIssue) +
+      L(" »), rien n'a été effacé.", "”), nothing was deleted.") + "</p></div>" : "";
+    if (!h.length) {
+      box.innerHTML = notice + '<div class="card"><p>' + L("Aucune session enregistrée pour l'instant.", "No session saved yet.") + '</p><p class="muted" style="margin-top:8px">' +
+        L("Chaque session est sauvegardée pendant qu'elle se déroule et gardée ici, sur ce téléphone.", "Every session is saved while it runs and kept here, on this phone.") + "</p></div>";
+      return;
+    }
+    // pistes présentes : par défaut la plus récente, pour ne pas mélanger les tracés
+    var trackIds = [], trackLbl = {};
+    h.slice().reverse().forEach(function (s) { var k = s.track || ""; if (trackIds.indexOf(k) < 0) { trackIds.push(k); trackLbl[k] = s.trackName || L("Sans piste", "No track"); } });
+    if (hf.track === null || (hf.track !== "*" && trackIds.indexOf(hf.track) < 0)) {
+      // piste par défaut : celle choisie au chrono, sinon celle qui a le plus de sessions
+      var cnt = {}; h.forEach(function (s) { var k = s.track || ""; cnt[k] = (cnt[k] || 0) + 1; });
+      var most = trackIds.slice().sort(function (x, y) { return cnt[y] - cnt[x]; })[0];
+      hf.track = trackIds.length < 2 ? "*" : (prefs.track && trackIds.indexOf(prefs.track) >= 0 ? prefs.track : most);
+    }
+    // pilotes et drones présents
+    var pids = [], dids = [];
+    h.forEach(function (s) { s.pilots.forEach(function (p) {
+      if (!p.laps || !p.laps.length) return;
+      if (p.pid && pids.indexOf(p.pid) < 0) pids.push(p.pid);
+      var dk = p.drone || ("n:" + (p.droneName || "")); if (dids.indexOf(dk) < 0) dids.push(dk);
+    }); });
+    var tabs = [["overview", L("Vue générale", "Overview")], ["progress", L("Progression", "Progress")], ["compare", L("Comparateur", "Compare")], ["records", L("Records", "Records")], ["reception", L("Réception", "Reception")], ["sessions", L("Sessions", "Sessions")]];
+    var html = notice + '<div class="c5x-htabs" role="tablist">' + tabs.map(function (t) {
+      return '<button role="tab" data-htab="' + t[0] + '" class="' + (histTab === t[0] ? "on" : "") + '">' + t[1] + "</button>";
+    }).join("") + "</div>";
+    // filtres (sauf Records et Sessions)
+    var sel = function (id, opts, cur, label) {
+      return '<label class="c5x-flt"><span>' + label + '</span><select id="' + id + '">' + opts.map(function (o) {
+        return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>";
+    };
+    var filtersHtml = '<div class="c5x-flts">' +
+      (histTab !== "compare" ? sel("hfPid", [["", L("Tous les pilotes", "All pilots")]].concat(pids.map(function (id) { return [id, pilotName(id)]; })), hf.pid, L("Pilote", "Pilot")) +
+        sel("hfDrone", [["", L("Tous les drones", "All drones")]].concat(dids.map(function (id) { return [id, droneLabel(id)]; })), hf.drone, "Drone") : "") +
+      sel("hfTrack", [["*", L("Toutes les pistes", "All tracks")]].concat(trackIds.map(function (k) { return [k, trackLbl[k]]; })), hf.track, L("Piste", "Track")) +
+      sel("hfPeriod", [["all", L("Depuis le début", "All time")], ["7", L("7 derniers jours", "Last 7 days")], ["30", L("30 derniers jours", "Last 30 days")], ["90", L("3 derniers mois", "Last 3 months")]], hf.period, L("Période", "Period")) +
+      sel("hfMode", [["*", L("Tous les types", "All types")], ["practice", L("Entraînement", "Practice")], ["racing", L("Toutes les courses", "All races")], ["race", L("Course (N tours)", "Race (N laps)")],
+        ["timed", L("Max de tours", "Most laps")], ["bestlap", L("Meilleur tour", "Best lap")], ["consec3", L("3 consécutifs", "3 in a row")]], hf.mode, L("Type", "Type")) + "</div>";
+    var mixWarn = hf.track === "*" && trackIds.length > 1 ? '<p class="c5x-warn">' + L("Plusieurs pistes mélangées : les temps ne sont pas comparables entre eux. Choisis une piste pour comparer.", "Several tracks mixed: times are not comparable. Pick a track to compare.") + "</p>" : "";
+
+    if (histTab === "overview") html += '<div class="card">' + filtersHtml + mixWarn + overviewHtml(h, pids, dids) + "</div>";
+    else if (histTab === "progress") html += '<div class="card">' + filtersHtml + mixWarn + progressHtml(h, pids) + "</div>";
+    else if (histTab === "compare") html += '<div class="card">' + filtersHtml + compareHtml(h, pids, dids, trackIds) + "</div>";
+    else if (histTab === "records") html += recordsHtml(h);
+    else if (histTab === "reception") html += '<div class="card">' + filtersHtml + receptionHtml(h, pids) + "</div>";
+    else html += sessionsHtml(h);
+    box.innerHTML = html;
+
+    box.querySelectorAll("[data-htab]").forEach(function (b) { b.onclick = function () { histTab = b.dataset.htab; renderHistory(); }; });
+    var bindSel = function (id, fn) { var e = $(id); if (e) e.onchange = function () { fn(e.value); renderHistory(); }; };
+    bindSel("hfPid", function (v) { hf.pid = v; });
+    bindSel("hfDrone", function (v) { hf.drone = v; });
+    bindSel("hfTrack", function (v) { hf.track = v; });
+    bindSel("hfPeriod", function (v) { hf.period = v; });
+    bindSel("hfMode", function (v) { hf.mode = v; });
+    bindSel("cmpA", function (v) { cmp.a = v; });
+    bindSel("cmpB", function (v) { cmp.b = v; });
+    var segB = function (id, fn) { var e = $(id); if (e) e.onclick = function (ev) { var b = ev.target.closest("button"); if (!b) return; fn(b.dataset.v); renderHistory(); }; };
+    segB("progMetric", function (v) { prog.metric = v; });
+    segB("cmpKind", function (v) { cmp.kind = v; cmp.a = cmp.b = ""; });
+    segB("rxBy", function (v) { rxCmp.by = v; });
+    box.querySelectorAll("[data-rxsess],[data-rxopen]").forEach(function (b) {
+      b.onclick = function () { var id = Number(b.dataset.rxsess || b.dataset.rxopen); var ss = history().filter(function (x) { return x.id === id; })[0]; if (ss) openRxReport(ss); };
+    });
+    if (histTab === "sessions") bindSessions();
+  }
+
+  // -- Vue générale : une carte par pilote (et par drone), régularité lisible d'un coup d'œil --
+  function overviewHtml(h, pids, dids) {
+    var groups = [];
+    pids.forEach(function (pid) {
+      if (hf.pid && pid !== hf.pid) return;
+      var a = C5Data.aggregate(C5Data.rows(h, filterFor({ pid: pid })));
+      if (a.nLaps) groups.push({ title: pilotName(pid), sub: "", a: a });
+    });
+    var dg = [];
+    dids.forEach(function (d) {
+      if (hf.drone && d !== hf.drone) return;
+      var a = C5Data.aggregate(C5Data.rows(h, filterFor({ drone: d })));
+      if (a.nLaps) dg.push({ title: droneLabel(d), sub: "", a: a });
+    });
+    if (!groups.length) return '<p class="muted">' + L("Aucun tour avec ces filtres.", "No laps with these filters.") + "</p>";
+    var lo = Infinity, hi = -Infinity;
+    groups.concat(dg).forEach(function (g) { lo = Math.min(lo, g.a.stats.best); hi = Math.max(hi, g.a.stats.q3 + (g.a.stats.q3 - g.a.stats.q1) * 1.5); });
+    var card = function (g) {
+      var st = g.a.stats;
+      return '<div class="c5x-ov"><div class="h"><b>' + esc(g.title) + "</b>" + relBadge(g.a.reliability, g.a.nLaps, g.a.nSessions) + "</div>" +
+        '<div class="c5x-ovg">' +
+        "<div><span>★ " + L("Meilleur", "Best") + '</span><b class="gold">' + fmt(st.best) + "</b></div>" +
+        "<div><span>" + L("Moyenne", "Average") + "</span><b>" + fmt(st.mean) + "</b></div>" +
+        "<div><span>" + L("Médiane", "Median") + "</span><b>" + fmt(st.median) + "</b></div>" +
+        "<div><span>" + L("Écart-type", "Std dev") + "</span><b>" + (st.sd == null ? "–" : "±" + f2(st.sd)) + "</b></div>" +
+        "<div><span>" + L("Proches du record", "Near best") + "</span><b>" + pct(st.nearPb) + "</b></div>" +
+        "<div><span>3 " + L("consécutifs", "in a row") + "</span><b>" + fmt(st.consec3) + "</b></div></div>" +
+        spreadSvg(st, lo, hi) +
+        '<p class="muted c5x-ovn">' + (st.cv != null ? L("Régularité : ", "Consistency: ") + "<b>" + regularityWord(st) + "</b> (" + L("variation ", "variation ") + Math.round(st.cv * 1000) / 10 + " %) · " : "") +
+          L("moitié des tours entre ", "half the laps between ") + fmt(st.q1) + L(" et ", " and ") + fmt(st.q3) + " s</p></div>";
+    };
+    return '<p class="muted" style="margin:4px 0 10px;font-size:13px">' + L("Barre : point doré = meilleur tour, boîte = la moitié des tours, trait = médiane. Une boîte courte = un pilote régulier. « Proches du record » : tours à moins de 5 % du meilleur.",
+      "Bar: gold dot = best lap, box = the middle half of laps, line = median. A short box = a consistent pilot. “Near best”: laps within 5% of the best.") + "</p>" +
+      '<h3 class="c5x-h3">' + L("Pilotes", "Pilots") + "</h3>" + groups.map(card).join("") +
+      (dg.length ? '<h3 class="c5x-h3">' + L("Drones", "Drones") + "</h3>" + dg.map(card).join("") : "");
+  }
+
+  // -- Progression : une mesure par session, tendance seulement si elle est fiable --
+  function progressHtml(h, pids) {
+    var pid = hf.pid || pids[0];
+    if (!pid) return "";
+    var a = C5Data.aggregate(C5Data.rows(h, filterFor({ pid: pid })));
+    var M = { best: [L("Meilleur tour", "Best lap"), "s", true], mean: [L("Moyenne", "Average"), "s", true], sd: [L("Régularité (σ)", "Consistency (σ)"), "σ", true], nearPb: [L("Proches du record", "Near best"), "%", false] };
+    var m = M[prog.metric] ? prog.metric : "best";
+    var html = (hf.pid ? "" : '<p class="muted" style="margin:0 0 6px">' + L("Pilote : ", "Pilot: ") + "<b>" + esc(pilotName(pid)) + "</b>" + L(" (choisis-en un autre dans les filtres)", " (pick another in the filters)") + "</p>") +
+      seg("progMetric", { best: L("Meilleur", "Best"), mean: L("Moyenne", "Average"), sd: L("Régularité", "Consistency"), nearPb: L("Proches", "Near best") }, m) +
+      '<p class="muted" style="margin:8px 0 4px;font-size:13px">' + M[m][0] + L(" par session · plus haut = mieux · points pâles = moins de 5 tours", " per session · higher = better · faint dots = under 5 laps") + "</p>";
+    html += lineChart([{ color: "var(--accent)", pts: a.series.map(function (p) { return { date: p.date, v: p[m], n: p.n }; }) }], M[m][2], M[m][1]);
+    var tr = C5Data.trend(a.series, m);
+    var good = tr && (M[m][2] ? tr.delta < 0 : tr.delta > 0);
+    html += '<div class="c5x-stat"><div><b>' + fmt(a.stats.best) + "</b><span>record</span></div><div><b>" + a.nSessions + "</b><span>sessions</span></div><div><b>" + a.nLaps + "</b><span>" + L("tours", "laps") + "</span></div>" +
+      "<div><b" + (tr ? ' class="' + (good ? "c5x-up" : "c5x-down") + '"' : "") + ">" +
+        (tr ? (m === "nearPb" ? (tr.delta > 0 ? "+" : "−") + Math.round(Math.abs(tr.delta) * 100) + " pts" : (tr.delta > 0 ? "+" : "−") + Math.abs(tr.delta).toFixed(2)) : "–") +
+        "</b><span>" + (tr ? L("tendance · ", "trend · ") + tr.k + L(" dernières vs ", " last vs ") + tr.k + L(" premières", " first") : L("tendance : pas assez de données", "trend: not enough data")) + "</span></div></div>";
+    if (!tr) html += '<p class="muted" style="font-size:13px;margin-top:8px">' + L("Une tendance n'est affichée qu'avec au moins 4 sessions et ", "A trend is only shown with at least 4 sessions and ") + C5Data.MIN_LAPS + L(" tours de chaque côté : en dessous, l'écart pourrait n'être que du hasard.", " laps on each side: below that, the change could just be chance.") + "</p>";
+    return html;
+  }
+
+  // -- Comparateur : deux pilotes ou deux drones, mêmes filtres, mêmes pistes --
+  function compareHtml(h, pids, dids, trackIds) {
+    var opts, kindLbl;
+    if (cmp.kind === "drone") {
+      opts = [];
+      dids.forEach(function (d) { opts.push(["d|" + d, droneLabel(d) + L(" (tous pilotes)", " (all pilots)")]); });
+      pids.forEach(function (p) { dids.forEach(function (d) {
+        if (C5Data.rows(h, { pid: p, drone: d }).length) opts.push(["pd|" + p + "|" + d, droneLabel(d) + " · " + pilotName(p)]);
+      }); });
+    } else opts = pids.map(function (p) { return ["p|" + p, pilotName(p)]; });
+    var ids = opts.map(function (o) { return o[0]; });
+    if (ids.indexOf(cmp.a) < 0) cmp.a = ids[0] || "";
+    if (ids.indexOf(cmp.b) < 0 || cmp.b === cmp.a) cmp.b = ids.filter(function (x) { return x !== cmp.a; })[0] || "";
+    var html = seg("cmpKind", { pilot: L("Pilotes", "Pilots"), drone: "Drones" }, cmp.kind);
+    if (opts.length < 2) return html + '<p class="muted" style="margin-top:10px">' + L("Il faut au moins deux ", "You need at least two ") + (cmp.kind === "drone" ? "drones" : L("pilotes", "pilots")) + L(" avec des tours enregistrés.", " with saved laps.") + "</p>";
+    var lab = function (k) { return (opts.filter(function (o) { return o[0] === k; })[0] || ["", "?"])[1]; };
+    var selHtml = function (id, cur, col) {
+      return '<label class="c5x-flt"><span style="color:' + col + '">● ' + (id === "cmpA" ? "A" : "B") + '</span><select id="' + id + '">' +
+        opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>";
+    };
+    html += '<div class="c5x-flts" style="margin-top:10px">' + selHtml("cmpA", cmp.a, CMP_COL[0]) + selHtml("cmpB", cmp.b, CMP_COL[1]) + "</div>";
+    var toF = function (k) {   // filtres communs (piste, période, type) + l'élément comparé
+      var p = k.split("|"), f = { track: hf.track, mode: hf.mode, from: periodFrom(hf.period) };
+      if (p[0] === "p") f.pid = p[1]; else if (p[0] === "d") f.drone = p[1]; else { f.pid = p[1]; f.drone = p[2]; }
+      return f;
+    };
+    var fa = toF(cmp.a), fb = toF(cmp.b);
+    var r = C5Data.compare(h, fa, fb);
+    var warns = [];
+    if (r.warn.indexOf("tracks") >= 0) warns.push(L("Ces données viennent de plusieurs pistes : choisis une piste dans les filtres, sinon les temps ne sont pas comparables.", "This data comes from several tracks: pick a track in the filters, otherwise times are not comparable."));
+    if (r.warn.indexOf("modes") >= 0) warns.push(L("Les deux n'ont pas couru dans les mêmes types de session : filtre par type pour une comparaison juste.", "The two didn't fly the same session types: filter by type for a fair comparison."));
+    if (r.warn.indexOf("few") >= 0) warns.push(L("Peu de tours d'un côté au moins : les écarts sont indicatifs.", "Few laps on at least one side: differences are only indicative."));
+    if (!r.a.nLaps || !r.b.nLaps) return html + '<p class="muted" style="margin-top:10px">' + L("Pas de tours pour ", "No laps for ") + esc(!r.a.nLaps ? lab(cmp.a) : lab(cmp.b)) + L(" avec ces filtres (piste, période, type).", " with these filters (track, period, type).") + "</p>";
+    html += warns.map(function (w) { return '<p class="c5x-warn">' + w + "</p>"; }).join("");
+    var row = function (k, label, fmtFn, lowerBetter) {
+      var a = r.a.stats[k], b = r.b.stats[k], d = r.diff[k] || (isFinite(a) && isFinite(b) ? { delta: b - a, winner: a === b ? null : ((lowerBetter ? a < b : a > b) ? "a" : "b") } : null);
+      if (k === "nearPb" && d) d.winner = a === b ? null : (a > b ? "a" : "b");
+      return '<div class="c5x-cr"><span>' + label + "</span><b" + (d && d.winner === "a" ? ' class="win"' : "") + ">" + fmtFn(a) + "</b><b" + (d && d.winner === "b" ? ' class="win"' : "") + ">" + fmtFn(b) + "</b><i>" +
+        (d && k !== "nearPb" ? (d.delta > 0 ? "+" : d.delta < 0 ? "−" : "±") + Math.abs(d.delta).toFixed(2) : d ? (d.delta > 0 ? "+" : "−") + Math.round(Math.abs(d.delta) * 100) + " pts" : "") + "</i></div>";
+    };
+    html += '<div class="c5x-cmp"><div class="c5x-cr head"><span></span><b style="color:' + CMP_COL[0] + '">' + esc(lab(cmp.a)) + '</b><b style="color:' + CMP_COL[1] + '">' + esc(lab(cmp.b)) + "</b><i>B − A</i></div>" +
+      row("best", "★ " + L("Meilleur tour", "Best lap"), fmt, true) + row("mean", L("Moyenne", "Average"), fmt, true) + row("median", L("Médiane", "Median"), fmt, true) +
+      row("sd", L("Écart-type", "Std dev"), function (x) { return x == null ? "–" : "±" + f2(x); }, true) + row("consec3", "3 " + L("consécutifs", "in a row"), fmt, true) +
+      row("nearPb", L("Proches du record", "Near best"), pct, false) +
+      '<div class="c5x-cr"><span>' + L("Régularité", "Consistency") + "</span><b>" + esc(regularityWord(r.a.stats) || "–") + "</b><b>" + esc(regularityWord(r.b.stats) || "–") + "</b><i></i></div>" +
+      '<div class="c5x-cr"><span>' + L("Tours · sessions", "Laps · sessions") + "</span><b>" + r.a.nLaps + " · " + r.a.nSessions + "</b><b>" + r.b.nLaps + " · " + r.b.nSessions + "</b><i></i></div></div>" +
+      '<p class="muted" style="font-size:13px;margin:6px 0 0">' + L("En vert : le meilleur des deux pour la ligne. Écart B − A en secondes (négatif = B plus rapide).", "In green: the better of the two for that row. B − A gap in seconds (negative = B faster).") + "</p>";
+    html += '<p class="muted" style="margin:14px 0 4px;font-size:13px">' + L("Meilleur tour par session · plus haut = plus rapide", "Best lap per session · higher = faster") + "</p>" +
+      lineChart([{ color: CMP_COL[0], pts: r.a.series.map(function (p) { return { date: p.date, v: p.best, n: p.n }; }) },
+                 { color: CMP_COL[1], pts: r.b.series.map(function (p) { return { date: p.date, v: p.best, n: p.n }; }) }], true, "s");
+    html += '<p class="muted" style="margin:14px 0 4px;font-size:13px">' + L("Régularité (σ) par session · plus haut = plus régulier", "Consistency (σ) per session · higher = more consistent") + "</p>" +
+      lineChart([{ color: CMP_COL[0], pts: r.a.series.map(function (p) { return { date: p.date, v: p.sd, n: p.n }; }) },
+                 { color: CMP_COL[1], pts: r.b.series.map(function (p) { return { date: p.date, v: p.sd, n: p.n }; }) }], true, "σ");
+    return html;
+  }
+
+  // -- Records par piste (tous pilotes) --
+  function recordsHtml(h) {
+    var rec = {};
+    h.forEach(function (s) {
+      var k = s.track || "";
+      s.pilots.forEach(function (p) {
+        if (!p.laps || !p.laps.length) return;
+        var r = rec[k] || (rec[k] = { name: s.trackName || L("Sans piste", "No track"), best: null, bestBy: "", c3: null, c3By: "", n: 0, last: 0 });
+        var st = C5Data.stats(p.laps), who = pilotName(p.pid, p.name) + (p.drone || p.droneName ? " · " + droneLabel(p.drone || ("n:" + (p.droneName || "")), p.droneName) : "");
+        if (r.best === null || st.best < r.best) { r.best = st.best; r.bestBy = who; }
+        if (st.consec3 !== null && (r.c3 === null || st.consec3 < r.c3)) { r.c3 = st.consec3; r.c3By = who; }
+      });
+      if (rec[k]) { rec[k].n++; rec[k].last = Math.max(rec[k].last, s.date); }
+    });
+    var keys = Object.keys(rec).sort(function (x, y) { return rec[y].last - rec[x].last; });
+    return '<div class="card"><h2>' + L("Records par piste", "Records by track") + "</h2>" + keys.map(function (k) {
+      var r = rec[k];
+      return '<div class="c5x-trk"><div class="h"><b>' + esc(r.name) + '</b><span class="muted">' + r.n + " session" + (r.n > 1 ? "s" : "") + "</span></div>" +
+        '<div class="c5x-trk-r"><div><span>★ ' + L("Meilleur tour", "Best lap") + "</span><b>" + fmt(r.best) + "</b><i>" + esc(r.bestBy) + "</i></div>" +
+        "<div><span>" + L("3 consécutifs", "3 in a row") + "</span><b>" + fmt(r.c3) + "</b><i>" + esc(r.c3By || "–") + "</i></div></div></div>";
+    }).join("") + (keys.length === 1 && !keys[0] ? '<p class="muted" style="margin-top:8px">' + L("Choisis une piste dans la carte Session (écran Chrono) pour séparer les records par tracé.", "Pick a track in the Session card (Timer screen) to keep records per layout.") + "</p>" : "") + "</div>";
+  }
+
+  // -- Sessions enregistrées --
+  function sessionsHtml(h) {
+    var html = '<div class="card"><h2>' + L("Sessions", "Sessions") + "</h2>";
+    h.slice().reverse().forEach(function (s) {
+      html += '<div class="c5x-sess" data-id="' + s.id + '"><div class="h"><b>' + esc(dateFmt.format(new Date(s.date))) +
+        '</b><span class="muted">' + esc(modeLabel(s)) + (s.trackName ? " · " + esc(s.trackName) : "") + "</span>" +
+        (s.status === "interrupted" ? '<span class="c5x-tag warn">' + L("interrompue", "interrupted") + "</span>" : "") +
+        (s.rx && s.rx.pilots ? '<button class="ghost c5x-rxb" data-rxopen="' + s.id + '" aria-label="' + L("Bilan de réception", "Reception report") + '">' + L("Réception", "Reception") +
+          ((s.rx.checks || []).some(function (c) { return c.level === "warn"; }) ? " ⚠" : "") + "</button>" : "") +
+        '<button class="ghost del" data-del="' + s.id + '" aria-label="' + L("Supprimer cette session", "Delete this session") + '">✕</button></div>';
+      s.pilots.forEach(function (p) {
+        var st = C5Data.stats(p.laps || []);
+        var dn = p.drone || p.droneName ? droneLabel(p.drone || ("n:" + (p.droneName || "")), p.droneName) : "";
+        html += '<div class="c5x-p"><b>' + esc(pilotName(p.pid, p.name)) + "</b>" + (dn ? "<span>" + esc(dn) + "</span>" : "") + "<span>" + esc(p.ch || "") + "</span><span>" + st.n + " " + L(st.n > 1 ? "tours" : "tour", st.n === 1 ? "lap" : "laps") +
+          '</span><span>' + L("meilleur ", "best ") + '<span class="best">' + fmt(st.best) + "</span></span><span>" + L("moyenne ", "average ") + fmt(st.mean) + "</span>" +
+          (p.total != null ? "<span>total " + fmt(p.total) + "</span>" : "") + (p.pidBy === "name" ? '<span class="c5x-tag" title="' + L("Ancienne session rattachée par le nom", "Old session matched by name") + '">' + L("par le nom", "by name") + "</span>" : "") + "</div>";
+      });
+      html += '<details class="c5x-laps"><summary>' + L("Détail des tours", "Lap details") + "</summary>";
+      s.pilots.forEach(function (p) {
+        if (!p.laps || !p.laps.length) return;
+        var st = C5Data.stats(p.laps);
+        html += (s.pilots.length > 1 ? '<p style="margin-top:8px"><b>' + esc(pilotName(p.pid, p.name)) + "</b></p>" : "") +
+          "<table><tr><th>" + L("Tour", "Lap") + '</th><th class="num">' + L("Temps", "Time") + "</th></tr>" + p.laps.map(function (t, k) {
+            return '<tr class="' + (t === st.best ? "best" : "") + '"><td>' + (k + 1) + '</td><td class="num">' + fmt(t) + "</td></tr>";
+          }).join("") + "</table>";
+      });
+      html += "</details></div>";
+    });
+    html += "</div>";
+    return html + '<div class="row"><button id="c5xExport">' + L("Exporter tout (CSV)", "Export all (CSV)") + '</button><button class="danger" id="c5xClear">' +
+      (confirmClear ? L("Confirmer l'effacement ?", "Confirm deletion?") : L("Tout effacer", "Delete all")) + "</button></div>";
+  }
+  function bindSessions() {
+    var box = $("c5xHistBody");
+    box.querySelectorAll("[data-del]").forEach(function (b) {
+      b.onclick = function () {
+        if (b.dataset.armed) {
+          var id = Number(b.dataset.del);
+          saveHistory(history().filter(function (s) { return s.id !== id; }));
+          renderHistory();
+        } else {
+          b.dataset.armed = "1"; b.textContent = L("Supprimer ?", "Delete?");
+          setTimeout(function () { if (b.isConnected) { delete b.dataset.armed; b.textContent = "✕"; } }, 3000);
+        }
+      };
+    });
+    $("c5xExport").onclick = exportAll;
+    $("c5xClear").onclick = function () {
+      if (confirmClear) { backup("history-before-clear-" + Date.now() + ".json", JSON.stringify(history())); saveHistory([]); confirmClear = false; renderHistory(); return; }
+      confirmClear = true; renderHistory();
+      setTimeout(function () { if (confirmClear) { confirmClear = false; if (!$("c5xHistory").hidden) renderHistory(); } }, 4000);
+    };
+  }
+
+  function exportAll() {
+    var csv = function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; };
+    var rows = ["date,mode,statut,piste,pilote,id_pilote,drone,canal,tour,temps_s"];
+    history().forEach(function (s) {
+      var d = new Date(s.date).toISOString();
+      s.pilots.forEach(function (p) {
+        (p.laps || []).forEach(function (t, k) {
+          rows.push([d, s.mode, s.status || "completed", csv(s.trackName), csv(pilotName(p.pid, p.name)), p.pid || "", csv(p.droneName || (p.drone ? droneName(p.drone) : "")), p.ch || "", k + 1, t.toFixed(3)].join(","));
+        });
+      });
+    });
+    var name = "historique-fpvgate-" + new Date().toISOString().slice(0, 10) + ".csv";
+    if (N && N.saveFile) N.saveFile(name, rows.join("\n") + "\n");
+  }
+
+
+
+  // ---- pilotes : identifiants permanents (v3.11) ----------------------------------------------
+  // Registre c5x.pilots : [{ id, name, legacy? }]. Le nom n'est qu'une étiquette : les
+  // sessions, records, statistiques et comparaisons utilisent l'identifiant.
+  var PILOTS_KEY = "c5x.pilots", SCHEMA_KEY = "c5x.schema";
+  function registry() { return loadJson(PILOTS_KEY, []); }
+  function pilotName(pid, fallback) {
+    var p = registry().filter(function (x) { return x.id === pid; })[0];
+    return p ? p.name : (fallback || "?");
+  }
+  // Les pilotes configurés (écran Chrono) entrent dans le registre ; un renommage s'y reporte.
+  function syncRegistry() {
+    var cfg = loadJson("c5mk.timer", {}), reg = registry(), changed = false;
+    (cfg.pilots || []).forEach(function (p) {
+      if (!p.id) return;
+      var r = reg.filter(function (x) { return x.id === p.id; })[0];
+      if (!r) { reg.push({ id: p.id, name: p.name }); changed = true; }
+      else if (r.name !== p.name) { r.name = p.name; delete r.legacy; changed = true; }
+    });
+    if (changed) saveJson(PILOTS_KEY, reg);
+  }
+  // Migration unique vers le schéma 2, avec copie préalable de l'historique d'origine.
+  function migrateOnce() {
+    if (!window.C5Data || Number(loadJson(SCHEMA_KEY, 1)) >= C5Data.SCHEMA) return null;
+    var raw = null;
+    try { raw = localStorage.getItem(HIST_KEY); } catch (e) {}
+    var h = history();
+    if (raw) {
+      backup("history-before-v2-" + new Date().toISOString().slice(0, 10) + ".json", raw);
+      try { if (!localStorage.getItem("c5x.history.bak-v1")) localStorage.setItem("c5x.history.bak-v1", raw); } catch (e) {}
+    }
+    var cfg = loadJson("c5mk.timer", {});
+    var m = C5Data.migrate(h, registry(), cfg.pilots || [], drones());
+    saveHistory(m.history);
+    saveJson(PILOTS_KEY, m.registry);
+    saveJson(SCHEMA_KEY, C5Data.SCHEMA);
+    return m.report;
+  }
+
+  // Correction manuelle : séparer les sessions rattachées par le nom, ou fusionner deux fiches.
+  // Rien n'est supprimé : une copie de l'historique est faite avant chaque correction.
+  var regSel = { from: "", into: "" }, regArmed = null;
+  function regCounts() {
+    var c = {};
+    history().forEach(function (s) { s.pilots.forEach(function (p) {
+      if (!p.pid) return;
+      var x = c[p.pid] || (c[p.pid] = { n: 0, byName: 0 });
+      x.n++; if (p.pidBy === "name") x.byName++;
+    }); });
+    return c;
+  }
+  function regHtml() {
+    var reg = registry(), c = regCounts();
+    var cfgIds = (loadJson("c5mk.timer", {}).pilots || []).map(function (p) { return p.id; });
+    if (!reg.length) return "<h2>" + L("Fiches pilotes", "Pilot records") + '</h2><p class="muted">' + L("Aucune fiche pour l'instant.", "No records yet.") + "</p>";
+    var html = "<h2>" + L("Fiches pilotes", "Pilot records") + '</h2><p class="muted" style="margin:0 0 8px">' +
+      L("Chaque pilote a un identifiant permanent : le renommer garde son historique. Les anciennes sessions ont été rattachées par le nom ; si deux personnes portaient le même nom, sépare-les ici.",
+        "Each pilot has a permanent ID: renaming keeps their history. Old sessions were matched by name; if two people shared a name, split them here.") + "</p>";
+    reg.forEach(function (p) {
+      var x = c[p.id] || { n: 0, byName: 0 };
+      html += '<div class="c5x-reg"><div><b>' + esc(p.name) + "</b>" + (cfgIds.indexOf(p.id) >= 0 ? ' <span class="c5x-tag">' + L("au chrono", "on timer") + "</span>" : "") +
+        (p.legacy ? ' <span class="c5x-tag">' + L("ancien", "old") + "</span>" : "") +
+        '<div class="muted" style="font-size:13px">' + x.n + " session" + (x.n > 1 ? "s" : "") + (x.byName ? " · " + x.byName + L(" rattachée(s) par le nom", " matched by name") : "") + "</div></div>" +
+        (x.byName ? '<button class="ghost" data-detach="' + esc(p.id) + '">' + (regArmed === "d" + p.id ? L("Confirmer", "Confirm") : L("Séparer", "Split")) + "</button>" : "") + "</div>";
+    });
+    if (reg.length > 1) {
+      var opt = function (cur) { return reg.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === cur ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join(""); };
+      if (!regSel.from) regSel.from = reg[reg.length - 1].id;
+      if (!regSel.into || regSel.into === regSel.from) regSel.into = (reg.filter(function (p) { return p.id !== regSel.from; })[0] || {}).id;
+      html += '<h3 class="c5x-h3">' + L("Fusionner deux fiches", "Merge two records") + "</h3>" +
+        '<div class="c5x-flts"><label class="c5x-flt"><span>' + L("Les sessions de", "Sessions of") + '</span><select id="regFrom">' + opt(regSel.from) + "</select></label>" +
+        '<label class="c5x-flt"><span>' + L("vont à", "go to") + '</span><select id="regInto">' + opt(regSel.into) + "</select></label></div>" +
+        '<button id="regMerge" style="width:100%;margin-top:8px"' + (regSel.from === regSel.into ? " disabled" : "") + ">" +
+          (regArmed === "m" ? L("Confirmer la fusion", "Confirm merge") : L("Fusionner", "Merge")) + "</button>" +
+        '<p class="muted" style="font-size:13px;margin:6px 0 0">' + L("À utiliser si le même pilote apparaît en double. Les sessions sont déplacées, aucune n'est supprimée.", "Use it if the same pilot appears twice. Sessions are moved, none is deleted.") + "</p>";
+    }
+    return html;
+  }
+  function bindReg() {
+    var box = $("c5xRegBox"); if (!box) return;
+    var redraw = function () { box.innerHTML = regHtml(); bindReg(); };
+    var arm = function (k) { regArmed = k; redraw(); setTimeout(function () { if (regArmed === k) { regArmed = null; if (box.isConnected) redraw(); } }, 4000); };
+    var snapshot = function (why) { backup("history-before-" + why + "-" + Date.now() + ".json", JSON.stringify({ history: history(), pilots: registry() })); };
+    box.querySelectorAll("[data-detach]").forEach(function (b) {
+      b.onclick = function () {
+        var id = b.dataset.detach;
+        if (regArmed !== "d" + id) { arm("d" + id); return; }
+        snapshot("split");
+        var r = C5Data.detachByName(history(), registry(), id);
+        saveHistory(r.history); saveJson(PILOTS_KEY, r.registry);
+        regArmed = null; redraw();
+      };
+    });
+    var f = $("regFrom"), t = $("regInto"), m = $("regMerge");
+    if (f) f.onchange = function () { regSel.from = f.value; regArmed = null; redraw(); };
+    if (t) t.onchange = function () { regSel.into = t.value; regArmed = null; redraw(); };
+    if (m) m.onclick = function () {
+      if (regSel.from === regSel.into) return;
+      if (regArmed !== "m") { arm("m"); return; }
+      // une fiche encore utilisée au chrono ne disparaît pas du registre
+      var inCfg = (loadJson("c5mk.timer", {}).pilots || []).some(function (p) { return p.id === regSel.from; });
+      snapshot("merge");
+      var r = C5Data.mergePilots(history(), registry(), regSel.from, regSel.into);
+      var reg = r.registry;
+      if (inCfg && !reg.some(function (p) { return p.id === regSel.from; })) reg = registry();
+      saveHistory(r.history); saveJson(PILOTS_KEY, reg);
+      regArmed = null; regSel.from = ""; redraw();
+    };
+  }
+
+  // ---- sauvegarde complète et restauration (v3.12) -------------------------------------------
+  // c5-backup.js fait le format, l'empreinte et les contrôles ; ici l'écran et le stockage.
+  var bk = { step: "idle", checked: null, source: "", msg: "", armed: false, busy: false };
+  var lsStore = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { localStorage.setItem(k, v); },   // une erreur (stockage plein) remonte : restauration annulée
+    remove: function (k) { localStorage.removeItem(k); },
+  };
+  function bkBuild() { return C5Backup.build(lsStore, { version: appVersion() }); }
+  function bkCounts(c) {
+    var it = function (n, one, many) { return "<div><b>" + n + "</b><span>" + (n > 1 ? many : one) + "</span></div>"; };
+    return '<div class="c5x-bkc">' + it(c.pilots, L("pilote", "pilot"), L("pilotes", "pilots")) + it(c.drones, "drone", "drones") +
+      it(c.tracks, L("piste", "track"), L("pistes", "tracks")) + it(c.sessions, "session", "sessions") + "</div>";
+  }
+  function bkRender() {
+    var box = $("c5xBk"); if (!box) return;
+    if (!window.C5Backup) { box.innerHTML = '<div class="card">' + L("Module de sauvegarde absent.", "Backup module missing.") + "</div>"; return; }
+    var cur = C5Backup.counts(bkBuild().file.data);
+    var native = !!(N && N.backupExport);
+    var html = '<div class="card c5x-opts"><h2>' + L("Sauvegarder mes données", "Back up my data") + "</h2>" +
+      '<p class="muted">' + L("Un fichier avec tout : historique, pilotes et drones (avec leurs identifiants), pistes, gates, réglages du chrono, sensibilité, thème, voix et préférences.", "One file with everything: history, pilots and drones (with their IDs), tracks, gates, timer settings, sensitivity, theme, voice and preferences.") + "</p>" +
+      bkCounts(cur) +
+      '<div class="c5x-btns"><button class="primary" id="bkSave"' + (native ? "" : " disabled") + ">" + L("Enregistrer le fichier…", "Save the file…") + "</button>" +
+      '<button id="bkShare"' + (native ? "" : " disabled") + ">" + L("Envoyer…", "Send…") + "</button></div>" +
+      '<p class="muted c5x-small">' + L("« Enregistrer » ouvre le sélecteur Android : mémoire du téléphone, Google Drive, carte SD… « Envoyer » le partage vers un autre téléphone (Quick Share), un PC, un mail. La clé API firmware n'est jamais incluse.",
+        "“Save” opens the Android picker: phone storage, Google Drive, SD card… “Send” shares it to another phone (Quick Share), a PC, an email. The firmware API key is never included.") + "</p>" +
+      (bk.step === "saved" ? '<p class="c5x-okmsg" role="status">✓ ' + L("Sauvegarde enregistrée et relue.", "Backup saved and checked.") + "</p>" : "") +
+      (bk.step === "savefail" ? '<p class="c5x-warn" role="alert">' + L("Sauvegarde non enregistrée : ", "Backup not saved: ") + esc(bk.msg) + "</p>" : "") + "</div>";
+
+    html += '<div class="card c5x-opts"><h2>' + L("Restaurer mes données", "Restore my data") + "</h2>";
+    if (bk.step === "checked" && bk.checked) {
+      var c = bk.checked.summary;
+      var dt = c.createdAt ? new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { dateStyle: "long", timeStyle: "short" }).format(new Date(c.createdAt)) : "?";
+      html += '<p class="muted">' + L("Fichier vérifié (empreinte et contenu) : ", "File checked (fingerprint and content): ") + esc(bk.source) + "</p>" +
+        '<div class="c5x-kvs">' +
+        '<div class="c5x-kv"><span>' + L("Créée le", "Created") + "</span><b>" + esc(dt) + "</b></div>" +
+        '<div class="c5x-kv"><span>' + L("Version d'origine", "Original version") + "</span><b>Chrono FPV " + esc(c.appVersion) + L(" · format ", " · format ") + c.formatVersion + "</b></div></div>" +
+        bkCounts(c) +
+        bk.checked.warnings.map(function (w) { return '<p class="c5x-warn">' + esc(w) + "</p>"; }).join("") +
+        '<p class="c5x-warn">' + L("Restaurer remplace toutes les données de ce téléphone par celles du fichier. Une sauvegarde de sécurité de tes données actuelles est faite juste avant : tu pourras revenir en arrière.",
+          "Restoring replaces all data on this phone with the file's. A safety backup of your current data is made just before: you can go back.") + "</p>" +
+        '<div class="c5x-btns"><button class="danger" id="bkDo">' + (bk.armed ? L("Confirmer : remplacer mes données", "Confirm: replace my data") : L("Restaurer cette sauvegarde", "Restore this backup")) + "</button>" +
+        '<button class="ghost" id="bkCancel">' + L("Annuler", "Cancel") + "</button></div>";
+    } else {
+      html += '<p class="muted">' + L("Choisis un fichier de sauvegarde Chrono FPV : son contenu est vérifié et résumé avant toute modification.", "Pick a Chrono FPV backup file: its content is checked and summarised before anything changes.") + "</p>" +
+        '<div class="c5x-btns"><button id="bkPick"' + (native ? "" : " disabled") + ">" + L("Choisir un fichier…", "Choose a file…") + "</button></div>" +
+        (bk.step === "bad" ? '<p class="c5x-warn" role="alert">' + esc(bk.msg) + "</p>" : "") +
+        (bk.step === "restfail" ? '<p class="c5x-warn" role="alert">' + L("Restauration annulée : ", "Restore cancelled: ") + esc(bk.msg) + "</p>" : "");
+    }
+    html += "</div>";
+
+    // copies de sécurité (avant restauration, avant migration, historique illisible)
+    var list = [];
+    try { list = JSON.parse(N && N.backupList ? N.backupList() : "[]"); } catch (e) {}
+    html += '<div class="card c5x-opts"><h2>' + L("Copies de sécurité", "Safety copies") + "</h2>" +
+      '<p class="muted">' + L("Faites automatiquement par l'appli avant une restauration, une migration ou un effacement. Rien ici n'est effacé par l'appli.", "Made automatically before a restore, a migration or a deletion. The app never deletes these.") + "</p>" +
+      (list.length ? list.slice(0, 12).map(function (f) {
+        var full = /^avant-restauration|^chrono-fpv/.test(f.name);
+        return '<div class="c5x-reg"><div><b style="font-size:14px;word-break:break-all">' + esc(f.name) + '</b><div class="muted c5x-small">' +
+          new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { dateStyle: "short", timeStyle: "short" }).format(new Date(f.date)) + " · " + Math.max(1, Math.round(f.size / 1024)) + " Ko" +
+          (full ? "" : L(" · copie de l'historique seul", " · history only")) + "</div></div>" +
+          '<div class="c5x-btns" style="margin:0;flex:0 0 auto">' + (full ? '<button class="ghost" data-bkres="' + esc(f.name) + '">' + L("Restaurer", "Restore") + "</button>" : "") +
+          '<button class="ghost" data-bksend="' + esc(f.name) + '">' + L("Envoyer", "Send") + "</button></div></div>";
+      }).join("") : '<p class="muted">' + L("Aucune pour l'instant.", "None yet.") + "</p>") + "</div>";
+    box.innerHTML = html;
+
+    var b;
+    if ((b = $("bkSave"))) b.onclick = function () {
+      var r = bkBuild();
+      if (r.problems.length && !confirm(L("Ces données sont illisibles sur ce téléphone et ne seront pas sauvegardées : ", "This data is unreadable on this phone and won't be saved: ") + r.problems.join(", "))) return;
+      bk.step = "idle"; N.backupExport(C5Backup.fileName(), r.text);
+    };
+    if ((b = $("bkShare"))) b.onclick = function () { N.backupShare(C5Backup.fileName(), bkBuild().text); };
+    if ((b = $("bkPick"))) b.onclick = function () { bk.step = "idle"; N.backupPick(); };
+    if ((b = $("bkCancel"))) b.onclick = function () { bk = { step: "idle" }; bkRender(); };
+    if ((b = $("bkDo"))) b.onclick = function () {
+      if (!bk.armed) { bk.armed = true; bkRender(); setTimeout(function () { if (bk.armed) { bk.armed = false; bkRender(); } }, 5000); return; }
+      bkApply();
+    };
+    box.querySelectorAll("[data-bkres]").forEach(function (x) { x.onclick = function () { bkInspect(N.backupRead(x.dataset.bkres), x.dataset.bkres); }; });
+    box.querySelectorAll("[data-bksend]").forEach(function (x) { x.onclick = function () { N.backupShare(x.dataset.bksend, N.backupRead(x.dataset.bksend)); }; });
+  }
+  function bkInspect(text, source) {
+    var r = C5Backup.inspect(text);
+    bk = r.ok ? { step: "checked", checked: r, source: source || "", armed: false } : { step: "bad", msg: r.error };
+    bkRender();
+    var box = $("c5xBk"); if (box && box.children[1]) box.children[1].scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  function bkApply() {
+    if (hooks.isRunning && hooks.isRunning()) { bk = { step: "restfail", msg: L("une session est en cours.", "a session is running.") }; bkRender(); return; }
+    // 1. copie de sécurité des données actuelles, relue : sans elle, on ne touche à rien
+    var safety = bkBuild(), name = "avant-restauration-" + new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19) + ".json";
+    var ok = false;
+    try { ok = !!(N && N.backupWrite && N.backupWrite(name, safety.text)) && N.backupRead(name) === safety.text; } catch (e) {}
+    if (!ok) { bk = { step: "restfail", msg: L("impossible de créer la copie de sécurité de tes données actuelles.", "could not create the safety copy of your current data.") }; bkRender(); return; }
+    // 2. remplacement tout-ou-rien
+    var r = C5Backup.restore(lsStore, bk.checked);
+    if (!r.ok) { bk = { step: "restfail", msg: r.error }; bkRender(); return; }
+    liveClear();
+    try { sessionStorage.setItem("c5x.restored", JSON.stringify({ from: bk.source, safety: name, at: Date.now() })); } catch (e) {}
+    location.reload();   // la page relit tout (pilotes, réglages, thème) ; une migration éventuelle se fait au démarrage
+  }
+  function backupEvent(o) {
+    if (o.t === "saved") { bk = o.ok ? { step: "saved" } : o.cancel ? { step: "idle" } : { step: "savefail", msg: o.msg || "" }; bkRender(); }
+    else if (o.t === "picked") {
+      if (!o.ok) { bk = o.cancel ? { step: "idle" } : { step: "bad", msg: L("Lecture du fichier impossible : ", "Could not read the file: ") + (o.msg || "") }; bkRender(); return; }
+      bkInspect(N.backupTake(), L("fichier choisi", "chosen file"));
+    }
+  }
+  function restoredNotice() {
+    var r = null;
+    try { r = JSON.parse(sessionStorage.getItem("c5x.restored")); sessionStorage.removeItem("c5x.restored"); } catch (e) {}
+    if (r) toast(L("Données restaurées. Copie de tes anciennes données : ", "Data restored. Copy of your previous data: ") + r.safety, 6000);
+  }
+
+  // ---- analyse de la réception (v3.12) ---------------------------------------------------------
+  // c5-rx.js analyse les mesures déjà reçues (écoute passive, la détection n'est pas touchée).
+  var rxA = null, rxMeta = null, rxLastTick = 0, rxStatus = null, lastRx = null;
+  function rxOpts() { return prefs.rx || {}; }
+  function rxBegin(pilots, resumed) {
+    if (!window.C5Rx) return;
+    rxA = C5Rx.create(pilots, rxOpts());
+    rxMeta = { receiver: { board: rx.board || null, fw: rx.fw || null, ant: ant.state || null }, partial: !!resumed };
+    rxStatus = null; rxChip();
+  }
+  function rxEnd() {
+    if (!rxA) return undefined;
+    var r = null;
+    try { r = rxA.summary(rxMeta); } catch (e) { console.error(e); }
+    rxA = null; rxChip();
+    return r && r.records ? r : undefined;
+  }
+  function rxTick(now) {
+    if (!rxA) return;
+    var t = Date.now();
+    if (t - rxLastTick < 250) return;
+    rxLastTick = t;
+    var st = rxA.poll(now, prefs.rxAlerts === true);
+    rxStatus = st; rxChip();
+    st.alerts.forEach(function (a) {
+      var s = summary(), name = s && s.pilots.length > 1 && s.pilots[a.i] ? s.pilots[a.i].name + " : " : "";
+      var msg = a.kind === "loss" ? L("plus de mesure du récepteur", "no readings from the receiver") : L("passages faibles, proches du seuil", "weak passes, close to the threshold");
+      toast("⚠ " + name + msg, 4000, "warn");
+      if (prefs.rxAlertVib !== false && N && N.vibratePattern) try { N.vibratePattern("90,80,90"); } catch (e) {}
+      if (prefs.rxAlertVoice !== false && hooks.say) try { hooks.say(a.kind === "loss" ? "Signal lost" : "Weak signal"); } catch (e) {}
+    });
+  }
+  var RXL = function () { return { excellent: L("Excellente", "Excellent"), good: L("Bonne", "Good"), medium: L("Moyenne", "Fair"), weak: L("Faible", "Weak"), critical: L("Critique", "Critical") }; };
+  var RXC = { excellent: "var(--ok)", good: "color-mix(in srgb,var(--ok) 60%,var(--accent))", medium: "var(--warn)", weak: "#ff8a3d", critical: "var(--bad)" };
+  // Pastille « Réception » de l'écran de course : la pire qualité de mesure des pilotes.
+  function rxChip() {
+    var bar = document.querySelector("#scrRun .runbar"); if (!bar) return;
+    var c = $("c5xRxChip");
+    if (!c) { c = document.createElement("span"); c.id = "c5xRxChip"; c.className = "c5x-rxchip"; var w = $("runWhat"); if (w) w.insertAdjacentElement("afterend", c); else bar.prepend(c); }
+    if (!rxA || !rxStatus) { c.hidden = !rxA; c.className = "c5x-rxchip"; c.innerHTML = '<i></i>' + L("Réception…", "Reception…"); return; }
+    var worst = null;
+    rxStatus.pilots.forEach(function (p) { if (p.meas && (worst === null || C5Rx.LEVELS.indexOf(p.meas) > C5Rx.LEVELS.indexOf(worst))) worst = p.meas; });
+    c.hidden = false;
+    c.className = "c5x-rxchip " + (worst || "");
+    c.innerHTML = "<i></i>" + (worst ? RXL()[worst] : L("Réception…", "Reception…"));
+    c.title = L("Qualité de mesure du récepteur sur les 2 dernières secondes", "Receiver measurement quality over the last 2 seconds");
+  }
+
+  // -- bilan d'une session --
+  var RX_KIND = function () { return {
+    loss: L("Perte de mesure prolongée", "Prolonged loss of readings"), unstable: L("Mesures instables (beaucoup de ratés)", "Unstable readings (many failures)"),
+    noise: L("Fond de bruit en hausse (interférence ?)", "Noise floor rising (interference?)"), weakPass: L("Passage faible, proche du seuil", "Weak pass, close to the threshold"),
+    clipPass: L("Passage saturé", "Saturated pass"), dropPass: L("Passage nettement plus faible que d'habitude", "Pass much weaker than usual"),
+    longLap: L("Tour anormalement long (passage peut-être manqué)", "Unusually long lap (pass possibly missed)"), spikes: L("Pics de bruit proches du seuil (risque de faux tours)", "Noise spikes near the threshold (false lap risk)"),
+  }; };
+  var RX_CHECK = function () { return {
+    noData: [L("Pas assez de mesures pour analyser la réception.", "Not enough readings to analyse reception."), ""],
+    linkLoss: [L("Mesures perdues entre la C5 et le téléphone", "Readings lost between the C5 and the phone"), L("Câble USB, adaptateur OTG ou téléphone trop chargé.", "USB cable, OTG adapter or overloaded phone.")],
+    fails: [L("Mesures ratées par la C5", "Measurements failed on the C5"), L("Rare en temps normal : si ça dure, redémarre la C5 ou vérifie le firmware.", "Rare normally: if it persists, restart the C5 or check the firmware.")],
+    saturation: [L("Saturation au passage", "Saturation at the gate"), L("Le signal dépasse ce que mesure la C5 : antenne de la gate trop près de la trajectoire. Éloigne-la un peu ; les temps restent bons mais la mesure du pic est écrêtée.", "The signal exceeds the C5's range: gate antenna too close to the line. Move it back a little; times stay fine but the peak is clipped.")],
+    lowMargin: [L("Passages souvent proches du seuil", "Passes often close to the threshold"), L("Un tour peut être manqué. Refais la calibration de la gate ou baisse la sensibilité d'entrée.", "A lap may be missed. Redo the gate calibration or lower the entry threshold.")],
+    floorUnstable: [L("Fond de bruit instable", "Unstable noise floor"), L("Autre émetteur, Wi-Fi ou vidéo proche du canal.", "Another transmitter, Wi-Fi or video near the channel.")],
+    spikes: [L("Pics de bruit proches du seuil", "Noise spikes near the threshold"), L("Risque de faux tours : refais la calibration ou augmente le seuil d'entrée.", "False lap risk: redo the calibration or raise the entry threshold.")],
+    noPass: [L("Mesures reçues mais aucun passage", "Readings received but no pass"), L("Mauvais canal, drone éteint, ou seuil trop haut : vérifie le canal puis calibre.", "Wrong channel, quad off, or threshold too high: check the channel then calibrate.")],
+    fallback: [L("Mode de mesure de secours", "Fallback measuring mode"), L("Signalé par la C5 ; sans effet sur les temps.", "Reported by the C5; no effect on times.")],
+  }; };
+  function fmtT(t) { if (t == null) return "–"; var m = Math.floor(t / 60); return m + ":" + String(Math.floor(t - 60 * m)).padStart(2, "0"); }
+  function rxChecksHtml(rxs, names) {
+    var cs = rxs.checks || C5Rx.checks(rxs), T = RX_CHECK();
+    if (!cs.length) return '<p class="c5x-okmsg">✓ ' + L("Mesures cohérentes : rien d'anormal dans la liaison ni dans les passages.", "Readings consistent: nothing abnormal in the link or the passes.") + "</p>";
+    var calib = cs.some(function (c) { return c.calib; });
+    return cs.map(function (c) {
+      var t = T[c.k] || [c.k, ""];
+      return '<div class="c5x-chk ' + c.level + '"><b>' + (c.i != null && names[c.i] ? esc(names[c.i]) + " · " : "") + t[0] + (c.v != null && (c.k === "linkLoss" || c.k === "fails") ? " (" + c.v + " %)" : "") + "</b><span>" + t[1] + "</span></div>";
+    }).join("") + (calib ? '<button class="c5x-gocalib" data-gocalib="1">' + L("Ouvrir la calibration de la gate", "Open the gate calibration") + "</button>" +
+      '<p class="muted c5x-small">' + L("Rien n'est modifié automatiquement : c'est toi qui valides les nouveaux seuils.", "Nothing changes automatically: you confirm any new thresholds.") + "</p>" : "");
+  }
+  function rxChart(p, rxs) {
+    var se = p.series; if (!se || !se.mx || se.mx.length < 3) return '<p class="muted">' + L("Courbe non conservée pour cette session (ancienne session allégée).", "Chart not kept for this session (older session, trimmed).") + "</p>";
+    var n = se.mx.length, W = 400, H = 170, Lm = 34, R = 6, T = 8, B = 30, band = 8;
+    var vals = se.mx.filter(function (v) { return v !== null; }), hi = Math.max(10, Math.max.apply(null, vals.concat([p.enterDb || 0])) * 1.1);
+    var x = function (k) { return Lm + (W - Lm - R) * k / Math.max(1, n - 1); }, y = function (v) { return T + (H - T - B - band - 4) * (1 - Math.max(0, v) / hi); };
+    var svg = '<svg class="c5x-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + L("Niveau au-dessus du fond, seconde par seconde", "Level above the floor, second by second") + '">';
+    [0, 0.5, 1].forEach(function (f) { var v = hi * f, yy = y(v); svg += '<line x1="' + Lm + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)"/><text x="' + (Lm - 4) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="12" fill="var(--muted)">' + Math.round(v) + "</text>"; });
+    if (p.enterDb) svg += '<line x1="' + Lm + '" x2="' + (W - R) + '" y1="' + y(p.enterDb) + '" y2="' + y(p.enterDb) + '" stroke="var(--warn)" stroke-dasharray="5 4"/><text x="' + (W - R) + '" y="' + (y(p.enterDb) - 3) + '" text-anchor="end" font-size="11" fill="var(--warn)">' + L("seuil", "threshold") + "</text>";
+    var pts = []; se.mx.forEach(function (v, k) { if (v !== null) pts.push(x(k).toFixed(1) + "," + y(v).toFixed(1)); });
+    svg += '<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" points="' + pts.join(" ") + '"/>';
+    p.passes.forEach(function (ps) { if (ps.t == null) return; svg += '<circle cx="' + x(ps.t).toFixed(1) + '" cy="' + y(ps.peak).toFixed(1) + '" r="3.5" fill="' + RXC[ps.level || "good"] + '"/>'; });
+    // bande de qualité de mesure, seconde par seconde
+    var by = H - B - band + 2, wv = (W - Lm - R) / Math.max(1, n);
+    se.q.forEach(function (q, k) { if (q < 0) return; svg += '<rect x="' + (Lm + wv * k).toFixed(1) + '" y="' + by + '" width="' + (wv + 0.6).toFixed(1) + '" height="' + band + '" fill="' + RXC[C5Rx.LEVELS[q]] + '"/>'; });
+    (p.anomalies || []).forEach(function (a) { if (a.t == null || a.k === "weakPass") return; svg += '<path d="M' + x(a.t).toFixed(1) + " " + (by - 2) + "l-4 -7h8z" + '" fill="var(--bad)"/>'; });
+    svg += '<text x="' + Lm + '" y="' + (H - 6) + '" font-size="12" fill="var(--muted)">0:00</text><text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end" font-size="12" fill="var(--muted)">' + fmtT(n) + "</text></svg>";
+    return svg + '<p class="muted c5x-small">' + L("Courbe : niveau max de chaque seconde au-dessus du fond (dB). Points : passages (couleur = marge au seuil). Bande du bas : qualité de mesure. ▼ : anomalie.",
+      "Line: each second's max level above the floor (dB). Dots: passes (colour = margin over the threshold). Bottom band: measurement quality. ▼: anomaly.") + "</p>";
+  }
+  function rxTimeBar(time) {
+    var lv = RXL();
+    return '<div class="c5x-qbar">' + C5Rx.LEVELS.map(function (k) { var v = time[k] || 0; return v > 0.001 ? '<i style="width:' + (v * 100).toFixed(1) + "%;background:" + RXC[k] + '" title="' + lv[k] + " " + Math.round(v * 100) + ' %"></i>' : ""; }).join("") + "</div>" +
+      '<div class="c5x-qleg">' + C5Rx.LEVELS.map(function (k) { return '<span><i style="background:' + RXC[k] + '"></i>' + lv[k] + " " + Math.round((time[k] || 0) * 100) + " %</span>"; }).join("") + "</div>";
+  }
+  function rxReportHtml(sess) {
+    var r = sess.rx;
+    if (!r || !r.pilots || !r.pilots.length) return '<p class="muted">' + L("Pas de bilan de réception pour cette session (enregistrée avant l'arrivée de l'analyse de réception, ou sans mesures).", "No reception report for this session (saved before reception analysis existed, or no readings).") + "</p>";
+    var names = r.pilots.map(function (p, i) { return pilotName(p.pid, p.name || (sess.pilots[i] && sess.pilots[i].name)); });
+    var rec = r.receiver || {};
+    var html = '<div class="card"><h2>' + L("Cohérence des mesures", "Reading consistency") + "</h2>" + rxChecksHtml(r, names) +
+      '<p class="muted c5x-small" style="margin-top:10px">' + L("Récepteur", "Receiver") + " : " + esc(recLabel(rec)) +
+        (rec.fw ? " · " + esc(rec.fw) : "") + " · " + (r.rateHz ? r.rateHz + L(" mesures/s par pilote", " readings/s per pilot") : "") + (r.lostRecords ? " · " + r.lostRecords + L(" trames perdues", " frames lost") : "") +
+        (r.partial ? L(" · bilan depuis la reprise de la session", " · report since the session was resumed") : "") + "</p></div>";
+    r.pilots.forEach(function (p, i) {
+      var lv = RXL();
+      var passLv = {}; p.passes.forEach(function (x) { if (x.level) passLv[x.level] = (passLv[x.level] || 0) + 1; });
+      var drops = (p.anomalies || []).filter(function (a) { return a.k === "loss" || a.k === "dropPass" || a.k === "unstable"; }).length;
+      html += '<div class="card"><h2>' + esc(names[i]) + "</h2>" +
+        '<div class="c5x-ovg">' +
+        "<div><span>" + L("Niveau moyen", "Mean level") + "</span><b>" + (p.levelMean == null ? "–" : p.levelMean.toFixed(1)) + "</b></div>" +
+        "<div><span>" + L("Minimum", "Minimum") + "</span><b>" + (p.levelMin == null ? "–" : p.levelMin.toFixed(1)) + "</b></div>" +
+        "<div><span>" + L("Maximum", "Maximum") + "</span><b>" + (p.levelMax == null ? "–" : p.levelMax.toFixed(1)) + "</b></div>" +
+        "<div><span>" + L("Marge médiane", "Median margin") + "</span><b>" + (p.marginMed == null ? "–" : "+" + p.marginMed.toFixed(1)) + "</b></div>" +
+        "<div><span>" + L("Chutes importantes", "Major drops") + "</span><b>" + drops + "</b></div>" +
+        "<div><span>" + L("Mauvaise réception", "Poor reception") + "</span><b>" + fmtT(p.badS) + "</b></div></div>" +
+        '<p class="muted c5x-small">' + L("Niveaux en dB sur l'échelle relative de la C5 (pas des dBm) : à comparer seulement avec le même récepteur, la même antenne et le même gain. Marge = hauteur du pic au-dessus du seuil d'entrée.",
+          "Levels in dB on the C5's relative scale (not dBm): only compare with the same receiver, antenna and gain. Margin = peak height over the entry threshold.") + "</p>" +
+        '<h3 class="c5x-h3">' + L("Qualité de mesure dans le temps", "Measurement quality over time") + "</h3>" + rxTimeBar(p.time) +
+        '<h3 class="c5x-h3">' + L("Passages", "Passes") + " (" + p.passes.length + ")</h3>" +
+        '<div class="c5x-qleg">' + ["excellent", "good", "medium", "weak"].map(function (k) { return '<span><i style="background:' + RXC[k] + '"></i>' + lv[k] + " : " + (passLv[k] || 0) + "</span>"; }).join("") +
+          (p.rejected && (p.rejected["too-soon"] || p.rejected["too-long"]) ? '<span>' + L("rejetés : ", "rejected: ") + ((p.rejected["too-soon"] || 0) + (p.rejected["too-long"] || 0)) + "</span>" : "") + "</div>" +
+        '<h3 class="c5x-h3">' + L("Évolution du signal", "Signal over the session") + "</h3>" + rxChart(p, r) +
+        '<h3 class="c5x-h3">' + L("Anomalies", "Anomalies") + "</h3>" + rxAnomHtml(p) + "</div>";
+    });
+    return html;
+  }
+  function rxAnomHtml(p) {
+    var A = p.anomalies || [];
+    if (!A.length) return '<p class="c5x-okmsg">✓ ' + L("Aucune anomalie détectée.", "No anomaly detected.") + "</p>";
+    var K = RX_KIND();
+    return '<div class="c5x-anoms">' + A.slice(0, 30).map(function (a) {
+      var det = a.k === "loss" || a.k === "unstable" || a.k === "noise" ? L("pendant ", "for ") + (a.dur || 0).toFixed(a.dur < 10 ? 1 : 0) + " s" + (a.k === "noise" && a.v ? ", +" + a.v + " dB" : "")
+        : a.k === "weakPass" ? L("marge ", "margin ") + (a.v != null ? "+" + a.v.toFixed(1) + " dB" : "")
+        : a.k === "dropPass" ? "−" + (a.v || 0).toFixed(1) + L(" dB par rapport à d'habitude", " dB vs usual")
+        : a.k === "longLap" ? (a.dur || 0).toFixed(2) + " s (×" + (a.v || 0).toFixed(1) + ")"
+        : a.k === "spikes" ? a.v + L(" pic(s)", " spike(s)") : "";
+      return '<div class="c5x-an"><span class="t">' + (a.t == null ? "" : fmtT(a.t)) + "</span><b>" + K[a.k] + "</b><span>" + det +
+        (a.lap ? " · " + L("tour ", "lap ") + a.lap : a.t == null || a.k === "spikes" ? "" : /Pass$/.test(a.k) ? " · " + L("passage de départ", "start pass") : " · " + L("avant le départ", "before the start")) + "</span></div>";
+    }).join("") + (A.length > 30 ? '<p class="muted c5x-small">+' + (A.length - 30) + "</p>" : "") + "</div>";
+  }
+  // feuille plein écran (bilan de réception), fermée par Retour
+  function openSheet(title, html) {
+    var o = $("c5xSheet");
+    if (!o) { o = document.createElement("div"); o.id = "c5xSheet"; o.className = "c5x-sheet"; document.body.appendChild(o); }
+    o.innerHTML = '<div class="c5x-sheet-in"><div class="c5x-top"><button class="ghost" id="c5xSheetBack" aria-label="' + L("Fermer", "Close") + '">←</button><h1>' + title + "</h1></div>" + html + "</div>";
+    o.hidden = false; o.scrollTop = 0;
+    document.body.classList.add("c5x-sheet-open");
+    $("c5xSheetBack").onclick = closeSheet;
+    o.querySelectorAll("[data-gocalib]").forEach(function (b) { b.onclick = function () { closeSheet(); openCat("timing", "c5xSlotCalib"); }; });
+  }
+  function closeSheet() { var o = $("c5xSheet"); if (!o || o.hidden) return false; o.hidden = true; document.body.classList.remove("c5x-sheet-open"); return true; }
+  function openRxReport(sess) {
+    openSheet(L("Bilan de réception", "Reception report"), '<p class="muted" style="margin:0 0 12px">' + esc(dateFmt.format(new Date(sess.date))) + " · " + esc(modeLabel(sess)) + (sess.trackName ? " · " + esc(sess.trackName) : "") + "</p>" + rxReportHtml(sess));
+  }
+  var BOARDS = { c5zero: "Waveshare C5-Zero", xiaoc5: "XIAO ESP32-C5", c5mkaio: "C5MK AIO" };
+  function recLabel(rc) {
+    rc = rc || {};
+    var a = rc.ant === "ext" ? "IPEX" : rc.ant === "int" || rc.ant === "old" ? L("antenne intégrée", "built-in antenna") : "";
+    return (BOARDS[rc.board] || rc.board || "C5") + (a ? " · " + a : "");
+  }
+  function rxResultsButton() {
+    var csv = $("btnCsv"); if (!csv) return;
+    var b = $("c5xRxBtn");
+    if (!b) { b = document.createElement("button"); b.id = "c5xRxBtn"; csv.insertAdjacentElement("beforebegin", b); b.onclick = function () { if (lastRx) openRxReport(lastRx); }; }
+    b.hidden = !(lastRx && lastRx.rx);
+    if (lastRx && lastRx.rx) {
+      var cs = lastRx.rx.checks || [];
+      b.innerHTML = L("Bilan de réception", "Reception report") + (cs.some(function (c) { return c.level === "warn"; }) ? ' <span class="c5x-tag warn">' + L("à vérifier", "check") + "</span>" : ' <span class="c5x-tag">✓</span>');
+    }
+  }
+
+  // -- comparaison de la réception (Historique › Réception) --
+  var rxCmp = { by: "session" };
+  function receptionHtml(h, pids) {
+    var rows = [];
+    h.slice().reverse().forEach(function (s) {
+      if (!s.rx || !s.rx.pilots) return;
+      if (hf.track !== "*" && (s.track || "") !== hf.track) return;
+      if (hf.mode && hf.mode !== "*" && (hf.mode === "racing" ? s.mode === "practice" : s.mode !== hf.mode)) return;
+      if (hf.period !== "all" && s.date < periodFrom(hf.period)) return;
+      s.rx.pilots.forEach(function (p, pi) {
+        var sp = s.pilots[pi] || {};
+        if (hf.pid && (p.pid || sp.pid) !== hf.pid) return;
+        var dk = sp.drone || ("n:" + (sp.droneName || ""));
+        if (hf.drone && dk !== hf.drone) return;
+        rows.push({ s: s, rx: s.rx, pi: pi, pid: p.pid || sp.pid, drone: dk, track: s.track || "" });
+      });
+    });
+    var html = '<p class="muted c5x-small" style="margin:0 0 8px">' + L("Compare la réception, pas les pilotes : la marge et les pertes dépendent aussi de la place de la gate, de l'antenne, du canal et des autres émetteurs. Les niveaux bruts ne se comparent qu'avec le même récepteur et le même gain.",
+      "Compares reception, not pilots: margin and losses also depend on gate position, antenna, channel and other transmitters. Raw levels only compare with the same receiver and gain.") + "</p>";
+    if (!rows.length) return html + '<p class="muted">' + L("Aucune session avec bilan de réception pour ces filtres.", "No session with a reception report for these filters.") + "</p>";
+    html += seg("rxBy", { session: L("Par session", "By session"), pilot: L("Par pilote", "By pilot"), drone: "Par drone", receiver: L("Par récepteur", "By receiver") }, rxCmp.by);
+    var key = function (r) { return rxCmp.by === "pilot" ? r.pid : rxCmp.by === "drone" ? r.drone : rxCmp.by === "receiver" ? C5Rx.recKey(r.rx.receiver) : String(r.s.id) + "|" + r.pi; };
+    var label = function (r) {
+      if (rxCmp.by === "pilot") return pilotName(r.pid, r.rx.pilots[r.pi].name);
+      if (rxCmp.by === "drone") return droneLabel(r.drone);
+      if (rxCmp.by === "receiver") return recLabel(r.rx.receiver);
+      return dateFmt.format(new Date(r.s.date)) + " · " + pilotName(r.pid, r.rx.pilots[r.pi].name);
+    };
+    var groups = [], idx = {};
+    rows.forEach(function (r) { var k = key(r); if (!(k in idx)) { idx[k] = groups.length; groups.push({ key: k, label: label(r), items: [], sess: r.s }); } groups[idx[k]].items.push(r); });
+    var c = C5Rx.compare(groups.slice(0, 12));
+    var W = { receivers: L("Récepteurs ou antennes différents : niveau et marge ne se comparent pas directement.", "Different receivers or antennas: level and margin don't compare directly."),
+              gains: L("Gains de mesure différents : les niveaux bruts ne sont pas comparables.", "Different measuring gains: raw levels are not comparable."),
+              tracks: L("Plusieurs pistes : la place de la gate change la réception.", "Several tracks: gate placement changes reception."),
+              few: L("Moins de 10 passages pour au moins un groupe : écarts indicatifs.", "Fewer than 10 passes for at least one group: differences are only indicative.") };
+    html += c.warn.map(function (w) { return '<p class="c5x-warn">' + W[w] + "</p>"; }).join("");
+    html += c.groups.map(function (g, gi) {
+      var gg = groups[gi];
+      return '<div class="c5x-ov"><div class="h"><b>' + esc(g.label) + '</b><span class="c5x-rel' + (g.passes < 10 ? " low" : "") + '">' + g.passes + L(" passages · ", " passes · ") + g.sessions + " session" + (g.sessions > 1 ? "s" : "") + "</span></div>" +
+        '<div class="c5x-ovg">' +
+        "<div><span>" + L("Marge médiane", "Median margin") + "</span><b>" + (g.marginMed == null ? "–" : "+" + g.marginMed.toFixed(1) + " dB") + "</b></div>" +
+        "<div><span>" + L("Passages faibles", "Weak passes") + "</span><b>" + (g.weakPct == null ? "–" : Math.round(g.weakPct * 100) + " %") + "</b></div>" +
+        "<div><span>" + L("Pertes / min", "Losses / min") + "</span><b>" + (g.lossPerMin == null ? "–" : g.lossPerMin) + "</b></div></div>" +
+        rxTimeBar(g.time) +
+        (c.levelComparable && g.floorMed != null ? '<p class="muted c5x-small">' + L("Fond de bruit médian : ", "Median noise floor: ") + g.floorMed.toFixed(1) + " dB</p>" : "") +
+        (rxCmp.by === "session" ? '<button class="ghost c5x-small" data-rxsess="' + gg.sess.id + '" style="margin-top:6px">' + L("Voir le bilan", "View report") + "</button>" : "") + "</div>";
+    }).join("");
+    return html;
+  }
+
+  // -- réglages : Chronométrage › Analyse de la réception --
+  function rxSettingsHtml() {
+    var o = Object.assign({}, window.C5Rx ? C5Rx.DEFAULTS : {}, prefs.rx || {});
+    var num = function (id, v, step, unit, label, hint) {
+      return '<label class="c5x-num"><span><b>' + label + "</b><i>" + hint + '</i></span><span class="in"><input type="number" inputmode="decimal" step="' + step + '" id="' + id + '" value="' + v + '">' + unit + "</span></label>";
+    };
+    return '<label class="check"><input type="checkbox" id="rxAlertChk"' + (prefs.rxAlerts === true ? " checked" : "") + ">" + L("Alertes de réception pendant la course", "Reception alerts during the race") + "</label>" +
+      muted(L("Un message discret quand le récepteur ne reçoit plus de mesures, ou après deux passages faibles de suite. Une seule alerte par problème, au plus une toutes les 30 s.",
+        "A discreet message when the receiver stops sending readings, or after two weak passes in a row. One alert per problem, at most every 30 s."), 4) +
+      '<div id="rxAlertOpts"' + (prefs.rxAlerts === true ? "" : " hidden") + ' style="margin:6px 0 0 30px">' +
+        '<label class="check"><input type="checkbox" id="rxVoiceChk"' + (prefs.rxAlertVoice !== false ? " checked" : "") + ">" + L("Annonce vocale", "Voice") + "</label>" +
+        '<label class="check"><input type="checkbox" id="rxVibChk"' + (prefs.rxAlertVib !== false ? " checked" : "") + ">" + L("Vibration", "Vibration") + "</label></div>" +
+      '<details class="c5x-adv"><summary>' + L("Seuils de l'analyse (avancé)", "Analysis thresholds (advanced)") + "</summary>" +
+        muted(L("Les passages sont jugés par rapport à l'écart entre tes seuils d'entrée et de sortie (h). Valeurs par défaut à affiner avec ton matériel.", "Passes are judged against the gap between your entry and exit thresholds (h). Defaults to refine with your hardware."), 4) +
+        num("rxPassWeakH", o.passWeakH, 0.5, "× h", L("Passage faible sous", "Weak pass below"), L("marge au-dessus du seuil d'entrée", "margin over the entry threshold")) +
+        num("rxPassMediumH", o.passMediumH, 0.5, "× h", L("Passage moyen sous", "Fair pass below"), "") +
+        num("rxPassGoodH", o.passGoodH, 0.5, "× h", L("Passage bon sous", "Good pass below"), L("au-delà : excellent", "above: excellent")) +
+        num("rxLossS", o.lossS, 0.5, "s", L("Perte prolongée après", "Prolonged loss after"), L("sans aucune mesure valide", "with no valid reading")) +
+        num("rxDropDb", o.dropDb, 1, "dB", L("Passage anormalement faible", "Unusually weak pass"), L("sous la médiane des passages précédents", "below the median of earlier passes")) +
+        num("rxMeasGood", Math.round(o.measGood * 100), 1, "%", L("Mesure « bonne » dès", "“Good” measuring from"), L("des mesures attendues reçues", "of expected readings received")) +
+        num("rxMeasMedium", Math.round(o.measMedium * 100), 1, "%", L("Mesure « moyenne » dès", "“Fair” measuring from"), "") +
+        '<button class="ghost" id="rxReset" style="margin-top:8px">' + L("Valeurs par défaut", "Defaults") + "</button></details>";
+  }
+  function bindRxSettings() {
+    var a = $("rxAlertChk"); if (!a) return;
+    a.onchange = function () { prefs.rxAlerts = this.checked; savePrefs(); $("rxAlertOpts").hidden = !this.checked; toast(this.checked ? L("Alertes de réception activées", "Reception alerts on") : L("Alertes de réception désactivées", "Reception alerts off"), 1800); };
+    $("rxVoiceChk").onchange = function () { prefs.rxAlertVoice = this.checked; savePrefs(); };
+    $("rxVibChk").onchange = function () { prefs.rxAlertVib = this.checked; savePrefs(); };
+    var map = { rxPassWeakH: ["passWeakH", 1], rxPassMediumH: ["passMediumH", 1], rxPassGoodH: ["passGoodH", 1], rxLossS: ["lossS", 1], rxDropDb: ["dropDb", 1], rxMeasGood: ["measGood", 0.01], rxMeasMedium: ["measMedium", 0.01] };
+    Object.keys(map).forEach(function (id) {
+      $(id).onchange = function () {
+        var v = parseFloat(String(this.value).replace(",", "."));
+        prefs.rx = prefs.rx || {};
+        if (isFinite(v) && v > 0) prefs.rx[map[id][0]] = v * map[id][1]; else delete prefs.rx[map[id][0]];
+        savePrefs();
+      };
+    });
+    $("rxReset").onclick = function () { delete prefs.rx; savePrefs(); var box = $("c5xRxSet"); if (box) { box.innerHTML = "<h2>" + L("Analyse de la réception", "Reception analysis") + "</h2>" + rxSettingsHtml(); bindRxSettings(); box.querySelector("details").open = true; } toast(L("Seuils par défaut rétablis", "Default thresholds restored"), 1800); };
+  }
+
+  // ---- Coach FPV (v3.13) ------------------------------------------------------------------------
+  // Le moteur (c5-coach.js) calcule tout à partir de l'historique ; ici : l'état conservé
+  // (objectifs, programme, observations, recommandations) et l'écran.
+  var COACH_KEY = "c5x.coach", coachLast = null;
+  var co = { pid: null, ctx: null, tab: "dash", gType: null, gLevel: "medium", progUnit: "week", armed: null };
+  function coachLoad() { return window.C5Coach ? C5Coach.migrateState(loadJson(COACH_KEY, null)) : null; }
+  function coachSave(st) { saveJson(COACH_KEY, st); }
+  // Première ouverture avec un historique existant : le coach l'apprend (observations, recommandations).
+  function coachInit() {
+    if (!window.C5Coach) return;
+    var raw = null; try { raw = localStorage.getItem(COACH_KEY); } catch (e) {}
+    if (raw) return;
+    try { coachSave(C5Coach.rebuild(history(), Date.now())); } catch (e) { console.error(e); }
+  }
+  function coachOnSession(s) {
+    if (!window.C5Coach || !s || !s.id) return;
+    try {
+      var r = C5Coach.onSession(coachLoad(), history(), s.id, Date.now());
+      coachSave(r.state);
+      coachLast = { sid: s.id, results: r.results };
+      setTimeout(coachResultsButton, 0);
+      r.results.forEach(function (x) {
+        x.goals.forEach(function (g) { if (g.done) toast("🎯 " + L("Objectif atteint : ", "Goal reached: ") + C5Coach.GOAL_NAME[g.type], 3500); });
+      });
+    } catch (e) { console.error(e); }
+  }
+  var CONF = function () { return { low: L("confiance faible", "low confidence"), medium: L("confiance moyenne", "medium confidence"), high: L("confiance élevée", "high confidence") }; };
+  function confChip(c) { return '<span class="c5x-conf ' + c + '">' + CONF()[c] + "</span>"; }
+  function ctxLabel(c) { return (c.trackName || (c.track ? trackName(c.track) : "") || L("Sans piste", "No track")) + " · " + (c.droneName || droneLabel(c.dk)); }
+  function coachPilots() {
+    var cfg = loadJson("c5mk.timer", {}), ids = [], h = history();
+    (cfg.pilots || []).forEach(function (p) { if (p.id && ids.indexOf(p.id) < 0) ids.push(p.id); });
+    h.forEach(function (s) { s.pilots.forEach(function (p) { if (p.pid && ids.indexOf(p.pid) < 0) ids.push(p.pid); }); });
+    return ids;
+  }
+  function s2c(x) { return x == null || !isFinite(x) ? "–" : fmt(x); }
+  function pct0(x) { return x == null || !isFinite(x) ? "–" : Math.round(x * 100) + " %"; }
+  function recoHtml(r, compact) {
+    if (!r) return "";
+    return '<div class="c5x-reco">' + (compact ? "" : '<div class="h"><b>' + L("Recommandation", "Recommendation") + "</b>" + confChip(r.conf) + "</div>") +
+      '<dl><dt>' + L("Ce qui a été observé", "What was observed") + "</dt><dd>" + esc(r.observed) + "</dd>" +
+      "<dt>" + L("Pourquoi c'est important", "Why it matters") + "</dt><dd>" + esc(r.important) + "</dd>" +
+      "<dt>" + L("Ce que tu peux faire", "What you can do") + "</dt><dd>" + esc(r.action) + "</dd>" +
+      "<dt>" + L("Comment mesurer", "How to measure it") + "</dt><dd>" + esc(r.measure) + "</dd></dl></div>";
+  }
+  function renderCoach() {
+    var box = $("c5xCoachBody"); if (!box) return;
+    if (!window.C5Coach) { box.innerHTML = '<div class="card">' + L("Module Coach absent.", "Coach module missing.") + "</div>"; return; }
+    var h = history(), st = coachLoad(), pids = coachPilots();
+    if (!co.pid || pids.indexOf(co.pid) < 0) co.pid = pids[0] || null;
+    if (!co.pid) { box.innerHTML = '<div class="card"><p>' + L("Ajoute un pilote et fais une session : le coach commence à apprendre dès la première.", "Add a pilot and fly a session: the coach starts learning from the first one.") + "</p></div>"; return; }
+    var pr = C5Coach.profile(h, co.pid, co.ctx);
+    co.ctx = pr.ctx;
+    var pst = C5Coach.pilotState(st, co.pid);
+    var tabs = [["dash", L("Tableau de bord", "Dashboard")], ["analysis", L("Analyse", "Analysis")], ["goals", L("Objectifs", "Goals")],
+                ["program", L("Programme", "Programme")], ["progress", L("Progression", "Progress")], ["recos", L("Recommandations", "Recommendations")]];
+    var html = '<div class="c5x-flts">' +
+      '<label class="c5x-flt"><span>' + L("Pilote", "Pilot") + '</span><select id="coPid">' + pids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === co.pid ? " selected" : "") + ">" + esc(pilotName(id)) + "</option>"; }).join("") + "</select></label>" +
+      (pr.contexts.length ? '<label class="c5x-flt"><span>' + L("Piste · drone", "Track · drone") + '</span><select id="coCtx">' + pr.contexts.map(function (c) { return '<option value="' + esc(c.key) + '"' + (c.key === pr.ctx ? " selected" : "") + ">" + esc(ctxLabel(c)) + " (" + c.sessions + ")</option>"; }).join("") + "</select></label>" : "") +
+      "</div>" +
+      '<div class="c5x-htabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-cotab="' + t[0] + '" class="' + (co.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("") + "</div>";
+    if (!pr.sessions) html += '<div class="card"><p>' + L("Pas encore de session exploitable pour ce pilote (au moins 3 tours valides).", "No usable session yet for this pilot (at least 3 valid laps).") + "</p></div>";
+    else if (co.tab === "dash") html += coachDash(h, pr, pst);
+    else if (co.tab === "analysis") html += coachAnalysis(pr, pst);
+    else if (co.tab === "goals") html += coachGoals(h, pr, pst);
+    else if (co.tab === "program") html += coachProgram(h, pr, pst);
+    else if (co.tab === "progress") html += coachProgress(pr);
+    else html += coachRecos(pr, pst);
+    box.innerHTML = html;
+    box.querySelectorAll("[data-cotab]").forEach(function (b) { b.onclick = function () { co.tab = b.dataset.cotab; co.armed = null; renderCoach(); }; });
+    var e;
+    if ((e = $("coPid"))) e.onchange = function () { co.pid = this.value; co.ctx = null; renderCoach(); };
+    if ((e = $("coCtx"))) e.onchange = function () { co.ctx = this.value; renderCoach(); };
+    if ((e = $("coGType"))) e.onchange = function () { co.gType = this.value; renderCoach(); };
+    var lv = $("coGLevel"); if (lv) lv.onclick = function (ev) { var b = ev.target.closest("button"); if (!b) return; co.gLevel = b.dataset.v; renderCoach(); };
+    var pu = $("coUnit"); if (pu) pu.onclick = function (ev) { var b = ev.target.closest("button"); if (!b) return; co.progUnit = b.dataset.v; renderCoach(); };
+    if ((e = $("coGSet"))) e.onclick = function () {
+      var st2 = coachLoad(), g = C5Coach.setGoal(st2, history(), co.pid, co.ctx, co.gType, co.gLevel, Date.now());
+      if (g) { coachSave(st2); toast("✓ " + L("Objectif enregistré", "Goal saved"), 1800); co.tab = "goals"; } else toast(L("Pas assez de données pour cet objectif.", "Not enough data for this goal."), 2500, "warn");
+      renderCoach();
+    };
+    box.querySelectorAll("[data-gdel]").forEach(function (b) { b.onclick = function () {
+      if (co.armed !== b.dataset.gdel) { co.armed = b.dataset.gdel; b.textContent = L("Confirmer", "Confirm"); return; }
+      var st2 = coachLoad(), ps2 = C5Coach.pilotState(st2, co.pid);
+      ps2.goals = ps2.goals.filter(function (g) { return g.id !== b.dataset.gdel; }); coachSave(st2); co.armed = null; renderCoach();
+    }; });
+    box.querySelectorAll("[data-prog]").forEach(function (b) { b.onclick = function () {
+      var st2 = coachLoad(), r = C5Coach.startProgram(st2, history(), co.pid, co.ctx, b.dataset.prog, Date.now());
+      coachSave(st2); toast(r && r.goal ? "✓ " + L("Programme commencé", "Programme started") : L("Programme commencé : la première cible sera calculée après une session de référence.", "Programme started: the first target comes after a reference session."), 2600);
+      co.tab = "program"; renderCoach();
+    }; });
+    if ((e = $("coProgStop"))) e.onclick = function () {
+      if (co.armed !== "prog") { co.armed = "prog"; this.textContent = L("Confirmer l'arrêt", "Confirm stop"); return; }
+      var st2 = coachLoad(), ps2 = C5Coach.pilotState(st2, co.pid);
+      if (ps2.program) { ps2.program.status = "stopped"; ps2.program.ended = Date.now(); ps2.goals = ps2.goals.filter(function (g) { return !g.program; }); }
+      coachSave(st2); co.armed = null; renderCoach();
+    };
+    box.querySelectorAll("[data-gopick]").forEach(function (b) { b.onclick = function () { co.tab = "goals"; co.gType = b.dataset.gopick; renderCoach(); }; });
+  }
+  function lastFor(list, ctx) { for (var k = list.length - 1; k >= 0; k--) if (!ctx || list[k].ctx === ctx) return list[k]; return null; }
+  function coachDash(h, pr, pst) {
+    var sw = C5Coach.strengths(pr), reco = C5Coach.recommendation(pr, sw, null, null);
+    var last = lastFor(pst.recos, pr.ctx);
+    var goal = pst.goals.filter(function (g) { return g.ctx === pr.ctx && g.status === "active"; })[0];
+    var prog = pst.program && pst.program.ctx === pr.ctx && pst.program.status === "active" ? pst.program : null;
+    var trendK = sw.strengths.filter(function (x) { return x.k === "progressing"; })[0] || sw.weaknesses.filter(function (x) { return x.k === "stagnating"; })[0];
+    var regL = { very: L("Très régulier", "Very consistent"), good: L("Régulier", "Consistent"), irregular: L("Irrégulier", "Inconsistent"), very_irregular: L("Très irrégulier", "Very inconsistent") };
+    var html = '<div class="c5x-dash">' +
+      '<div class="card c5x-kpi"><span>' + L("Régularité", "Consistency") + "</span><b>" + (regL[pr.regularity] || "–") + "</b><i>" + (pr.regCv != null ? L("variation ", "variation ") + pct0(pr.regCv) : "") + "</i>" + confChip(pr.conf) + "</div>" +
+      '<div class="card c5x-kpi"><span>' + L("Progression récente", "Recent progress") + "</span><b>" +
+        (trendK ? (trendK.k === "progressing" ? "↗ " + L("en progrès", "improving") : "→ " + L("palier", "plateau")) : "→ " + L("stable", "steady")) + "</b><i>" +
+        (trendK && trendK.k === "progressing" ? "−" + fmt(trendK.data.perSession) + L(" s / session", " s / session") : trendK ? L("pas de record depuis ", "no record for ") + trendK.data.sessions + " sessions" : L("pas de tendance nette", "no clear trend")) + "</i>" +
+        confChip(trendK ? trendK.conf : "low") + "</div>" +
+      '<div class="card c5x-kpi"><span>' + L("Record", "Best") + '</span><b class="gold">' + s2c(pr.pb) + "</b><i>" + pr.sessions + " sessions · " + pr.laps + L(" tours valides", " valid laps") + "</i></div>" +
+      "</div>";
+    html += '<div class="card"><h2>' + L("Objectif actuel", "Current goal") + "</h2>" +
+      (goal ? '<p class="c5x-goal"><b>' + C5Coach.GOAL_NAME[goal.type] + " · " + C5Coach.LEVEL_NAME[goal.level] + "</b>" + esc(goal.text) + "</p>" + (goal.attempts ? '<p class="muted c5x-small">' + goal.attempts + L(" tentative(s) comptée(s)", " attempt(s) counted") + "</p>" : "")
+        : '<p class="muted">' + L("Aucun objectif. Le coach propose : ", "No goal. The coach suggests: ") + "<b>" + C5Coach.GOAL_NAME[reco.type] + '</b>.</p><button data-gopick="' + reco.type + '" class="primary" style="width:100%;margin-top:8px">' + L("Choisir un objectif", "Choose a goal") + "</button>") + "</div>";
+    html += '<div class="card"><h2>' + L("Dernière analyse", "Latest analysis") + "</h2>" +
+      (last ? '<p class="muted c5x-small">' + esc(dateFmt.format(new Date(last.at))) + "</p><p>" + esc(last.conclusion || "") + "</p>" : '<p class="muted">' + L("Elle apparaîtra après ta prochaine session.", "It will appear after your next session.") + "</p>") + "</div>";
+    html += '<div class="card"><h2>' + L("Recommandation principale", "Main recommendation") + "</h2>" + recoHtml(reco, false) + "</div>";
+    var nextHtml;
+    if (prog) {
+      var stp = C5Coach.PROGRAMS[prog.kind].steps[prog.step], pg = pst.goals.filter(function (g) { return g.id === prog.goal; })[0];
+      nextHtml = '<p><b>' + esc(prog.name) + " · " + L("séance ", "session ") + (prog.step + 1) + "/4</b></p><ul class=\"c5x-tips\">" + stp.tips.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" +
+        (pg ? '<p class="c5x-goal"><b>' + L("Cible", "Target") + "</b>" + esc(pg.text) + "</p>" : "");
+    } else nextHtml = '<p class="muted">' + L("Pas de programme en cours. Programme conseillé : ", "No programme running. Suggested: ") + "<b>" + esc(C5Coach.PROGRAMS[reco.type === "record" ? "progression" : reco.type].name) + '</b>.</p><button data-prog="' + (reco.type === "record" ? "progression" : reco.type) + '" style="width:100%;margin-top:8px">' + L("Commencer ce programme", "Start this programme") + "</button>";
+    html += '<div class="card"><h2>' + L("Prochaine séance proposée", "Next suggested session") + "</h2>" + nextHtml + "</div>";
+    if (pr.radioSessions) html += '<p class="muted c5x-small">' + pr.radioSessions + L(" session(s) perturbée(s) par la réception sont comptées à part (moins représentatives).", " session(s) disturbed by reception are kept apart (less representative).") + "</p>";
+    return html;
+  }
+  function coachAnalysis(pr, pst) {
+    var sw = C5Coach.strengths(pr), T = C5Coach.SW_TEXT;
+    var item = function (x, cls) { return '<div class="c5x-sw ' + cls + '"><span>' + esc(T[x.k] ? T[x.k](x.data) : x.k) + "</span>" + confChip(x.conf) + "</div>"; };
+    var m = pr.recent || {};
+    var html = '<div class="card"><h2>' + L("Profil du pilote", "Pilot profile") + " · " + esc(ctxLabel(pr.contexts.filter(function (c) { return c.key === pr.ctx; })[0] || {})) + "</h2>" +
+      '<div class="c5x-ovg">' +
+      "<div><span>" + L("Tour médian récent", "Recent median lap") + "</span><b>" + s2c(m.median) + "</b></div>" +
+      "<div><span>" + L("Moyenne récente", "Recent average") + "</span><b>" + s2c(m.mean) + "</b></div>" +
+      "<div><span>" + L("Écart-type", "Std dev") + "</span><b>" + (m.sd != null ? "±" + m.sd.toFixed(2) : "–") + "</b></div>" +
+      "<div><span>" + L("Tours rapides", "Fast laps") + "</span><b>" + pct0(pr.fastShare) + "</b></div>" +
+      "<div><span>" + L("Bons tours reproduits", "Good laps repeated") + "</span><b>" + pct0(pr.goodShare) + "</b></div>" +
+      "<div><span>" + L("Écart entre sessions", "Session-to-session") + "</span><b>" + pct0(pr.betweenSessions) + "</b></div></div>" +
+      '<p class="muted c5x-small">' + L("Récent = 5 dernières sessions sans problème de réception. Tours rapides : à 2 % de ton record. Bons tours reproduits : à 3 % de ton meilleur de la session.",
+        "Recent = last 5 sessions without reception problems. Fast laps: within 2% of your record. Good laps repeated: within 3% of the session best.") + "</p></div>";
+    html += '<div class="card"><h2>' + L("Points forts", "Strengths") + "</h2>" + (sw.strengths.length ? sw.strengths.map(function (x) { return item(x, "ok"); }).join("") : '<p class="muted">' + L("Pas encore assez de sessions pour l'affirmer.", "Not enough sessions to say yet.") + "</p>") + "</div>";
+    html += '<div class="card"><h2>' + L("Axes d'amélioration", "Areas to work on") + "</h2>" + (sw.weaknesses.length ? sw.weaknesses.map(function (x) { return item(x, "warn"); }).join("") : '<p class="muted">' + L("Rien de récurrent pour l'instant.", "Nothing recurring for now.") + "</p>") +
+      '<p class="muted c5x-small">' + L("Une tendance n'est retenue que si elle se répète sur plusieurs sessions : une mauvaise session isolée ne change pas ton programme.", "A trend is kept only if it repeats over several sessions: one bad session doesn't change your programme.") + "</p></div>";
+    html += '<div class="card"><h2>' + L("Ce que le coach a appris", "What the coach has learned") + "</h2>" +
+      (pst.obs.length ? pst.obs.map(function (o) { return '<div class="c5x-sw"><span>' + esc(o.text) + "</span>" + confChip(o.conf) + "</div>"; }).join("") : '<p class="muted">' + L("Aucune habitude assez étayée pour l'instant (il faut plusieurs sessions concordantes).", "No habit backed by enough data yet (several consistent sessions needed).") + "</p>") + "</div>";
+    if (pr.tracks.length > 1) html += '<div class="card"><h2>' + L("Régularité par piste", "Consistency by track") + '</h2><p class="muted c5x-small">' + L("Les temps ne se comparent pas d'une piste à l'autre : seule la régularité l'est.", "Times don't compare across tracks: only consistency does.") + "</p>" +
+      pr.tracks.map(function (t) { return '<div class="c5x-kv"><span>' + esc(t.name) + " · " + t.sessions + " sessions</span><b>" + pct0(t.cv) + " " + confChip(t.conf) + "</b></div>"; }).join("") + "</div>";
+    if (pr.drones.length > 1) html += '<div class="card"><h2>' + L("Drones sur cette piste", "Drones on this track") + "</h2>" +
+      pr.drones.map(function (d) { return '<div class="c5x-kv"><span>' + esc(d.name || droneLabel(d.dk)) + " · " + d.sessions + " sessions</span><b>" + L("médiane ", "median ") + s2c(d.median) + " · " + pct0(d.cv) + " " + confChip(d.conf) + "</b></div>"; }).join("") + "</div>";
+    return html;
+  }
+  function coachGoals(h, pr, pst) {
+    var sw = C5Coach.strengths(pr), rec = C5Coach.recommendType(pr, sw).type;
+    if (!co.gType) co.gType = rec;
+    var ps = C5Coach.pilotSessions(h, co.pid), ref = C5Coach.reference(ps, pr.ctx, null);
+    var prev = C5Coach.makeGoal(co.gType, co.gLevel, ref, pr.ctx);
+    var act = pst.goals.filter(function (g) { return g.ctx === pr.ctx; });
+    var html = '<div class="card"><h2>' + L("Objectifs en cours", "Active goals") + "</h2>" + (act.length ? act.map(function (g) {
+      return '<div class="c5x-goalrow"><p class="c5x-goal"><b>' + C5Coach.GOAL_NAME[g.type] + " · " + C5Coach.LEVEL_NAME[g.level] + (g.program ? L(" · programme", " · programme") : "") + "</b>" + esc(g.text) + "</p>" +
+        '<p class="muted c5x-small">' + (g.attempts ? g.attempts + L(" tentative(s) comptée(s)", " attempt(s) counted") : L("pas encore tenté", "not tried yet")) + "</p>" +
+        (g.program ? "" : '<button class="ghost" data-gdel="' + g.id + '">' + L("Retirer", "Remove") + "</button>") + "</div>";
+    }).join("") : '<p class="muted">' + L("Aucun.", "None.") + "</p>") + "</div>";
+    html += '<div class="card"><h2>' + L("Nouvel objectif", "New goal") + "</h2>" +
+      '<label class="c5x-flt"><span>' + L("Type", "Type") + '</span><select id="coGType">' + C5Coach.GOAL_TYPES.map(function (t) { return '<option value="' + t + '"' + (t === co.gType ? " selected" : "") + ">" + C5Coach.GOAL_NAME[t] + (t === rec ? L(" (conseillé)", " (suggested)") : "") + "</option>"; }).join("") + "</select></label>" +
+      '<div style="margin-top:10px">' + seg("coGLevel", { easy: L("Facile", "Easy"), medium: L("Intermédiaire", "Medium"), hard: L("Ambitieux", "Ambitious") }, co.gLevel) + "</div>" +
+      (prev ? '<p class="c5x-goal" style="margin-top:12px"><b>' + L("Cible", "Target") + "</b>" + esc(C5Coach.goalText(prev)) + "</p>" +
+        '<p class="muted c5x-small">' + (prev.basis === "sessions" ? L("Calculé sur tes " + prev.ref.sessions + " dernières sessions : facile ≈ réussi dans 8 sessions sur 10, intermédiaire ≈ 1 sur 2, ambitieux ≈ 1 sur 4.", "Based on your last " + prev.ref.sessions + " sessions: easy ≈ reached 8 times in 10, medium ≈ 1 in 2, ambitious ≈ 1 in 4.")
+          : L("Calculé sur tes " + prev.ref.laps + " derniers tours valides.", "Based on your last " + prev.ref.laps + " valid laps.")) + "</p>" +
+        '<button class="primary" id="coGSet" style="width:100%;margin-top:10px">' + L("Choisir cet objectif", "Pick this goal") + "</button>"
+        : '<p class="muted" style="margin-top:10px">' + L("Pas assez de tours de référence pour cet objectif (il faut au moins 6 tours valides sans problème de réception" + (co.gType === "constance" ? ", et des séries de 6 tours" : "") + ").", "Not enough reference laps for this goal.") + "</p>") +
+      '<p class="muted c5x-small">' + L("Pas de pénalité : un objectif non atteint reste en place. Après deux réussites larges, le niveau proposé monte ; après deux échecs, il baisse. Une session perturbée par la réception ne compte pas comme un échec.",
+        "No penalty: an unmet goal stays. After two clear successes the suggested level goes up; after two misses it goes down. A session disturbed by reception never counts as a miss.") + "</p></div>";
+    var done = pst.done.filter(function (g) { return g.ctx === pr.ctx; }).slice(-15).reverse();
+    html += '<div class="card"><h2>' + L("Objectifs atteints", "Goals reached") + " (" + pst.done.filter(function (g) { return g.ctx === pr.ctx; }).length + ")</h2>" + (done.length ? done.map(function (g) {
+      return '<div class="c5x-sw ok"><span><b>' + C5Coach.GOAL_NAME[g.type] + " · " + C5Coach.LEVEL_NAME[g.level] + "</b> — " + esc(g.text) + "</span><i class=\"muted c5x-small\">" + (g.doneAt ? esc(dateFmt.format(new Date(g.doneAt))) : "") + "</i></div>";
+    }).join("") : '<p class="muted">' + L("Pas encore.", "Not yet.") + "</p>") + "</div>";
+    return html;
+  }
+  function coachProgram(h, pr, pst) {
+    var p = pst.program && pst.program.ctx === pr.ctx ? pst.program : null;
+    var html = "";
+    if (p && p.status === "active") {
+      var steps = C5Coach.PROGRAMS[p.kind].steps, pg = pst.goals.filter(function (g) { return g.id === p.goal; })[0];
+      html += '<div class="card"><h2>' + esc(p.name) + "</h2>" + '<div class="c5x-steps">' + steps.map(function (st, i) {
+        return '<div class="c5x-step' + (i < p.step ? " done" : i === p.step ? " cur" : "") + '"><b>' + (i < p.step ? "✓" : i + 1) + "</b><span>" + (st.type === "eval" ? L("Bilan", "Review") : C5Coach.GOAL_NAME[st.type]) + "</span></div>";
+      }).join("") + "</div>" +
+        "<h3 class=\"c5x-h3\">" + L("Séance ", "Session ") + (p.step + 1) + "</h3><ul class=\"c5x-tips\">" + steps[p.step].tips.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" +
+        (pg ? '<p class="c5x-goal"><b>' + L("Cible mesurée", "Measured target") + " · " + C5Coach.LEVEL_NAME[pg.level] + "</b>" + esc(pg.text) + "</p>" : steps[p.step].type === "eval" ? "" : '<p class="muted">' + L("La cible sera calculée dès qu'il y aura assez de tours de référence.", "The target comes once there are enough reference laps.") + "</p>") +
+        '<p class="muted c5x-small">' + L("Si la cible n'est pas atteinte deux fois, elle est revue à la baisse. Aucune pénalité.", "If the target is missed twice it is eased. No penalty.") + "</p>" +
+        (p.history.length ? '<h3 class="c5x-h3">' + L("Séances faites", "Sessions done") + "</h3>" + p.history.slice(-6).reverse().map(function (e) {
+          var R = { done: L("cible atteinte → séance suivante", "target reached → next session"), notYet: L("pas encore atteinte", "not reached yet"), eased: L("cible revue à la baisse", "target eased"), notCounted: L("non comptée (réception)", "not counted (reception)"), evaluated: L("bilan fait", "reviewed") };
+          return '<div class="c5x-kv"><span>' + esc(dateFmt.format(new Date(e.at))) + " · " + L("séance ", "session ") + (e.step + 1) + "</span><b>" + (R[e.result] || e.result) + "</b></div>";
+        }).join("") : "") +
+        '<button class="ghost" id="coProgStop" style="width:100%;margin-top:12px">' + L("Arrêter ce programme", "Stop this programme") + "</button></div>";
+    }
+    if (p && p.status === "completed" && p.evaluation) {
+      var b = p.evaluation.before || {}, a = p.evaluation.after || {};
+      var row = function (lbl, x, y, f, lower) { var d = x != null && y != null ? y - x : null; return '<div class="c5x-cr"><span>' + lbl + "</span><b>" + f(x) + "</b><b" + (d != null && (lower ? d < 0 : d > 0) ? ' class="win"' : "") + ">" + f(y) + "</b><i>" + (d == null ? "" : (d > 0 ? "+" : "−") + (lbl.indexOf("%") >= 0 ? Math.abs(Math.round(d * 100)) : Math.abs(d).toFixed(2))) + "</i></div>"; };
+      html += '<div class="card"><h2>' + L("Bilan du programme", "Programme review") + " · " + esc(p.name) + '</h2><div class="c5x-cmp"><div class="c5x-cr head"><span></span><b>' + L("Départ", "Start") + "</b><b>" + L("Bilan", "Review") + "</b><i>Δ</i></div>" +
+        row(L("Tour médian", "Median lap"), b.median, a.median, s2c, true) + row(L("Temps moyen", "Average"), b.mean, a.mean, s2c, true) +
+        row(L("Variation (%)", "Variation (%)"), b.cv, a.cv, pct0, true) + row(L("Record", "Best"), b.pb, a.pb, s2c, true) + "</div>" +
+        '<p class="muted c5x-small">' + L("Départ : tes sessions avant le programme. Bilan : la séance d'évaluation. Une seule séance peut varier : regarde aussi la Progression.", "Start: your sessions before the programme. Review: the evaluation session. One session can vary: also check Progress.") + "</p></div>";
+    }
+    var sw = C5Coach.strengths(pr), rec = C5Coach.recommendType(pr, sw).type; if (rec === "record") rec = "progression";
+    if (!p || p.status !== "active") html += '<div class="card"><h2>' + L("Choisir un programme", "Choose a programme") + "</h2>" + ["regularity", "constance", "progression", "endurance"].map(function (k) {
+      var P = C5Coach.PROGRAMS[k];
+      return '<div class="c5x-prog' + (k === rec ? " rec" : "") + '"><div><b>' + esc(P.name) + "</b>" + (k === rec ? ' <span class="c5x-conf medium">' + L("conseillé", "suggested") + "</span>" : "") +
+        '<p class="muted c5x-small">' + P.steps.map(function (st) { return st.type === "eval" ? L("bilan", "review") : C5Coach.GOAL_NAME[st.type].toLowerCase(); }).join(" → ") + "</p></div>" +
+        '<button data-prog="' + k + '">' + L("Commencer", "Start") + "</button></div>";
+    }).join("") + '<p class="muted c5x-small">' + L("4 séances sur la piste et le drone choisis en haut. Chaque cible est recalculée sur tes derniers tours au début de la séance.", "4 sessions on the track and drone chosen above. Each target is recalculated from your latest laps when the session starts.") + "</p></div>";
+    return html;
+  }
+  function coachProgress(pr) {
+    var S = co.progUnit === "month" ? pr.monthly : pr.weekly;
+    var html = '<div class="card">' + seg("coUnit", { week: L("Par semaine", "By week"), month: L("Par mois", "By month") }, co.progUnit) +
+      '<p class="muted c5x-small" style="margin:10px 0 4px">' + L("Tour médian et meilleur tour · plus haut = plus rapide", "Median and best lap · higher = faster") + "</p>" +
+      lineChart([{ color: "var(--accent)", pts: S.map(function (x) { return { date: x.date, v: x.median, n: x.n }; }) }, { color: "var(--gold,#ffc531)", pts: S.map(function (x) { return { date: x.date, v: x.best, n: x.n }; }) }], true, "s") +
+      '<p class="muted c5x-small" style="margin:12px 0 4px">' + L("Régularité (variation des temps) · plus haut = plus régulier", "Consistency (lap variation) · higher = more consistent") + "</p>" +
+      lineChart([{ color: "var(--accent)", pts: S.map(function (x) { return { date: x.date, v: x.cv, n: x.n }; }) }], true, "%") +
+      '<p class="muted c5x-small">' + S.length + (co.progUnit === "month" ? L(" mois", " months") : L(" semaines", " weeks")) + " · " + L("sessions perturbées par la réception exclues · points pâles : moins de 5 tours", "sessions disturbed by reception excluded · faint dots: under 5 laps") + "</p></div>";
+    var PH = { progress: L("Progression", "Progress"), flat: L("Palier", "Plateau"), decline: L("Ralentissement", "Slowdown") };
+    html += '<div class="card"><h2>' + L("Périodes", "Phases") + "</h2>" + (pr.phases.length ? pr.phases.slice(-8).reverse().map(function (ph) {
+      var f = new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "short" });
+      return '<div class="c5x-kv"><span>' + f.format(new Date(ph.from)) + " → " + f.format(new Date(ph.to)) + " · " + ph.sessions + " sessions</span><b class=\"" + (ph.kind === "progress" ? "ok" : ph.kind === "decline" ? "warn" : "") + "\">" + PH[ph.kind] + "</b></div>";
+    }).join("") : '<p class="muted">' + L("Il faut au moins 4 sessions comparables.", "At least 4 comparable sessions are needed.") + "</p>") + "</div>";
+    return html;
+  }
+  function coachRecos(pr, pst) {
+    var list = pst.recos.filter(function (r) { return r.ctx === pr.ctx; }).slice(-20).reverse();
+    var html = '<div class="card"><h2>' + L("Historique des recommandations", "Recommendation history") + "</h2>" + (list.length ? list.map(function (r) {
+      return '<details class="c5x-recoh"><summary><span class="muted c5x-small">' + esc(dateFmt.format(new Date(r.at))) + "</span><b>" + esc(r.conclusion || r.observed) + "</b></summary>" + recoHtml(r, false) + "</details>";
+    }).join("") : '<p class="muted">' + L("Aucune pour l'instant.", "None yet.") + "</p>") + "</div>";
+    var log = pst.obsLog.slice(-12).reverse();
+    var W = { added: L("nouvelle", "new"), updated: L("corrigée", "updated"), removed: L("retirée (plus étayée)", "removed (no longer supported)") };
+    html += '<div class="card"><h2>' + L("Évolution de ce que le coach a appris", "Changes in what the coach learned") + "</h2>" + (log.length ? log.map(function (l) {
+      return '<div class="c5x-sw"><span><b>' + W[l.what] + "</b> — " + esc(l.text) + "</span><i class=\"muted c5x-small\">" + esc(dateFmt.format(new Date(l.at))) + "</i></div>";
+    }).join("") : '<p class="muted">' + L("Rien pour l'instant.", "Nothing yet.") + "</p>") + "</div>";
+    return html;
+  }
+  // -- bilan d'entraînement de fin de session --
+  function trainingReportHtml(res) {
+    var h = history(), sx = h.filter(function (x) { return x.id === res.sid; })[0];
+    return res.results.map(function (r) {
+      var an = r.analysis, m = an.cur.m, rm = an.refMetrics;
+      var delta = function (a, b, lower) { if (a == null || b == null) return ""; var d = a - b; return ' <i class="' + ((lower ? d < 0 : d > 0) ? "up" : d === 0 ? "" : "down") + '">' + (d > 0 ? "+" : "−") + Math.abs(d).toFixed(2) + "</i>"; };
+      var html = '<div class="card"><h2>' + esc(pilotName(r.pid, an.cur.name)) + " · " + esc(an.cur.trackName || L("sans piste", "no track")) + " · " + esc(an.cur.droneName || droneLabel(an.cur.dk)) + "</h2>" +
+        '<p class="c5x-concl">' + esc(C5Coach.conclusion(an)) + "</p>" +
+        '<div class="c5x-ovg c5x-trn">' +
+        "<div><span>★ " + L("Meilleur", "Best") + '</span><b class="gold">' + s2c(m.best) + "</b>" + (rm ? delta(m.best, rm.best, true) : "") + "</div>" +
+        "<div><span>" + L("Moyenne", "Average") + "</span><b>" + s2c(m.mean) + "</b>" + (rm ? delta(m.mean, rm.mean, true) : "") + "</div>" +
+        "<div><span>" + L("Médiane", "Median") + "</span><b>" + s2c(m.median) + "</b>" + (rm ? delta(m.median, rm.median, true) : "") + "</div>" +
+        "<div><span>" + L("Écart-type", "Std dev") + "</span><b>" + (m.sd != null ? "±" + m.sd.toFixed(2) : "–") + "</b>" + (rm && m.sd != null && rm.sd != null ? delta(m.sd, rm.sd, true) : "") + "</div>" +
+        "<div><span>" + L("Tours", "Laps") + "</span><b>" + an.cur.laps.length + "</b></div>" +
+        "<div><span>" + L("Tours valides", "Valid laps") + "</span><b>" + an.cur.valid.length + "</b></div></div>" +
+        (rm ? '<p class="muted c5x-small">' + L("Écarts par rapport à tes ", "Differences vs your ") + an.ref.length + L(" sessions précédentes comparables (même piste, même drone).", " previous comparable sessions (same track, same drone).") + "</p>" : "") +
+        (an.cur.laps.length !== an.cur.valid.length ? '<p class="muted c5x-small">' + L("Tours écartés de l'analyse : ", "Laps left out of the analysis: ") + an.cur.flags.map(function (f, i) { return f ? (i + 1) + " (" + (f === "radio" ? L("réception", "reception") : L("atypique", "atypical")) + ")" : null; }).filter(Boolean).join(", ") + ".</p>" : "") +
+        '<h3 class="c5x-h3">' + L("Ce que montrent les données", "What the data shows") + "</h3>" +
+        an.findings.map(function (f) { return '<div class="c5x-sw' + (f.k === "radioCaveat" ? " warn" : "") + '"><span>' + esc(C5Coach.findingText(f)) + "</span>" + confChip(f.conf) + "</div>"; }).join("") +
+        (r.goals.length ? '<h3 class="c5x-h3">' + L("Objectifs", "Goals") + "</h3>" + r.goals.filter(function (g, i, all) { return all.findIndex(function (o) { return o.type === g.type && o.text === g.text; }) === i; }).map(function (g) {
+          return '<div class="c5x-sw ' + (g.done ? "ok" : "") + '"><span><b>' + (g.done ? "✓ " + L("Atteint", "Reached") : g.counted ? L("Pas encore", "Not yet") : L("Non compté", "Not counted")) + "</b> — " + esc(g.text) + " <i class=\"muted\">(" + esc(g.measured) + ")</i></span></div>";
+        }).join("") + r.levelChanges.map(function (c) { return '<p class="muted c5x-small">' + C5Coach.GOAL_NAME[c.type] + " : " + (c.change > 0 ? L("prochain objectif un cran plus ambitieux.", "next goal one step harder.") : L("prochain objectif un cran plus accessible.", "next goal one step easier.")) + "</p>"; }).join("") : "") +
+        '<h3 class="c5x-h3">' + L("Pour la suite", "Next") + "</h3>" + recoHtml(r.reco, true) + "</div>";
+      return html;
+    }).join("") || '<div class="card"><p>' + L("Pas de pilote analysable dans cette session.", "No analysable pilot in this session.") + "</p></div>";
+  }
+  function coachResultsButton() {
+    var csv = $("btnCsv"); if (!csv) return;
+    var b = $("c5xCoachBtn");
+    if (!b) {
+      b = document.createElement("button"); b.id = "c5xCoachBtn"; b.className = "primary";
+      csv.insertAdjacentElement("beforebegin", b);
+      b.onclick = function () { if (coachLast) openSheet(L("Bilan d'entraînement", "Training report"), trainingReportHtml(coachLast)); };
+    }
+    b.hidden = !(coachLast && coachLast.results && coachLast.results.length);
+    b.textContent = L("Bilan d'entraînement", "Training report");
+  }
+
+  // ---- session en cours : sauvegarde continue et récupération (v3.11) ---------------------
+  var LIVE_KEY = "c5x.live";
+  function liveSave(snap) {
+    var txt = JSON.stringify(snap);
+    try { if (N && N.liveWrite) N.liveWrite(txt); } catch (e) {}
+    try { localStorage.setItem(LIVE_KEY, txt); } catch (e) {}
+  }
+  function liveClear() {
+    try { if (N && N.liveClear) N.liveClear(); } catch (e) {}
+    try { localStorage.removeItem(LIVE_KEY); } catch (e) {}
+  }
+  function liveLoad() {
+    if (!window.C5Data) return null;
+    var a = null, b = null;
+    try { a = C5Data.parseLive(N && N.liveRead ? N.liveRead() : null); } catch (e) {}
+    try { b = C5Data.parseLive(localStorage.getItem(LIVE_KEY)); } catch (e) {}
+    return C5Data.newerLive(a, b);
+  }
+  // Au lancement : une session restée « en cours » = interrompue (appli fermée par Android,
+  // arrêt forcé, téléphone éteint). On propose de la reprendre, de la garder ou de l'abandonner.
+  var recov = null;
+  function checkRecovery() {
+    var live = liveLoad();
+    if (!live) return;
+    if (history().some(function (s) { return s.id === live.id && s.status === "completed"; })) { liveClear(); return; }   // déjà enregistrée
+    if (!C5Data.liveLapCount(live) && live.mode === "practice") { liveClear(); return; }   // rien à garder
+    recov = live;
+    renderRecovery();
+  }
+  function keepInterrupted() {
+    if (!recov) return;
+    if (C5Data.liveLapCount(recov)) {
+      var ih = C5Data.liveToHistory(recov, "interrupted");
+      var h = C5Data.upsert(history(), ih, HIST_MAX);
+      saveHistory(h);
+      coachOnSession(ih);
+    }
+    liveClear(); recov = null; closeRecovery(); renderRecord();
+  }
+  function closeRecovery() { var o = $("c5xRecov"); if (o) o.remove(); clearInterval(recovTimer); }
+  var recovTimer = null, recovArmed = false;
+  function renderRecovery() {
+    if (!recov) return;
+    var o = $("c5xRecov");
+    if (!o) { o = document.createElement("div"); o.id = "c5xRecov"; o.className = "c5x-recov"; document.body.appendChild(o); }
+    var con = !!(hooks.c5Connected && hooks.c5Connected());
+    var can = C5Data.canResume(recov, con), canIfCon = C5Data.canResume(recov, true);
+    var n = C5Data.liveLapCount(recov);
+    var dt = new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(recov.startedAt || recov.savedAt));
+    var who = recov.pilots.map(function (p) { return esc(p.name) + " : " + p.laps.length + " " + L(p.laps.length > 1 ? "tours" : "tour", p.laps.length === 1 ? "lap" : "laps") +
+      (p.laps.length ? " · " + L("meilleur ", "best ") + fmt(Math.min.apply(null, p.laps)) : ""); }).join("<br>");
+    o.innerHTML = '<div class="c5x-recov-in" role="dialog" aria-modal="true" aria-labelledby="c5xRecovT">' +
+      '<h2 id="c5xRecovT">' + L("Session interrompue", "Interrupted session") + "</h2>" +
+      '<p class="muted" style="margin:0 0 10px">' + L("L'appli a été fermée pendant une session (", "The app was closed during a session (") + esc(dt) + ", " + esc(modeLabel(recov)) +
+        (recov.trackName ? " · " + esc(recov.trackName) : "") + L("). Les tours validés jusque-là ont été sauvegardés.", "). Laps counted up to then were saved.") + "</p>" +
+      '<div class="c5x-recov-p">' + who + "</div>" +
+      (can ? '<button class="primary" id="c5xRecRes" style="width:100%;margin-top:12px">' + L("Reprendre la session", "Resume the session") + "</button>" +
+        '<p class="muted" style="margin:6px 0 0;font-size:13px">' + L("Les tours déjà faits sont gardés. Le tour qui était en cours est perdu : le chrono de chaque pilote repart à son prochain passage." + (recov.mode !== "practice" && recov.mode !== "race" ? " Le temps restant continue." : ""),
+          "Laps already flown are kept. The lap in progress is lost: each pilot's timing restarts at their next pass." + (recov.mode !== "practice" && recov.mode !== "race" ? " The remaining time carries on." : "")) + "</p>"
+        : canIfCon ? '<p class="muted" style="margin:12px 0 0;font-size:13px">' + L("Pour reprendre, branche le récepteur C5 : le bouton apparaîtra.", "To resume, plug in the C5 receiver: the button will appear.") + "</p>"
+        : '<p class="muted" style="margin:12px 0 0;font-size:13px">' + L("Cette session ne peut pas être reprise (temps écoulé ou course terminée) : tu peux garder ses résultats.", "This session can't be resumed (time over or race finished): you can keep its results.") + "</p>") +
+      (n ? '<button id="c5xRecKeep" style="width:100%;margin-top:10px">' + L("Enregistrer comme interrompue", "Save as interrupted") + "</button>" +
+        '<button id="c5xRecView" style="width:100%;margin-top:8px">' + L("Voir les résultats partiels", "View partial results") + "</button>" : "") +
+      '<button class="ghost" id="c5xRecDrop" style="width:100%;margin-top:8px;color:var(--bad)">' + (recovArmed ? L("Confirmer : abandonner ces tours", "Confirm: discard these laps") : L("Abandonner la session", "Discard the session")) + "</button></div>";
+    if ($("c5xRecRes")) $("c5xRecRes").onclick = function () {
+      var snap = recov;
+      if (!C5Data.canResume(snap, !!(hooks.c5Connected && hooks.c5Connected()))) { renderRecovery(); return; }
+      closeRecovery(); recov = null; closePanels();
+      if (!(hooks.resume && hooks.resume(snap))) { recov = snap; renderRecovery(); }
+    };
+    if ($("c5xRecKeep")) $("c5xRecKeep").onclick = keepInterrupted;
+    if ($("c5xRecView")) $("c5xRecView").onclick = function () {
+      keepInterrupted();
+      openPanel("c5xHistory"); histTab = "sessions"; renderHistory();
+    };
+    $("c5xRecDrop").onclick = function () {
+      if (!recovArmed) { recovArmed = true; renderRecovery(); setTimeout(function () { recovArmed = false; if (recov) renderRecovery(); }, 4000); return; }
+      backup("abandoned-" + recov.id + ".json", JSON.stringify(recov));   // trace de sécurité, hors historique
+      liveClear(); recov = null; closeRecovery();
+    };
+    clearInterval(recovTimer);
+    recovTimer = setInterval(function () {   // le bouton Reprendre suit l'état de la connexion
+      var c = !!(hooks.c5Connected && hooks.c5Connected());
+      if (recov && c !== con) renderRecovery();
+    }, 1000);
+  }
+
+  // ---- carte Record (accueil) ----------------------------------------------------------------
+  function renderRecord() {
+    var box = $("c5xRecord"); if (!box) return;
+    var cfg = loadJson("c5mk.timer", {}), name = (cfg.pilots && cfg.pilots[0] && cfg.pilots[0].name) || (window.C5LANG === "en" ? "Pilot 1" : "Pilote 1");
+    var did = cfg.pilots && cfg.pilots[0] && cfg.pilots[0].drone, dname = did ? droneName(did) : null;
+    if (dname) name += " · " + dname;
+    var pname = (cfg.pilots && cfg.pilots[0] && cfg.pilots[0].name) || (window.C5LANG === "en" ? "Pilot 1" : "Pilote 1");
+    var pid = cfg.pilots && cfg.pilots[0] && cfg.pilots[0].id;
+    var tr = prefs.track && trackName(prefs.track) ? prefs.track : null;   // pas de mélange de pistes
+    if (tr) name += " · " + trackName(tr);
+    var mine = history().map(function (s) {
+      if (tr && s.track !== tr) return null;
+      var p = s.pilots.filter(function (q) { return (pid && q.pid ? q.pid === pid : q.name === pname) && q.laps.length && (!did || q.drone === did); })[0];
+      return p ? { t: s.date, best: Math.min.apply(null, p.laps), n: p.laps.length } : null;
+    }).filter(Boolean);
+    if (!mine.length) {
+      box.innerHTML = '<div class="c5x-rec"><div class="lbl">Record perso · ' + esc(name) + '</div><div class="big">–</div>' +
+        '<div class="sub">Pas encore de tour enregistré. Lance une session : ton record s\'affichera ici.</div></div>';
+      return;
+    }
+    var best = Math.min.apply(null, mine.map(function (m) { return m.best; }));
+    var weekAgo = Date.now() - 7 * 864e5;
+    var recent = mine.filter(function (m) { return m.t >= weekAgo; }), older = mine.filter(function (m) { return m.t < weekAgo; });
+    var sub;
+    if (recent.length && older.length) {
+      var bR = Math.min.apply(null, recent.map(function (m) { return m.best; })), bO = Math.min.apply(null, older.map(function (m) { return m.best; }));
+      sub = bR < bO ? "Record battu cette semaine : " + (bO - bR).toFixed(2).replace(".", ",") + " s de mieux"
+        : "Meilleur tour cette semaine : " + fmt(bR).replace(".", ",") + " s";
+    } else sub = mine.length + " session" + (mine.length > 1 ? "s enregistrées" : " enregistrée");
+    var pts = mine.slice(-12), spark = "";
+    if (pts.length >= 2) {
+      var ys = pts.map(function (p) { return p.best; }), lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
+      if (hi - lo < 0.05) { lo -= 0.5; hi += 0.5; }
+      var xy = pts.map(function (p, i) { return [6 + 338 * i / (pts.length - 1), 6 + 48 * (p.best - lo) / (hi - lo)]; });
+      var last = xy[xy.length - 1];
+      spark = '<svg viewBox="0 0 350 60" preserveAspectRatio="none" role="img" aria-label="Meilleur tour des dernières sessions"><polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="' +
+        xy.map(function (q) { return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join(" ") + '"/><circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="4" fill="var(--accent)"/></svg>';
+    }
+    var laps = mine.reduce(function (a, m) { return a + m.n; }, 0);
+    box.innerHTML = '<div class="c5x-rec"><div class="lbl">Record perso · ' + esc(name) + '</div><div class="big">' + fmt(best) + "<small>s</small></div>" +
+      '<div class="sub">' + sub + "</div>" + spark + "</div>" +
+      '<div class="c5x-tiles"><div><b>' + fmt(mine.reduce(function (a, m) { return a + m.best; }, 0) / mine.length) + '</b><span>meilleur moyen</span></div><div><b>' + laps +
+      '</b><span>tours</span></div><div><b>' + mine.length + "</b><span>sessions</span></div></div>";
+  }
+
+  // ---- OSD des lunettes HDZero (boîtier 2 cartes : C5 -> XIAO ESP32-S3 -> backpack ELRS) -----
+  var OSD_HZ_MS = 200;   // 5 mises à jour par seconde
+  var osd = { lastN: 0, hold: null, last: "", lastSent: 0, wasRunning: false, summary: "", summaryUntil: 0, shown: false, testUntil: 0, row: null };
+  function osdWords() {
+    return window.C5LANG === "en"
+      ? { lap: "LAP", ready: "READY", fin: "FINISHED", laps: "LAPS", best: "BEST", end: "END" }
+      : { lap: "TOUR", ready: "PRET", fin: "TERMINE", laps: "TOURS", best: "MEILLEUR", end: "FIN" };
+  }
+  function oT(s, dec) {
+    if (s == null || !isFinite(s)) return "-";
+    if (s >= 60) { var m = Math.floor(s / 60), r = s - 60 * m; return m + ":" + r.toFixed(dec).padStart(dec + 3, "0"); }
+    return s.toFixed(dec);
+  }
+  // ---- Boîtier 2 cartes : la C5 relaie l'OSD vers une XIAO ESP32-S3 (pont ESP-NOW) -----------
+  // Le téléphone envoie à la C5 (USB) des lignes « bp <hex> » ; la C5 (C5MK 1.3.0-bp2) écrit
+  // ces octets sur son UART de lien ; la XIAO (pont elrs-espnow-bridge) les émet en ESP-NOW
+  // vers le backpack ELRS des lunettes HDZero, en se faisant passer pour l'UID de la bind phrase.
+  function L(fr, en) { return window.C5LANG === "en" ? en : fr; }
+  // Message court en bas de l'écran (validation d'une action, alerte). Un seul à la fois.
+  var toastTimer = null;
+  function toast(msg, ms, kind) {
+    var t = $("c5xToast");
+    if (!t) { t = document.createElement("div"); t.id = "c5xToast"; t.setAttribute("role", "status"); t.setAttribute("aria-live", "polite"); document.body.appendChild(t); }
+    t.className = "c5x-toast" + (kind ? " " + kind : "");
+    t.textContent = msg;
+    void t.offsetWidth; t.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("on"); }, ms || 2600);
+  }
+  var bx = { uid: null, relay: "unknown", relayed: 0, probeAt: 0, frames: 0, hooked: false };
+  function md5(bytes) {
+    var K = [], S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21], i;
+    for (i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+    var n = bytes.length, len = ((n + 8) >> 6) + 1 << 4, w = new Uint32Array(len);
+    for (i = 0; i < n; i++) w[i >> 2] |= bytes[i] << ((i % 4) * 8);
+    w[n >> 2] |= 0x80 << ((n % 4) * 8);
+    w[len - 2] = (n * 8) >>> 0; w[len - 1] = Math.floor(n / 536870912);
+    var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    for (var o = 0; o < len; o += 16) {
+      var A = a0, B = b0, C = c0, D = d0;
+      for (i = 0; i < 64; i++) {
+        var F, g, r = Math.floor(i / 16);
+        if (r === 0) { F = (B & C) | (~B & D); g = i; }
+        else if (r === 1) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+        else if (r === 2) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+        else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+        F = (F + A + K[i] + w[o + g]) >>> 0;
+        A = D; D = C; C = B;
+        var s = S[r * 4 + (i % 4)];
+        B = (B + ((F << s) | (F >>> (32 - s)))) >>> 0;
+      }
+      a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+    }
+    var out = new Uint8Array(16);
+    [a0, b0, c0, d0].forEach(function (v, k) { for (var j = 0; j < 4; j++) out[k * 4 + j] = (v >>> (8 * j)) & 255; });
+    return out;
+  }
+  // UID ExpressLRS : MD5 de -DMY_BINDING_PHRASE="<phrase>", 6 premiers octets, bit multicast à 0.
+  function phraseUid(ph) {
+    var u = md5(new TextEncoder().encode('-DMY_BINDING_PHRASE="' + ph + '"')).slice(0, 6);
+    if (u[0] & 1) u[0] -= 1;
+    return u;
+  }
+  function crc8(crc, a) { crc ^= a; for (var i = 0; i < 8; i++) crc = crc & 0x80 ? ((crc << 1) ^ 0xD5) & 255 : (crc << 1) & 255; return crc; }
+  // Trame MSP v2 commande : '$' 'X' '<' flags fonction(u16 LE) taille(u16 LE) charge crc8_dvb_s2.
+  function mspFrame(fn, pl) {
+    var f = [0x24, 0x58, 0x3C, 0, fn & 255, fn >> 8, pl.length & 255, pl.length >> 8].concat(Array.from(pl)), c = 0;
+    for (var i = 3; i < f.length; i++) c = crc8(c, f[i]);
+    f.push(c);
+    return f;
+  }
+  function hexOf(a) { return a.map(function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join(""); }
+  var OSD_COLS = 50;   // HDZero : la ligne entière est réécrite, texte centré sur 50 colonnes
+  function boxRow(row, text) {
+    if (!bx.uid || !hooks.c5Send || !(hooks.c5Connected && hooks.c5Connected())) return;
+    var t = String(text || "").normalize("NFD").replace(/[^\x20-\x7E]/g, "").toUpperCase().slice(0, OSD_COLS);
+    var left = Math.floor((OSD_COLS - t.length) / 2);
+    var line = (" ".repeat(left) + t).padEnd(OSD_COLS, " ");
+    var txt = []; for (var i = 0; i < OSD_COLS; i++) txt.push(line.charCodeAt(i));
+    hooks.c5Send([mspFrame(0x00B5, [1].concat(Array.from(bx.uid))),   // SET_SEND_UID : envoyer comme l'UID des lunettes
+     mspFrame(0x00B6, [3, row, 0, 0].concat(txt)),        // SET_OSD : écrire la ligne
+     mspFrame(0x00B6, [4]),                               // SET_OSD : afficher
+     mspFrame(0x00B5, [0])                                // fin de rafale : le pont émet
+    ].map(function (f) { bx.frames++; return "bp " + hexOf(f); }).join("\n"));   // une seule écriture USB
+  }
+  function boxHook() {
+    if (bx.hooked || !hooks.c5OnText) return;
+    bx.hooked = true;
+    hooks.c5OnText(function (s) {
+      var m = /bp relay (ready|busy) (\d+)/.exec(s);
+      if (m) { bx.relay = m[1]; bx.relayed = Number(m[2]); return; }
+      if (/unknown command 'bp'/.test(s)) bx.relay = "old";
+      else if (/bp err busy/.test(s)) bx.relay = "busy";
+    });
+  }
+  function boxProbe() {
+    boxHook();
+    var now = Date.now();
+    if (!hooks.c5Send || !(hooks.c5Connected && hooks.c5Connected())) { bx.relay = "unknown"; return; }
+    if (now - bx.probeAt > 3000) { bx.probeAt = now; hooks.c5Send("bp"); }
+  }
+  function osdShowRow(row, text) { boxRow(row, text); }
+  function osdClearRow(row) { boxRow(row, ""); }
+
+  function osdConfigure() {
+    bx.uid = prefs.osdPhrase ? phraseUid(prefs.osdPhrase) : null;
+    boxHook();
+  }
+  function osdRow() { var r = Number(prefs.osdRow); return isFinite(r) ? Math.max(0, Math.min(17, r)) : 13; }
+  function osdTick() {
+    var row = osdRow();
+    if (osd.row !== null && osd.row !== row && osd.shown) { osdClearRow(osd.row); osd.shown = false; osd.last = ""; }
+    osd.row = row;
+    if (!prefs.osdOn) { if (osd.shown) { osdClearRow(row); osd.shown = false; osd.last = ""; } return; }
+    var now = Date.now(), W = osdWords(), text = null;
+    var st = hooks.osdState ? hooks.osdState() : null;
+    if (now < osd.testUntil) text = "FPVGATE OSD OK";
+    else if (st) {
+      var p = st.pilots[Math.min(prefs.osdPilot || 0, st.pilots.length - 1)] || st.pilots[0];
+      if (st.running && p) {
+        var n = p.laps.length;
+        if (!osd.wasRunning) { osd.wasRunning = true; osd.lastN = n; osd.hold = null; osd.summaryUntil = 0; }
+        if (n > osd.lastN) {
+          var lap = p.laps[n - 1], prev = n > 1 ? Math.min.apply(null, p.laps.slice(0, -1)) : null;
+          var d = prev === null ? "" : "  " + (lap - prev > 0 ? "+" : "-") + Math.abs(lap - prev).toFixed(2);
+          osd.hold = { until: now + 3000, text: W.lap + " " + n + "  " + oT(lap, 2) + d };
+          osd.lastN = n;
+        }
+        if (st.countdown) text = st.countdown;
+        else if (p.finished) text = W.fin + "  " + oT(p.total, 2);
+        else if (osd.hold && now < osd.hold.until) text = osd.hold.text;
+        else if (p.lastT === null || st.now === null) text = st.mode !== "practice" && st.goT !== null ? "GO" : W.ready;
+        else text = W.lap + " " + (n + 1) + "  " + oT(Math.max(0, st.now - p.lastT), 1);
+      } else if (osd.wasRunning) {
+        osd.wasRunning = false;
+        if (p && p.laps.length) {
+          osd.summary = W.end + "  " + p.laps.length + " " + W.laps + "  " + W.best + " " + oT(Math.min.apply(null, p.laps), 2);
+          osd.summaryUntil = now + 6000;
+        }
+      }
+    }
+    if (!text && now < osd.summaryUntil) text = osd.summary;
+    if (text) {
+      if (text !== osd.last || now - osd.lastSent > 1000) {   // renvoyé chaque seconde : ESP-NOW peut perdre un message
+        osdShowRow(row, text); osd.last = text; osd.lastSent = now; osd.shown = true;
+      }
+    } else if (osd.shown) { osdClearRow(row); osd.shown = false; osd.last = ""; }
+  }
+  setInterval(function () { try { osdTick(); } catch (e) {} }, OSD_HZ_MS);
+
+  function osdStatusText() {
+    boxProbe();
+    var con = hooks.c5Connected && hooks.c5Connected();
+    var head = L("Boîtier 2 cartes · ", "2-board box · ");
+    if (!con) return head + L("récepteur C5 non connecté", "C5 receiver not connected");
+    if (!prefs.osdPhrase) return head + L("saisis la bind phrase des lunettes", "enter the goggles' bind phrase");
+    var uid = bx.uid ? Array.from(bx.uid).map(function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join(":") : "-";
+    return head + ({
+      unknown: L("vérification du relais de la C5…", "checking the C5 relay…"),
+      old: L("la C5 n'a pas le firmware 1.3.0-bp2 (commande bp inconnue) : voir la notice", "the C5 lacks firmware 1.3.0-bp2 (unknown command bp): see the guide"),
+      busy: L("C5 pilotée par un S3 FPVGate : relais indisponible", "C5 driven by an FPVGate S3: relay unavailable"),
+      ready: L("relais C5 prêt · " + bx.relayed + " octets envoyés à la XIAO", "C5 relay ready · " + bx.relayed + " bytes sent to the XIAO"),
+    }[bx.relay] || bx.relay) + L(" · UID lunettes ", " · goggles UID ") + uid;
+  }
+  var osdStatTimer = null;
+  function osdStatusLoop() {
+    clearInterval(osdStatTimer);
+    var upd = function () {
+      var el = $("c5xOsdStat");
+      if (!el || $("c5xPrefs").hidden) { clearInterval(osdStatTimer); return; }
+      el.textContent = osdStatusText();
+    };
+    upd(); osdStatTimer = setInterval(upd, 1000);
+  }
+
+  // ---- Notice de montage du boîtier 2 cartes (sous-onglet de la section OSD) -------------------
+  function wiringSvg() {
+    var wires = [
+      { c: "#ff4d5e", a: "5V", b: "5V", y: 46, t: L("alimentation", "power") },
+      { c: "#9aa0a6", a: "GND", b: "GND", y: 82, t: L("masse", "ground") },
+      { c: "#ffd21f", a: "5 · TX", b: "D7 · RX", y: 118, t: L("OSD → XIAO", "OSD → XIAO") },
+      { c: "#3dff8f", a: "4 · RX", b: "D6 · TX", y: 154, t: L("réservé", "spare"), dash: true },
+    ];
+    var s = '<svg viewBox="0 0 340 200" role="img" aria-label="' + L("Schéma de câblage C5 vers XIAO", "C5 to XIAO wiring diagram") + '" style="width:100%;max-width:440px;display:block;margin:10px auto;color:var(--text,#eee);font:600 11px var(--mono,monospace)">' +
+      '<rect x="8" y="22" width="104" height="156" rx="10" fill="#1b4fa8" stroke="currentColor" stroke-opacity=".35"/>' +
+      '<text x="60" y="16" text-anchor="middle" fill="currentColor">Waveshare C5-Zero</text>' +
+      '<rect x="228" y="22" width="104" height="156" rx="10" fill="#151517" stroke="currentColor" stroke-opacity=".35"/>' +
+      '<text x="280" y="16" text-anchor="middle" fill="currentColor">XIAO ESP32-S3</text>';
+    wires.forEach(function (w) {
+      s += '<circle cx="104" cy="' + w.y + '" r="5" fill="#d9a441"/><text x="96" y="' + (w.y + 4) + '" text-anchor="end" fill="#fff">' + w.a + '</text>' +
+        '<circle cx="236" cy="' + w.y + '" r="5" fill="#d9a441"/><text x="244" y="' + (w.y + 4) + '" fill="#fff">' + w.b + '</text>' +
+        '<line x1="109" y1="' + w.y + '" x2="231" y2="' + w.y + '" stroke="' + w.c + '" stroke-width="4" stroke-linecap="round"' + (w.dash ? ' stroke-dasharray="6 6"' : "") + '/>' +
+        '<text x="170" y="' + (w.y - 7) + '" text-anchor="middle" fill="currentColor" font-size="10">' + w.t + '</text>';
+    });
+    return s + '<text x="170" y="196" text-anchor="middle" fill="currentColor" font-size="10" opacity=".7">' + L("C5 = GPIO4/GPIO5 · XIAO D6 = GPIO43, D7 = GPIO44", "C5 = GPIO4/GPIO5 · XIAO D6 = GPIO43, D7 = GPIO44") + '</text></svg>';
+  }
+  // ---- Boîtiers à imprimer (STL) et support -------------------------------------------------------
+  var SUPPORT_MAIL = "LesmaFPV88@gmail.com";
+  function supportHref() {
+    var v = ""; try { v = N && N.appVersion ? N.appVersion() : ""; } catch (e) {}
+    return "mailto:" + SUPPORT_MAIL + "?subject=" + encodeURIComponent("Chrono FPV" + (v ? " " + v : "") + " - support");
+  }
+  function boxCard(name) {
+    var two = name === "boitier-2-cartes";
+    var btn = 'style="flex:1;min-height:48px"';
+    return '<div class="c5x-box" style="margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)">' +
+      '<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><b style="flex:1;min-width:60%">' +
+      (two ? L("Boîtier 2 cartes (C5-Zero + XIAO S3)", "2-board box (C5-Zero + XIAO S3)") : L("Boîtier Waveshare C5-Zero seule", "Waveshare C5-Zero case (board alone)")) + '</b>' +
+      '<span style="font-size:13px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid ' + (two ? 'var(--warn);color:var(--warn)">' + L("Non testé", "Not tested") : 'var(--ok);color:var(--ok)">' + L("Testé et validé", "Tested and approved")) + '</span></div>' +
+      '<img src="boitiers/apercu-' + (two ? "2-cartes" : "waveshare-seule") + '.png" alt="" style="display:block;width:100%;max-height:170px;object-fit:contain;margin:8px 0">' +
+      '<p class="muted" style="margin:0 0 8px;line-height:1.4">' + (two
+        ? L("3 pièces STL : base, couvercle, clip USB de la XIAO. Pas encore imprimé ni monté : vérifie les cotes avec tes cartes avant d'imprimer.", "3 STL parts: base, lid, XIAO USB clip. Not printed or assembled yet: check the dimensions against your boards before printing.")
+        : L("2 pièces STL : base et couvercle (31,8 × 21,8 mm), pour la C5-Zero branchée seule sur le téléphone.", "2 STL parts: base and lid (31.8 × 21.8 mm), for the C5-Zero plugged into the phone on its own.")) + '</p>' +
+      '<div style="display:flex;gap:8px"><button data-box-save="' + name + '" ' + btn + '>' + L("Enregistrer (ZIP)", "Save (ZIP)") + '</button>' +
+      '<button data-box-share="' + name + '" ' + btn + '>' + L("Envoyer vers le PC…", "Send to PC…") + '</button></div></div>';
+  }
+  function boxHelp() {
+    return '<p class="muted" style="margin-top:8px;line-height:1.4">' + L("« Enregistrer » met le ZIP dans Téléchargements : branche le téléphone au PC en USB (transfert de fichiers) et copie-le. « Envoyer vers le PC… » le partage par Drive, mail, Quick Share, etc.",
+      "“Save” puts the ZIP in Downloads: connect the phone to the PC over USB (file transfer) and copy it. “Send to PC…” shares it via Drive, email, Quick Share, etc.") + '</p>';
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-box-save],[data-box-share]");
+    if (!b) return;
+    var save = b.hasAttribute("data-box-save"), name = b.getAttribute(save ? "data-box-save" : "data-box-share");
+    if (N && (save ? N.saveBox : N.shareBox)) { if (save) N.saveBox(name); else N.shareBox(name); }
+  });
+
+  function noticeHtml() {
+    var st = function (n, title, body) { return '<div style="margin-top:14px"><h3 style="margin:0 0 6px;font-size:16px">' + n + ". " + title + "</h3>" + body + "</div>"; };
+    var p = function (t) { return '<p style="margin:6px 0;line-height:1.45">' + t + "</p>"; };
+    var li = function (arr) { return '<ul style="margin:6px 0;padding-left:20px;line-height:1.45">' + arr.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>"; };
+    var warn = function (t) { return '<p style="margin:8px 0;padding:8px 10px;border-left:3px solid #ffb000;background:rgba(255,176,0,.08);border-radius:6px;line-height:1.45">⚠ ' + t + "</p>"; };
+    return '<div class="c5x-notice" style="margin-top:12px">' +
+      p(L("Le boîtier 2 cartes affiche le chrono dans l'OSD des lunettes HDZero sans hub USB : le téléphone parle à la C5, la C5 transmet l'OSD par un fil à une XIAO ESP32-S3, et la XIAO l'envoie en ESP-NOW au backpack ELRS des lunettes.",
+          "The 2-board box shows the timer in the HDZero goggles' OSD without a USB hub: the phone talks to the C5, the C5 passes the OSD over a wire to a XIAO ESP32-S3, and the XIAO sends it over ESP-NOW to the goggles' ELRS backpack.")) +
+      st(1, L("Matériel", "Parts"), li([
+        L("Waveshare ESP32-C5-Zero : le récepteur (mesure du VTX, antenne céramique intégrée).", "Waveshare ESP32-C5-Zero: the receiver (measures the VTX, built-in ceramic antenna)."),
+        L("Seeed XIAO ESP32-S3 : le pont ESP-NOW vers les lunettes.", "Seeed XIAO ESP32-S3: the ESP-NOW bridge to the goggles."),
+        L("Antenne 2,4 GHz RP-SMA + câble <b>U.FL (IPEX-1)</b> vers RP-SMA pour la XIAO (pas IPEX4).", "2.4 GHz RP-SMA antenna + <b>U.FL (IPEX-1)</b> to RP-SMA pigtail for the XIAO (not IPEX4)."),
+        L("4 fils fins (AWG 28-30), boîtier imprimé, clip USB de la XIAO, vis M3 × 10.", "4 thin wires (AWG 28-30), printed case, XIAO USB clip, M3 × 10 screw."),
+      ])) +
+      st(2, L("Firmwares (avant le câblage)", "Firmware (before wiring)"),
+        li([
+          L("<b>C5</b> : FPVGate C5MK modifié <b>1.3.0-bp2</b> (dans l'appli : « FPVGate C5MK modifié · Waveshare C5-Zero »). Il ajoute la commande « bp » qui relaie l'OSD vers la XIAO.", "<b>C5</b>: modified FPVGate C5MK <b>1.3.0-bp2</b> (in the app: “Modified FPVGate C5MK · Waveshare C5-Zero”). It adds the “bp” command that passes the OSD on to the XIAO."),
+          L("<b>XIAO S3</b> : pont ESP-NOW (fichier <code>xiao-s3-pont-espnow-complet.bin</code>).", "<b>XIAO S3</b>: ESP-NOW bridge (file <code>xiao-s3-pont-espnow-complet.bin</code>)."),
+          L("Flasher chaque carte seule, depuis l'appli (Réglages › Matériel et firmware › <b>Mettre à jour un firmware</b>) ou depuis un ordinateur avec un flasheur web ESP, à l'adresse <b>0x0</b>. Pour la XIAO : débrancher la C5 du téléphone, puis brancher la XIAO seule. Si la carte n'est pas détectée : maintenir BOOT en branchant l'USB.", "Flash each board on its own, from the app (Settings › Hardware and firmware › <b>Update a firmware</b>) or from a computer with an ESP web flasher, at address <b>0x0</b>. For the XIAO: unplug the C5 from the phone, then plug in the XIAO alone. If the board isn't found, hold BOOT while plugging in USB."),
+        ])) +
+      st(3, L("Câblage", "Wiring"), wiringSvg() +
+        '<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:6px"><tr style="text-align:left;opacity:.75"><th>' + L("Fil", "Wire") + '</th><th>C5-Zero</th><th>XIAO S3</th></tr>' +
+        [["5V", "5V", "5V"], ["GND", "GND", "GND"], [L("OSD", "OSD"), "5 (TX)", "D7 (RX)"], [L("Réservé", "Spare"), "4 (RX)", "D6 (TX)"]].map(function (r) {
+          return '<tr style="border-top:1px solid var(--line2,#333)"><td style="padding:5px 0">' + r[0] + "</td><td>" + r[1] + "</td><td>" + r[2] + "</td></tr>";
+        }).join("") + "</table>" +
+        li([
+          L("La C5 est alimentée par le téléphone ; sa broche 5V alimente la XIAO.", "The phone powers the C5; its 5V pin powers the XIAO."),
+          L("Le 4e fil (XIAO D6 → C5 4) n'est pas utilisé pour l'instant : la XIAO n'envoie rien vers la C5. On peut le câbler pour plus tard.", "The 4th wire (XIAO D6 → C5 4) is unused for now: the XIAO sends nothing back to the C5. Wire it for later if you like."),
+        ]) +
+        warn(L("Ne branche jamais l'USB de la XIAO pendant que la C5 est branchée au téléphone : les deux 5V seraient reliés. Pour mettre à jour la XIAO, débranche d'abord la C5 (c'est le rôle du clip qui condamne son USB).", "Never plug in the XIAO's USB while the C5 is connected to the phone: both 5V would be tied together. To update the XIAO, unplug the C5 first (that's why its USB is blocked by the clip)."))) +
+      st(4, L("Boîtier à imprimer", "Case to print"),
+        warn(L("Ce boîtier double n'est pas encore testé : il n'a été ni imprimé ni monté. Vérifie les cotes avant d'imprimer.", "This dual case isn't tested yet: it hasn't been printed or assembled. Check the dimensions before printing.")) +
+        boxCard("boitier-2-cartes") + boxHelp()) +
+      st(5, L("Montage dans le boîtier", "Fitting the case"), li([
+        L("XIAO en bas, prise USB vers le côté gauche, puis clip orange dans l'ouverture.", "XIAO at the bottom, USB towards the left side, then the orange clip in the opening."),
+        L("Câble d'antenne : U.FL de la XIAO → tunnel de la cloison → 2 tours autour du plot → prise RP-SMA au dos (écrou à l'extérieur).", "Antenna lead: XIAO U.FL → divider tunnel → 2 turns round the post → RP-SMA at the back (nut outside)."),
+        L("C5 au-dessus, prise USB-C sur la face avant (c'est elle qui va au téléphone). Couvercle + vis M3.", "C5 on top, USB-C on the front (this one goes to the phone). Lid + M3 screw."),
+      ])) +
+      st(6, L("Lunettes HDZero", "HDZero goggles"), li([
+        L("Backpack ELRS des lunettes activé et à jour.", "Goggles' ELRS backpack enabled and up to date."),
+        L("Note la bind phrase des lunettes (la même que ta radio ELRS).", "Note the goggles' bind phrase (the same as your ELRS radio)."),
+      ])) +
+      st(7, L("Réglage dans l'appli", "Setting up the app"), li([
+        L("Onglet « Réglages » ci-dessus : cocher l'affichage OSD et saisir la bind phrase.", "“Settings” tab above: tick the OSD and enter the bind phrase."),
+        L("« Tester l'OSD » : la LED orange de la XIAO clignote et « FPVGATE OSD OK » s'affiche dans les lunettes.", "“Test the OSD”: the XIAO's orange LED blinks and “FPVGATE OSD OK” shows in the goggles."),
+      ]) + '<button id="c5xNtCheck" style="width:100%;margin-top:6px">' + L("Vérifier la C5 maintenant", "Check the C5 now") + '</button><p class="muted" id="c5xNtOut" style="margin-top:6px"></p>') +
+      st(8, L("Dépannage", "Troubleshooting"), li([
+        L("« commande bp inconnue » : la C5 n'a pas le firmware 1.3.0-bp2.", "“unknown command bp”: the C5 lacks firmware 1.3.0-bp2."),
+        L("La LED de la XIAO ne clignote pas : fil C5 5 → XIAO D7 absent ou inversé, masse non reliée, ou XIAO non flashée.", "The XIAO's LED doesn't blink: C5 5 → XIAO D7 wire missing or swapped, no ground, or XIAO not flashed."),
+        L("La LED clignote mais rien dans les lunettes : bind phrase différente, backpack désactivé, ou ligne OSD hors écran (essaie 13).", "The LED blinks but nothing in the goggles: different bind phrase, backpack off, or OSD row off screen (try 13)."),
+      ]) + p(L("Toujours bloqué ? ", "Still stuck? ") + '<a href="' + supportHref() + '">' + L("Contacte le support", "Contact support") + "</a> (" + SUPPORT_MAIL + ").")) +
+      "</div>";
+  }
+  function bindNotice() {
+    var b = $("c5xNtCheck");
+    if (!b) return;
+    b.onclick = function () {
+      bx.probeAt = 0; bx.relay = "unknown"; boxProbe();
+      var out = $("c5xNtOut");
+      setTimeout(function () {
+        if (!out) return;
+        var con = hooks.c5Connected && hooks.c5Connected();
+        out.textContent = !con ? L("Récepteur C5 non connecté.", "C5 receiver not connected.")
+          : bx.relay === "ready" ? L("C5 OK : relais prêt (firmware modifié).", "C5 OK: relay ready (modified firmware).")
+          : bx.relay === "old" ? L("Cette C5 n'a pas le firmware 1.3.0-bp2 : à flasher (étape 2).", "This C5 lacks firmware 1.3.0-bp2: flash it (step 2).")
+          : bx.relay === "busy" ? L("C5 occupée par un S3 FPVGate.", "C5 busy with an FPVGate S3.")
+          : L("Pas de réponse de la C5.", "No answer from the C5.");
+      }, 900);
+    };
+  }
+
+  // ---- écrans ajoutés (réglages, historique) -------------------------------------------------
+  var PAGE_SCREENS = ["scrConnect", "scrSetup", "scrRun", "scrResults"];
+  var returnTo = null;   // ce qui était affiché avant d'ouvrir un de nos écrans
+  function openPanel(id) {
+    var wasOpen = closePanels(true);   // d'un onglet à l'autre : garder l'écran de départ
+    if (!wasOpen || !returnTo) returnTo = { screens: PAGE_SCREENS.filter(function (s) { return !$(s).hidden; }), signal: !$("signalCard").hidden };
+    PAGE_SCREENS.forEach(function (s) { $(s).hidden = true; });
+    $("signalCard").hidden = true;
+    $(id).hidden = false;
+    if (id === "c5xHistory") renderHistory(); else if (id === "c5xCoach") renderCoach(); else renderPrefs();
+    window.scrollTo(0, 0);
+    syncTabs();
+  }
+  function syncTabs() {
+    var cur = !$("c5xHistory").hidden ? "hist" : $("c5xCoach") && !$("c5xCoach").hidden ? "coach" : !$("c5xPrefs").hidden ? "prefs" : "chrono";
+    document.querySelectorAll("#c5xTabs button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.tab === cur);
+      if (b.dataset.tab === cur) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+  }
+  function closePanels(silent) {
+    var open = ["c5xPrefs", "c5xHistory", "c5xCoach"].filter(function (s) { return $(s) && !$(s).hidden; });
+    var wasPrefs = open.indexOf("c5xPrefs") >= 0;
+    if (wasPrefs) park();   // réglages déplacés et graphique RSSI : retour à leur place
+    open.forEach(function (s) { $(s).hidden = true; });
+    if (open.length && returnTo && !silent) {
+      // Récepteur branché pendant qu'un de nos écrans était ouvert : aller à la préparation.
+      if (returnTo.screens.join() === "scrConnect" && hooks.c5Connected && hooks.c5Connected() && hooks.showSetup) {
+        try { hooks.showSetup(); } catch (e) {}
+      } else {
+        returnTo.screens.forEach(function (s) { $(s).hidden = false; });
+        $("signalCard").hidden = !returnTo.signal;
+      }
+      window.scrollTo(0, 0);
+    }
+    if (!silent) {
+      returnTo = null; confirmClear = false; syncTabs(); renderRecord();
+      if (open.length) try { hooks.rebuild && hooks.rebuild(); } catch (e) {}   // couleurs du pilote 1
+      if (wasPrefs) { prefsCat = null; try { hooks.refresh && hooks.refresh(); } catch (e) {} renderSetupSum(); }
+    }
+    return open.length > 0;
+  }
+
+  // ---- Antenne de la C5-Zero (firmware modifié 1.3.0-bp2 : commande « ant int|ext », GPIO26) ---------
+  var ant = { state: "unknown", hooked: false, wasCon: false, asked: 0 };
+  function antHook() {
+    if (ant.hooked || !hooks.c5OnText) return;
+    ant.hooked = true;
+    hooks.c5OnText(function (s) {
+      var m = /\bant (internal|external)\b/.exec(s);
+      if (m) {
+        ant.state = m[1] === "external" ? "ext" : "int";
+        // Le choix fait dans l'appli hors connexion est appliqué ici.
+        if (prefs.antSet && prefs.ant && prefs.ant !== ant.state && hooks.c5Send) hooks.c5Send("ant " + prefs.ant);
+        else {   // la C5 fait foi
+          prefs.ant = ant.state; prefs.antSet = false; savePrefs();
+          var sg = $("c5xAnt");
+          if (sg) [].forEach.call(sg.children, function (x) { x.classList.toggle("on", x.dataset.v === ant.state); });
+        }
+      } else if (/unknown command 'ant'/.test(s)) ant.state = "old";
+      antRender();
+    });
+  }
+  function antAsk() {
+    antHook();
+    if (hooks.c5Send && hooks.c5Connected && hooks.c5Connected()) { ant.asked = Date.now(); hooks.c5Send("ant"); }
+  }
+  function antRender() {
+    var el = $("c5xAntStat");
+    if (!el) return;
+    var con = hooks.c5Connected && hooks.c5Connected();
+    el.textContent = !con ? L("Récepteur non connecté : le choix sera envoyé à la prochaine connexion.", "Receiver not connected: the choice will be sent on the next connection.")
+      : ant.state === "old" ? L("Ce firmware ne gère pas le choix d'antenne (antenne intégrée). Flashe « FPVGate C5MK modifié » 1.3.0-bp2 dans « Mettre à jour un firmware ».", "This firmware can't switch antennas (built-in antenna). Flash “Modified FPVGate C5MK” 1.3.0-bp2 in “Update a firmware”.")
+      : ant.state === "ext" ? L("La C5 utilise l'antenne externe (prise IPEX).", "The C5 is using the external antenna (IPEX socket).")
+      : ant.state === "int" ? L("La C5 utilise l'antenne intégrée.", "The C5 is using the built-in antenna.")
+      : L("Lecture du réglage de la C5…", "Reading the C5's setting…");
+    var w = $("c5xAntWarn");
+    if (w) w.hidden = prefs.ant !== "ext" || ant.state === "old";
+  }
+  setInterval(function () {   // à chaque connexion de la C5 : lire (et appliquer) le choix d'antenne
+    var con = !!(hooks.c5Connected && hooks.c5Connected());
+    rxHook();
+    if (!con) rx.fw = null;
+    if (con !== ant.wasCon) setTimeout(fwRefresh, 0);
+    if (con !== ant.wasCon && prefsCat === "hw") setTimeout(rxRender, 1800);
+    if (con && !ant.wasCon) { ant.state = "unknown"; setTimeout(antAsk, 1500); }
+    if (!con) ant.state = "unknown";
+    ant.wasCon = con;
+  }, 1000);
+
+  function seg(id, options, current) {
+    return '<div class="seg" id="' + id + '">' + Object.keys(options).map(function (k) {
+      return '<button data-v="' + k + '" class="' + (k === current ? "on" : "") + '">' + options[k] + "</button>";
+    }).join("") + "</div>";
+  }
+  // ---- Réglages : page d'accueil par catégories + sous-pages (v3.8) ---------------------------
+  // Les réglages de la page du chrono (pilotes, sensibilité, temps minimum, annonce vocale,
+  // calibration, graphique RSSI) sont DÉPLACÉS ici tels quels (mêmes id, mêmes événements) :
+  // ils ne sont jamais recréés. Avant chaque rendu, ils sont « garés » dans #c5xPark.
+  var prefsCat = null;   // null = page d'accueil des Réglages
+  var ICONS = {
+    timing: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6M19 5l1.5-1.5"/>',
+    pilots: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.6 3.3-5.5 6.5-5.5s5.8 1.9 6.5 5.5"/><path d="M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .8 3.2 2.5 3.6 5.2"/>',
+    display: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M7 12l3-3 2 2 4-4"/>',
+    osd: '<path d="M2 9.5C2 7.6 3.6 6 5.5 6h13C20.4 6 22 7.6 22 9.5V13c0 2.2-1.8 4-4 4h-2.2c-1 0-1.9-.6-2.3-1.5l-.6-1.2a1 1 0 0 0-1.8 0l-.6 1.2c-.4.9-1.3 1.5-2.3 1.5H6c-2.2 0-4-1.8-4-4z"/><path d="M6.5 11h3M14.5 11h3"/>',
+    hw: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    data: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v6.5c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V5.5"/><path d="M4.5 12v6.2c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V12"/>',
+    about: '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/>',
+  };
+  function catList() {
+    return [
+      { id: "timing", t: L("Chronométrage", "Timing"), d: L("Sensibilité, calibration de la gate, seuils d'entrée et de sortie, temps de tour minimum.", "Sensitivity, gate calibration, entry and exit thresholds, minimum lap time.") },
+      { id: "pilots", t: L("Pilotes et drones", "Pilots and drones"), d: L("Noms, couleurs, canaux vidéo et drone de chaque pilote.", "Names, colours, video channels and each pilot's drone.") },
+      { id: "display", t: L("Affichage et voix", "Display and voice"), d: L("Thème, couleurs, langue, annonces vocales et options pendant la course.", "Theme, colours, language, voice announcements and race options.") },
+      { id: "osd", t: L("OSD HDZero", "HDZero OSD"), d: L("Le chrono dans les lunettes : bind phrase, position, test et notice de montage.", "The timer in your goggles: bind phrase, position, test and assembly guide.") },
+      { id: "hw", t: L("Matériel et firmware", "Hardware and firmware"), d: L("Récepteur, antenne, diagnostic USB, mise à jour des firmwares et boîtiers à imprimer.", "Receiver, antenna, USB diagnostic, firmware updates and cases to print.") },
+      { id: "data", t: L("Sauvegarde et restauration", "Backup and restore"), d: L("Toutes tes données dans un fichier : pour les garder à l'abri ou les retrouver sur un autre téléphone.", "All your data in one file: to keep it safe or move it to another phone.") },
+      { id: "about", t: L("À propos et support", "About and support"), d: L("Version, licences, liens, documentation et contact.", "Version, licences, links, documentation and contact.") },
+    ];
+  }
+  function icon(id, cls) {
+    return '<svg class="' + (cls || "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[id] + "</svg>";
+  }
+  var SENS_FR = { vlow: "Très basse", low: "Basse", medium: "Moyenne", high: "Haute", auto: "Auto" };
+  var SENS_EN = { vlow: "Very low", low: "Low", medium: "Medium", high: "High", auto: "Auto" };
+  function summary() { try { return hooks.summary ? hooks.summary() : null; } catch (e) { return null; } }
+  function catStatus(id) {
+    var s = summary(), con = !!(hooks.c5Connected && hooks.c5Connected());
+    switch (id) {
+      case "timing":
+        if (!s) return "";
+        return L("Sensibilité ", "Sensitivity ") + (window.C5LANG === "en" ? SENS_EN : SENS_FR)[s.sens] +
+          (s.custom && s.sens !== "auto" ? L(" · seuils perso", " · custom thresholds") : "") + " · " + L("tour min ", "min lap ") + nb1(s.minLapS) + " s";
+      case "pilots":
+        if (!s) return "";
+        var nd = drones().length;
+        return s.pilots.map(function (p) { return p.name + " (" + p.ch + ")"; }).join(", ") + " · " + nd + " " + L(nd > 1 ? "drones" : "drone", nd === 1 ? "drone" : "drones");
+      case "display":
+        return THEMES_L()[prefs.theme] + " · " + L("voix ", "voice ") + (prefs.voiceLang === "en" ? "EN" : "FR") + (s && !s.voice ? L(" (coupée)", " (off)") : "") + (prefs.bigClock ? L(" · grand chrono", " · big clock") : "");
+      case "osd":
+        return prefs.osdOn ? L("Activé · ligne ", "On · row ") + osdRow() : L("Désactivé", "Off");
+      case "hw":
+        return !con ? L("Récepteur non connecté", "Receiver not connected")
+          : L("C5 connectée", "C5 connected") + (rx.fw ? " · " + fwText(fwStatus()).replace(/^Firmware /, "firmware ") : "") + (ant.state === "ext" ? " · IPEX" : ant.state === "int" ? L(" · antenne intégrée", " · built-in antenna") : "");
+      case "data":
+        var h0 = history();
+        return h0.length + " session" + (h0.length > 1 ? "s" : "") + " · " + registry().length + L(" pilote", " pilot") + (registry().length > 1 ? "s" : "") + " · " + drones().length + " drone" + (drones().length > 1 ? "s" : "");
+      case "about":
+        return "Chrono FPV " + versionLabel();
+    }
+    return "";
+  }
+  function THEMES_L() { return window.C5LANG === "en" ? { neon: "Neon", oled: "OLED", osd: "OSD", soleil: "Sunlight", classique: "Classic" } : THEMES; }
+  function appVersion() { try { return (N && N.appVersion && N.appVersion()) || ""; } catch (e) { return ""; } }
+  // « 1.0-beta » s'affiche « 1.0 bêta » (ou « 1.0 beta » en anglais).
+  function versionLabel() { return appVersion().replace(/-beta$/i, L(" bêta", " beta")); }
+  function isBeta() { return /-beta$/i.test(appVersion()); }
+
+  // Récepteur : version du firmware lue dans les réponses texte de la C5 (« … firmware 1.3.0 … »).
+  var rx = { hooked: false, fw: null, line: null };
+  function rxHook() {
+    if (rx.hooked || !hooks.c5OnText) return;
+    rx.hooked = true;
+    hooks.c5OnText(function (s) {
+      var m = /firmware (\S+)/.exec(s);
+      if (m) {
+        rx.fw = m[1].split("+")[0]; rx.board = (m[1].split("+")[1] || "").replace(/[^a-z0-9_-]/gi, "") || null;
+        rx.line = String(s).trim().slice(0, 120);
+        if (prefsCat === "hw") rxRender();
+        fwRefresh();
+      }
+    });
+  }
+  // Firmware de la C5 comparé à la dernière version officielle (API FPVGate) :
+  // « à jour », « nouvelle version disponible », ou firmware modifié (bp2).
+  var latest = { v: null, offline: false };
+  function fwStatus() {
+    var con = !!(hooks.c5Connected && hooks.c5Connected());
+    if (!con || !rx.fw) return null;
+    var cur = rx.fw.replace(/^v/, ""), mod = /-bp\d*/i.test(cur), base = cur.replace(/-.*$/, "");
+    if (!latest.v || !window.C5Flash) return { state: mod ? "mod" : "cur", cur: cur };
+    var lv = latest.v.replace(/^v/, ""), d = C5Flash.vcmp(lv, base);
+    return { state: d > 0 ? (mod ? "mod-new" : "new") : (mod ? "mod" : "ok"), cur: cur, latest: lv };
+  }
+  function fwText(f) {
+    if (!f) return "";
+    switch (f.state) {
+      case "ok": return L("Firmware ", "Firmware ") + f.cur + L(" · à jour ✓", " · up to date ✓");
+      case "new": return L("Firmware ", "Firmware ") + f.cur + L(" · nouvelle version ", " · new version ") + f.latest + L(" disponible", " available");
+      case "mod": return L("Firmware modifié ", "Modified firmware ") + f.cur + L(" (OSD + antenne)", " (OSD + antenna)");
+      case "mod-new": return L("Firmware modifié ", "Modified firmware ") + f.cur + L(" · officiel ", " · official ") + f.latest + L(" disponible (sans OSD ni choix d'antenne)", " available (no OSD or antenna choice)");
+      default: return L("Firmware ", "Firmware ") + f.cur;
+    }
+  }
+  function fwRefresh() {
+    renderSetupSum(); if (prefsCat === "hw") rxRender();
+    var lt = $("c5xFwLatest"), bc = $("btnConnect");
+    if (!lt && bc) { lt = document.createElement("p"); lt.id = "c5xFwLatest"; lt.className = "muted"; lt.style.cssText = "margin:8px 0 0;text-align:center;font-size:14px"; bc.insertAdjacentElement("afterend", lt); }
+    if (lt) {
+      lt.hidden = !latest.v;
+      lt.textContent = latest.v ? L("Dernière version officielle FPVGate C5MK : ", "Latest official FPVGate C5MK version: ") + latest.v.replace(/^v/, "") + (latest.offline ? L(" (liste hors ligne)", " (offline list)") : "") : "";
+    }
+    var f = fwStatus(), pill = $("c5xPill"), b = $("c5xFwBadge");
+    if (pill && !b) {
+      b = document.createElement("button"); b.id = "c5xFwBadge"; b.className = "c5x-fwbadge";
+      b.onclick = function () { if (window.C5Flash) C5Flash.open({ board: rx.board || "c5zero" }); };
+      pill.appendChild(b);
+    }
+    if (b) {
+      var show = !!f && f.state === "new";
+      b.hidden = !show;
+      b.textContent = show ? L("MàJ ", "Update ") + f.latest : "";
+      b.setAttribute("aria-label", show ? fwText(f) : "");
+    }
+  }
+  function fwInit() {
+    if (!window.C5Flash || !C5Flash.onIndex) return;
+    C5Flash.onIndex(function (idx, off) { latest.v = idx && idx.latest || null; latest.offline = !!off; fwRefresh(); });
+    C5Flash.refreshIndex();
+  }
+
+  function rxRender() {
+    var el = $("c5xRxInfo");
+    if (!el) return;
+    var con = !!(hooks.c5Connected && hooks.c5Connected());
+    var row = function (k, v, cls) { return '<div class="c5x-kv"><span>' + k + "</span><b" + (cls ? ' class="' + cls + '"' : "") + ">" + v + "</b></div>"; };
+    el.innerHTML = row(L("Connexion", "Connection"), con ? L("Connecté", "Connected") : L("Non connecté", "Not connected"), con ? "ok" : "") +
+      row("Firmware", con && rx.fw ? esc(rx.fw) : "–") +
+      (fwStatus() && fwStatus().latest ? row(L("Dernière officielle", "Latest official"), esc(fwStatus().latest) + (fwStatus().state === "ok" ? L(" · à jour ✓", " · up to date ✓") : ""), fwStatus().state === "ok" ? "ok" : "") : "") +
+      row(L("Antenne", "Antenna"), !con ? "–" : ant.state === "ext" ? L("Externe (IPEX)", "External (IPEX)") : ant.state === "int" ? L("Intégrée", "Built-in")
+        : ant.state === "old" ? L("Intégrée (non pilotable)", "Built-in (fixed)") : "…") +
+      row(L("Pilotes suivis", "Pilots tracked"), String((summary() || { pilots: [] }).pilots.length)) + rxLastRow();
+    var go = $("c5xRxLast"); if (go) go.onclick = function () { var ss = lastRxSession(); if (ss) openRxReport(ss); };
+  }
+  function lastRxSession() { var h = history(); for (var k = h.length - 1; k >= 0; k--) if (h[k].rx && h[k].rx.pilots) return h[k]; return null; }
+  function rxLastRow() {
+    var ss = lastRxSession();
+    if (!ss) return '<div class="c5x-kv"><span>' + L("Mesures (dernière session)", "Readings (last session)") + "</span><b>–</b></div>";
+    var warn = (ss.rx.checks || []).filter(function (c) { return c.level === "warn"; }).length;
+    return '<div class="c5x-kv"><span>' + L("Mesures (dernière session)", "Readings (last session)") + "</span><b class=\"" + (warn ? "warn" : "ok") + "\">" +
+      (warn ? L("à vérifier", "to check") + " (" + warn + ")" : L("cohérentes ✓", "consistent ✓")) + "</b></div>" +
+      '<button class="ghost" id="c5xRxLast" style="width:100%;margin-top:8px">' + L("Voir le bilan de réception", "View the reception report") + "</button>";
+  }
+
+  // -- éléments de la page du chrono, déplacés dans les sous-pages --
+  var hosts = null, sigHome = null;
+  function initHosts() {
+    if (hosts) return hosts;
+    var park = document.createElement("div");
+    park.id = "c5xPark"; park.hidden = true;
+    document.body.appendChild(park);
+    var parentOf = function (id) { var e = $(id); return e ? e.closest("#setupOptions > div, #setupOptions > label") || e.parentNode : null; };
+    hosts = {
+      pilots: $("setupPilots"),
+      calib: $("btnCalib"),
+      sens: parentOf("segSens"),
+      minlap: parentOf("minLapIn"),
+      voice: $("chkVoice") ? $("chkVoice").closest("label") : null,
+    };
+    Object.keys(hosts).forEach(function (k) { if (hosts[k]) park.appendChild(hosts[k]); });
+    return hosts;
+  }
+  function park() {
+    initHosts();
+    var pk = $("c5xPark");
+    Object.keys(hosts).forEach(function (k) { if (hosts[k] && hosts[k].parentNode !== pk) pk.appendChild(hosts[k]); });
+    signalBack();
+  }
+  function place(slot, key) {
+    var s = $(slot); if (s && hosts[key]) s.appendChild(hosts[key]);
+  }
+  // Graphique RSSI : prêté à la page Chronométrage, rendu à sa place en la quittant.
+  function signalHere(slot) {
+    var c = $("signalCard"), s = $(slot);
+    if (!c || !s) return;
+    if (!sigHome) sigHome = { parent: c.parentNode, next: c.nextSibling, hidden: c.hidden };
+    s.appendChild(c); c.hidden = false;
+  }
+  function signalBack() {
+    if (!sigHome) return;
+    var c = $("signalCard"), h = sigHome; sigHome = null;
+    try { h.parent.insertBefore(c, h.next && h.next.parentNode === h.parent ? h.next : null); } catch (e) { document.body.appendChild(c); }
+    c.hidden = !(returnTo ? returnTo.signal : !h.hidden);
+    if (c.parentNode && c.parentNode.closest && c.parentNode.closest("#c5xPrefs,#c5xHistory,#c5xCoach")) c.hidden = true;
+  }
+  function setupView() { return !$("c5xPrefs").hidden && (prefsCat === "timing" || prefsCat === "pilots"); }
+
+  // -- page d'accueil --
+  var HUB_GROUPS = [
+    { t: ["Réglages courants", "Everyday settings"], ids: ["timing", "pilots", "display"] },
+    { t: ["Matériel", "Hardware"], ids: ["osd", "hw"] },
+    { t: ["Données", "Data"], ids: ["data"] },
+    { t: ["Aide et maintenance", "Help and maintenance"], ids: ["about"] },
+  ];
+  function hubHtml() {
+    var cats = catList(), by = {};
+    cats.forEach(function (c) { by[c.id] = c; });
+    return HUB_GROUPS.map(function (g) {
+      return '<h2 class="c5x-group">' + L(g.t[0], g.t[1]) + "</h2>" + hubCards(g.ids.map(function (id) { return by[id]; }).filter(Boolean));
+    }).join("");
+  }
+  function hubCards(list) {
+    return '<div class="c5x-hub">' + list.map(function (c) {
+      return '<button class="c5x-cat" data-cat="' + c.id + '"><span class="ic">' + icon(c.id) + '</span><span class="tx"><b>' + c.t + "</b><span>" + c.d + "</span>" +
+        '<i class="st">' + esc(catStatus(c.id)) + '</i></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>';
+    }).join("") + "</div>";
+  }
+  function openCat(id, focus) {
+    prefsCat = id;
+    if ($("c5xPrefs").hidden) openPanel("c5xPrefs"); else renderPrefs();
+    window.scrollTo(0, 0);
+    if (focus) setTimeout(function () { var el = $(focus); if (el) { el.scrollIntoView({ block: "start" }); } }, 30);
+  }
+  function backToHub() {
+    if (!prefsCat) return false;
+    prefsCat = null; renderPrefs(); window.scrollTo(0, 0);
+    return true;
+  }
+  var sec = function (title, body, id) { return "<div" + (id ? ' id="' + id + '"' : "") + "><h2>" + title + "</h2>" + body + "</div>"; };
+  var muted = function (t, mt) { return '<p class="muted" style="margin-top:' + (mt == null ? 8 : mt) + 'px">' + t + "</p>"; };
+  var linkBtn = function (href, label) {
+    return '<a class="c5x-link" href="' + href + '">' + label + "</a>";
+  };
+
+  function catHtml(id) {
+    switch (id) {
+      case "timing": return sec(L("Sensibilité de détection", "Detection sensitivity"), '<div id="c5xSlotSens"></div>') +
+        sec(L("Temps de tour minimum", "Minimum lap time"), '<div id="c5xSlotMinLap"></div>') +
+        sec(L("Calibration de la gate", "Gate calibration"),
+          muted(L("L'assistant mesure le signal de ton drone loin de la gate, dans les 4 coins, au centre et à côté, puis règle l'entrée et la sortie. Branche le récepteur et allume le drone avant.",
+            "The assistant measures your quad's signal far from the gate, in the 4 corners, in the centre and beside it, then sets entry and exit. Plug in the receiver and power the quad first."), 0) +
+          '<div id="c5xSlotCalib" style="margin-top:10px"></div>' +
+          '<p style="margin:16px 0 6px;color:var(--soft);font-weight:700">' + L("Modèles de gate enregistrés", "Saved gate models") + "</p>" + gatesHtml()) +
+        sec(L("Pistes", "Tracks"), tracksHtml(), "c5xTracks") +
+        sec(L("Seuils d'entrée et de sortie", "Entry and exit thresholds") + ' <span class="c5x-badge">' + L("avancé", "advanced") + "</span>",
+          '<div id="c5xThrSum"></div>' +
+          muted(L("Pour des valeurs à la main : ouvre le graphique, déplie « Avancé », coche « Valeurs personnalisées », puis fais glisser les poignées Entrée / Sortie ou tape les valeurs. Sans effet en sensibilité Auto.",
+            "For hand-set values: open the graph, expand “Advanced”, tick “Custom values”, then drag the Entry / Exit handles or type the values. No effect in Auto sensitivity.")) +
+          '<div id="c5xSlotSignal" style="margin-top:10px"></div>') +
+        sec(L("Analyse de la réception", "Reception analysis"), rxSettingsHtml(), "c5xRxSet");
+      case "pilots": return '<div id="c5xSlotPilots"></div>' +
+        muted(L("La couleur du pilote 1 suit la couleur d'accent (Affichage et voix) ; les suivants ont une couleur fixe, visible devant leur nom.",
+          "Pilot 1's colour follows the accent colour (Display and voice); the next ones have a fixed colour, shown next to their name."), 10) +
+        '<div class="card c5x-opts" style="margin-top:16px">' + dronesHtml() + "</div>" +
+        '<div class="card c5x-opts" style="margin-top:16px" id="c5xRegBox">' + regHtml() + "</div>";
+      case "display": return sec("Thème", seg("c5xTheme", THEMES, prefs.theme) + muted(THEME_HINT[prefs.theme])) +
+        sec("Couleur d'accent", '<div class="c5x-sw" id="c5xAccent">' +
+          '<button data-v="auto" class="' + (prefs.accent === "auto" ? "on" : "") + '" style="background:' + (THEME_ACCENT[prefs.theme] || "#3987e5") + ';color:#0b0b0b;font-weight:700;font-size:12px" aria-label="Couleur du thème">Auto</button>' +
+          Object.keys(ACCENTS).map(function (k) {
+            return '<button data-v="' + k + '" class="' + (k === prefs.accent ? "on" : "") + '" style="background:' + ACCENTS[k].c + '" aria-label="' + ACCENTS[k].label + '"></button>';
+          }).join("") +
+          '<label class="c5x-perso' + (prefs.accent === "perso" ? " on" : "") + '" title="Couleur perso"><input type="color" id="c5xPick" value="' + (prefs.customAccent || "#a66bff") +
+          '" aria-label="Couleur perso"><span>Perso</span></label></div>' +
+          muted("« Auto » = la couleur du thème. Elle s'applique aux boutons, à la progression du tour et au pilote 1.")) +
+        sec("Langue", seg("c5xUi", { fr: "Français", en: "English" }, prefs.uiLang === "en" ? "en" : "fr") +
+          muted("Changer de langue recharge l'écran et met la voix dans la même langue.")) +
+        sec(L("Annonces vocales", "Voice announcements"), '<div id="c5xSlotVoice" class="opts"></div>' +
+          '<p style="margin:12px 0 6px;color:var(--soft)">' + L("Langue de la voix", "Voice language") + "</p>" + seg("c5xLang", { fr: "Français", en: "English" }, prefs.voiceLang) +
+          '<label style="display:block;margin-top:12px;color:var(--soft)">Vitesse : <b id="c5xRateOut">' + nb1(prefs.voiceRate) +
+          '</b><input type="range" id="c5xRate" min="0.7" max="1.8" step="0.1" value="' + prefs.voiceRate + '"></label>' +
+          '<button id="c5xTest" style="width:100%;margin-top:8px">Tester la voix</button>') +
+        sec("Pendant la session", '<label class="check"><input type="checkbox" id="c5xBigChk"' + (prefs.bigClock ? " checked" : "") +
+          '>Grand chrono (temps du tour en cours et dernier tour en très gros)</label>' +
+          '<p class="muted">Tu peux aussi basculer pendant la session avec le bouton « Grand chrono ».</p>' +
+          '<label class="check"><input type="checkbox" id="c5xF1Chk"' + (prefs.f1Start !== false ? " checked" : "") + '>Départ de course façon F1 (5 feux rouges)</label>' +
+          '<label class="check"><input type="checkbox" id="c5xImmChk"' + (prefs.immersive !== false ? " checked" : "") + '>Plein écran pendant la session (barres Android masquées)</label>' +
+          '<label class="check"><input type="checkbox" id="c5xHapChk"' + (prefs.haptics !== false ? " checked" : "") + '>Vibrations à chaque passage</label>' +
+          '<p class="muted">Tourne le téléphone à l\'horizontale pendant la session : l\'écran passe en « pit board », le chrono et les temps en très gros.</p>');
+      case "osd": return '<div id="c5xOsdSec">' +
+        seg("c5xOsdView", { set: L("Réglages", "Settings"), notice: L("Notice de montage", "Assembly guide") }, osdView) +
+        (osdView === "notice" ? noticeHtml() : (
+        '<div style="margin-top:12px"></div>' +
+        '<label class="check"><input type="checkbox" id="c5xOsdOn"' + (prefs.osdOn ? " checked" : "") + '>Afficher le chrono dans l\'OSD des lunettes</label>' +
+        '<label style="display:block;margin-top:8px;color:var(--soft)">Bind phrase des lunettes<input type="text" id="c5xOsdPhrase" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ta bind phrase" value="' + esc(prefs.osdPhrase || "") + '" style="margin-top:6px"></label>' +
+        '<div style="display:flex;align-items:center;gap:12px;margin-top:10px;color:var(--soft)"><span style="flex:1">Ligne de l\'OSD (0 = haut, 17 = bas)</span>' +
+        '<div class="stepper"><button id="c5xRowMinus" aria-label="Ligne plus haute">−</button><output id="c5xRowOut">' + osdRow() + '</output><button id="c5xRowPlus" aria-label="Ligne plus basse">+</button></div></div>' +
+        osdPilotSeg() +
+        '<button id="c5xOsdTest" style="width:100%;margin-top:10px">Tester l\'OSD</button>' +
+        '<p class="muted" id="c5xOsdStat" style="margin-top:8px"></p>' +
+        '<p class="muted" style="margin-top:6px">' + L("Boîtier 2 cartes : la C5 (firmware 1.3.0-bp2) relaie l'OSD par un fil vers la XIAO ESP32-S3, qui l'envoie au backpack des lunettes. Le chrono est mis à jour 5 fois par seconde ; à chaque passage, le temps exact s'affiche 3 secondes. Montage et firmwares : onglet « Notice de montage ».", "2-board box: the C5 (firmware 1.3.0-bp2) passes the OSD over a wire to the XIAO ESP32-S3, which sends it to the goggles' backpack. The timer updates 5 times per second; at each pass the exact time shows for 3 seconds. Assembly and firmware: “Assembly guide” tab.") + '</p>')) + '</div>';
+      case "hw": return sec(L("Récepteur connecté", "Connected receiver"), '<div id="c5xRxInfo" class="c5x-kvs"></div>' +
+          '<button id="c5xDiag" style="width:100%;margin-top:12px">Diagnostic USB</button>' +
+          '<p class="muted" style="margin-top:8px">Détection, permission, interfaces et octets reçus. Utile si le récepteur ne se connecte pas.</p>') +
+        sec(L("Antenne de la C5-Zero", "C5-Zero antenna"),
+          seg("c5xAnt", { "int": L("Intégrée", "Built-in"), ext: L("Externe (IPEX)", "External (IPEX)") }, prefs.ant === "ext" ? "ext" : "int") +
+          '<p class="muted" id="c5xAntStat" style="margin-top:8px"></p>' +
+          '<p id="c5xAntWarn" style="margin:6px 0 0;color:var(--warn)"' + (prefs.ant === "ext" ? "" : " hidden") + '>' + L("Branche une antenne 5,8 GHz sur la prise IPEX-1 de la C5 avant de voler : sans antenne, le signal devient très faible.", "Plug a 5.8 GHz antenna into the C5's IPEX-1 socket before flying: without one, the signal becomes very weak.") + '</p>' +
+          '<p class="muted" style="margin-top:6px">' + L("Waveshare C5-Zero uniquement, avec le firmware modifié 1.3.0-bp2. Le choix est gardé dans la C5.", "Waveshare C5-Zero only, with the modified 1.3.0-bp2 firmware. The choice is kept in the C5.") + '</p>') +
+        sec("Firmware", '<button class="primary" id="c5xFlashOpen" style="width:100%">' + L("Mettre à jour un firmware", "Update a firmware") + '</button>' +
+          '<p class="muted" style="margin-top:8px">' + L("Firmware officiel FPVGate C5MK (toujours la dernière version, téléchargée depuis fpvgate.xyz puis gardée dans le téléphone), firmwares du boîtier 2 cartes ou fichier .bin au choix, écrit dans une carte branchée en USB, sans ordinateur.", "Official FPVGate C5MK firmware (always the latest version, downloaded from fpvgate.xyz then kept on the phone), 2-board box firmware or any .bin file, written to a board plugged in over USB, no computer needed.") + '</p>' +
+          '<p class="muted" style="margin-top:6px">' + L("Le modèle de carte se choisit dans la liste du flasheur ; l'appli vérifie la puce avant d'écrire.", "The board model is picked in the flasher's list; the app checks the chip before writing.") + "</p>" +
+          '<p style="margin:14px 0 6px;color:var(--soft);font-weight:700">' + L("Clé API firmware FPVGate", "FPVGate firmware API key") + "</p>" +
+          '<p class="muted" id="c5xKeyStat" style="margin:0 0 6px"></p>' +
+          '<div style="display:flex;gap:8px"><input type="text" id="c5xKeyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + L("coller la clé ici", "paste the key here") + '">' +
+          '<button id="c5xKeySave" style="flex:none">' + L("Enregistrer", "Save") + "</button></div>" +
+          linkBtn("https://fpvgate.xyz/firmware-api-key", L("Demander une clé gratuite (fpvgate.xyz) ↗", "Request a free key (fpvgate.xyz) ↗")) +
+          linkBtn("https://github.com/LouisHitchcock/FPVGateC5MK", L("FPVGate C5MK sur GitHub (Louis Hitchcock) ↗", "FPVGate C5MK on GitHub (Louis Hitchcock) ↗"))) +
+        sec(L("Matériel compatible", "Compatible hardware"), '<ul class="c5x-hwl">' +
+          "<li><b>Waveshare ESP32-C5-Zero</b> — " + L("récepteur, antenne intégrée ou IPEX (firmware 1.3.0-bp2)", "receiver, built-in or IPEX antenna (firmware 1.3.0-bp2)") + "</li>" +
+          "<li><b>Seeed XIAO ESP32-C5</b> — " + L("récepteur", "receiver") + "</li>" +
+          "<li><b>C5MK AIO</b> — " + L("récepteur", "receiver") + "</li>" +
+          "<li><b>Seeed XIAO ESP32-S3</b> — " + L("pont OSD du boîtier 2 cartes (ESP-NOW vers le backpack ELRS des lunettes)", "OSD bridge of the 2-board box (ESP-NOW to the goggles' ELRS backpack)") + "</li></ul>" +
+          muted(L("Une antenne 5,8 GHz est nécessaire sur le récepteur. Alimentation : USB du téléphone, ou batterie externe 5 V (jamais les deux en même temps).",
+            "The receiver needs a 5.8 GHz antenna. Power: the phone's USB, or a 5 V external battery (never both at once)."))) +
+        sec(L("Boîtiers à imprimer", "Cases to print"), '<p class="muted" style="margin:0">' + L("Fichiers STL pour imprimante 3D, à transférer sur ton PC.", "STL files for a 3D printer, to transfer to your PC.") + '</p>' +
+          '<details class="c5x-more"><summary>' + L("Voir les boîtiers (2)", "Show the cases (2)") + "</summary>" +
+          boxCard("boitier-waveshare-seule") + boxCard("boitier-2-cartes") + boxHelp() + "</details>");
+      case "data": return '<div id="c5xBk"></div>';
+      case "about": return sec(L("L'application", "The app"), '<div class="c5x-kvs">' +
+          '<div class="c5x-kv"><span>' + L("Application", "App") + "</span><b>Chrono FPV</b></div>" +
+          '<div class="c5x-kv"><span>Version</span><b>' + esc(versionLabel() || "–") + "</b></div>" +
+          '<div class="c5x-kv"><span>' + L("Récepteur", "Receiver") + "</span><b>FPVGate C5MK" + (rx.fw ? " " + esc(rx.fw) : "") + "</b></div></div>" +
+          (isBeta() ? '<p class="c5x-betanote">' + L("Version bêta : l'appli est encore en test. Si quelque chose ne marche pas comme prévu, signale-le sur GitHub.", "Beta version: the app is still being tested. If something doesn't work as expected, please report it on GitHub.") + "</p>" +
+            linkBtn("https://github.com/Lesmafpv", L("Chrono FPV sur GitHub ↗", "Chrono FPV on GitHub ↗")) : "") +
+          muted(L("Appli Android non officielle autour du chronomètre FPVGate C5MK de Louis Hitchcock : USB natif, voix française, historique, calibration de la gate, OSD HDZero et flash des firmwares sans ordinateur.",
+            "Unofficial Android app built around Louis Hitchcock's FPVGate C5MK lap timer: native USB, French voice, history, gate calibration, HDZero OSD and firmware flashing without a computer."), 10)) +
+        sec(L("Licences", "Licences"), '<ul class="c5x-hwl">' +
+          "<li>" + L("Page du chronomètre et firmware FPVGate C5MK © Louis Hitchcock — ", "FPVGate C5MK timer page and firmware © Louis Hitchcock — ") + '<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. ' + L("Usage personnel, non commercial.", "Personal, non-commercial use.") + "</li>" +
+          "<li>" + L("Cette adaptation Android est partagée sous la même licence.", "This Android adaptation is shared under the same licence.") + "</li>" +
+          "<li>" + L("Pont XIAO ESP32-S3 (dérivé d'ELRS) : GPL-3.0, code source fourni.", "XIAO ESP32-S3 bridge (derived from ELRS): GPL-3.0, source code included.") + "</li>" +
+          "<li>" + L("Polices : SIL Open Font License 1.1.", "Fonts: SIL Open Font License 1.1.") + "</li></ul>" +
+          '<button id="c5xSrcXiao" style="width:100%;margin-top:10px">' + L("Enregistrer le code source du pont XIAO", "Save the XIAO bridge source code") + "</button>") +
+        sec(L("Liens et documentation", "Links and documentation"),
+          linkBtn("https://github.com/LouisHitchcock/FPVGateC5MK", L("FPVGate C5MK sur GitHub ↗", "FPVGate C5MK on GitHub ↗")) +
+          linkBtn("https://fpvgate.xyz", L("Site FPVGate (fpvgate.xyz) ↗", "FPVGate website (fpvgate.xyz) ↗")) +
+          linkBtn("https://c5mk.fpvgate.xyz/", L("Documentation et outils C5MK ↗", "C5MK documentation and tools ↗")) +
+          '<button id="c5xGoNotice" style="width:100%;margin-top:10px">' + L("Notice de montage du boîtier 2 cartes", "2-board box assembly guide") + "</button>") +
+        sec("Support",
+          '<p class="muted" style="margin:0 0 10px">' + L("Une question, un bug, une idée ? Écris-moi, en joignant si possible le diagnostic USB (Matériel et firmware › Diagnostic USB › Copier).", "A question, a bug, an idea? Email me, ideally with the USB diagnostic attached (Hardware and firmware › USB diagnostic › Copy).") + '</p>' +
+          linkBtn(supportHref(), L("Contacter le support ✉", "Contact support ✉")) +
+          '<p class="muted" style="margin-top:6px;text-align:center">' + SUPPORT_MAIL + "</p>");
+    }
+    return "";
+  }
+  function dronesHtml() {
+    var ds = drones();
+    var h = '<div id="c5xDrones"><h2>Mes drones</h2>';
+    h += ds.length ? '<div class="c5x-list">' + ds.map(function (d) {
+      return '<div class="c5x-item"><span>' + esc(d.name) + '</span><button class="ghost" data-deldrone="' + d.id + '">Supprimer</button></div>';
+    }).join("") + "</div>" : '<p class="muted">Aucun drone enregistré.</p>';
+    return h + '<div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="c5xDroneName" maxlength="24" autocomplete="off" placeholder="Nom du drone" aria-label="Nom du drone">' +
+      '<button id="c5xDroneAdd" style="flex:none">Ajouter</button></div>' +
+      '<p class="muted" style="margin-top:8px">' + L("Choisis le drone de chaque pilote dans sa fiche ci-dessus : l'historique et les records sont ensuite séparés par drone.",
+        "Pick each pilot's drone in their card above: history and best laps are then kept per drone.") + "</p></div>";
+  }
+  function tracksHtml() {
+    var ts = tracks();
+    return '<p class="muted" style="margin:0 0 8px">' + L("Donne un nom à chaque tracé (salon, garage, terrain…) et choisis-le dans la carte Session : records et progression se comparent alors à piste égale.",
+        "Name each layout (living room, garage, field…) and pick it in the Session card: best laps and progress are then compared on the same track.") + "</p>" +
+      (ts.length ? '<div class="c5x-list">' + ts.map(function (t) {
+        return '<div class="c5x-item"><span>' + esc(t.name) + (t.id === prefs.track ? ' <b class="c5x-on">' + L("actuelle", "current") + "</b>" : "") + '</span><button class="ghost" data-deltrack="' + t.id + '">' + L("Supprimer", "Delete") + "</button></div>";
+      }).join("") + "</div>" : '<p class="muted">' + L("Aucune piste enregistrée.", "No saved track.") + "</p>") +
+      '<div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="c5xTrackName" maxlength="24" autocomplete="off" placeholder="' + L("Nom de la piste", "Track name") + '">' +
+      '<button id="c5xTrackAdd" style="flex:none">' + L("Ajouter", "Add") + "</button></div>";
+  }
+  function bindTracks() {
+    var add = function () {
+      var i = $("c5xTrackName"), n = (i.value || "").trim();
+      if (!n) return;
+      var ts = tracks(), ex = ts.filter(function (t) { return t.name.toLowerCase() === n.toLowerCase(); })[0];
+      if (!ex) { ex = { id: newId("t"), name: n }; ts.push(ex); saveJson(TRACKS_KEY, ts); }
+      prefs.track = ex.id; savePrefs();
+      renderPrefs(); syncQuick();
+      setTimeout(function () { var el = $("c5xTracks"); if (el) el.scrollIntoView({ block: "start" }); }, 30);
+    };
+    if (!$("c5xTrackAdd")) return;
+    $("c5xTrackAdd").onclick = add;
+    $("c5xTrackName").onkeydown = function (e) { if (e.key === "Enter") add(); };
+    document.querySelectorAll("[data-deltrack]").forEach(function (b) {
+      b.onclick = function () {
+        if (b.dataset.armed) {
+          saveJson(TRACKS_KEY, tracks().filter(function (t) { return t.id !== b.dataset.deltrack; }));
+          if (prefs.track === b.dataset.deltrack) { prefs.track = ""; savePrefs(); }
+          renderPrefs(); syncQuick(); return;
+        }
+        b.dataset.armed = "1"; var t0 = b.textContent; b.textContent = window.C5LANG === "en" ? "Delete?" : "Supprimer ?";
+        setTimeout(function () { if (b.isConnected) { delete b.dataset.armed; b.textContent = t0; } }, 3000);
+      };
+    });
+  }
+  function gatesHtml() {
+    var gs = gates(), cur = hooks.quick ? hooks.quick().gate : "";
+    return gs.length ? '<div class="c5x-list">' + gs.map(function (g) {
+      return '<div class="c5x-item"><span>' + esc(g.name) + ' <span class="muted">' + nb1(g.enter) + " / " + nb1(g.exit) + " dB</span>" + (g.id === cur ? ' <b class="c5x-on">' + L("actif", "active") + "</b>" : "") + "</span>" +
+        (g.id === cur ? "" : '<button data-applygate="' + g.id + '">' + L("Appliquer", "Apply") + "</button>") +
+        '<button class="ghost" data-delgate="' + g.id + '">Supprimer</button></div>';
+    }).join("") + "</div>" : '<p class="muted">Aucun modèle de gate. À la fin d\'une calibration, donne-lui un nom pour l\'enregistrer.</p>';
+  }
+  function thrRender() {
+    var el = $("c5xThrSum"), s = summary();
+    if (!el || !s) return;
+    el.innerHTML = '<div class="c5x-kvs">' + s.pilots.map(function (p, i) {
+      var t = s.thresholds[i] || {};
+      return '<div class="c5x-kv"><span>' + esc(p.name) + "</span><b>" + L("entrée ", "entry ") + nb1(t.enterDb) + " · " + L("sortie ", "exit ") + nb1(t.exitDb) + " dB</b></div>";
+    }).join("") + '<div class="c5x-kv"><span>' + L("Origine", "Source") + "</span><b>" +
+      (s.sens === "auto" ? L("Auto (ajustés en vol)", "Auto (adjusted in flight)") : s.custom ? L("Valeurs personnalisées", "Custom values") : L("Préréglage de sensibilité", "Sensitivity preset")) + "</b></div></div>";
+  }
+
+  function renderPrefs() {
+    park();
+    var head = document.querySelector("#c5xPrefs .c5x-top h1");
+    var cat = prefsCat && catList().filter(function (c) { return c.id === prefsCat; })[0];
+    if (!cat) prefsCat = null;
+    $("c5xPrefs").classList.toggle("c5x-insub", !!cat);
+    if (head) head.innerHTML = cat ? '<span class="c5x-hic">' + icon(cat.id) + "</span>" + cat.t : "Réglages";
+    var backB = $("c5xPrefsBack");
+    if (backB) backB.setAttribute("aria-label", cat ? L("Toutes les catégories", "All categories") : "Retour");
+    if (!cat) {
+      $("c5xPrefsBody").innerHTML = hubHtml();
+      $("c5xPrefsBody").querySelectorAll("[data-cat]").forEach(function (b) { b.onclick = function () { openCat(b.dataset.cat); }; });
+      document.body.classList.remove("c5x-tune");
+      return;
+    }
+    var bodyHtml = '<p class="c5x-catdesc">' + cat.d + "</p>";
+    if (cat.id === "pilots" || cat.id === "data") bodyHtml += catHtml(cat.id);   // ces pages ont leurs propres cartes
+    else bodyHtml += '<div class="card c5x-opts">' + catHtml(cat.id) + "</div>";
+    bodyHtml += '<button class="c5x-hubback" id="c5xPrefsDone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M15 5l-7 7 7 7"/></svg>' + L("Toutes les catégories", "All categories") + "</button>";
+    $("c5xPrefsBody").innerHTML = bodyHtml;
+    $("c5xPrefsDone").onclick = backToHub;
+    bindCat(cat.id);
+  }
+  function bindCat(id) {
+    if (id === "timing") {
+      place("c5xSlotSens", "sens"); place("c5xSlotMinLap", "minlap"); place("c5xSlotCalib", "calib");
+      signalHere("c5xSlotSignal");
+      if (hooks.refresh) try { hooks.refresh(); } catch (e) {}
+      thrRender();
+      bindGates();
+      bindTracks();
+      bindRxSettings();
+    } else if (id === "pilots") {
+      place("c5xSlotPilots", "pilots");
+      if (hooks.refresh) try { hooks.refresh(); } catch (e) {}
+      bindDrones();
+      bindReg();
+    } else if (id === "display") {
+      place("c5xSlotVoice", "voice");
+      $("c5xTheme").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.theme = b.dataset.v; changed(); };
+      $("c5xAccent").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.accent = b.dataset.v; changed(); };
+      $("c5xPick").onchange = function () { prefs.customAccent = this.value; prefs.accent = "perso"; changed(); };
+      $("c5xLang").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.voiceLang = b.dataset.v; savePrefs(); renderPrefs(); };
+      $("c5xRate").oninput = function () { prefs.voiceRate = Number(this.value); $("c5xRateOut").textContent = nb1(prefs.voiceRate); savePrefs(); };
+      $("c5xTest").onclick = testVoice;
+      $("c5xUi").onclick = function (e) {
+        var b = e.target.closest("button"); if (!b || b.dataset.v === (prefs.uiLang === "en" ? "en" : "fr")) return;
+        prefs.uiLang = b.dataset.v; prefs.voiceLang = b.dataset.v; prefs.reopenCat = "display"; savePrefs();
+        location.reload();
+      };
+      $("c5xBigChk").onchange = function () { prefs.bigClock = this.checked; savePrefs(); applyBig(); };
+      $("c5xF1Chk").onchange = function () { prefs.f1Start = this.checked; savePrefs(); };
+      $("c5xImmChk").onchange = function () { prefs.immersive = this.checked; savePrefs(); if (window.C5X.hud) C5X.hud.syncImmersive(); };
+      $("c5xHapChk").onchange = function () { prefs.haptics = this.checked; savePrefs(); };
+    } else if (id === "osd") {
+      $("c5xOsdView").onclick = function (e) { var b = e.target.closest("button"); if (!b || b.dataset.v === osdView) return; osdView = b.dataset.v; renderPrefs(); window.scrollTo(0, 0); };
+      if (osdView === "notice") { bindNotice(); }
+      else {
+        $("c5xOsdOn").onchange = function () { prefs.osdOn = this.checked; savePrefs(); osdConfigure(); };
+        $("c5xOsdPhrase").onchange = function () { prefs.osdPhrase = this.value; savePrefs(); osdConfigure(); };
+        var setRow = function (d) { prefs.osdRow = Math.max(0, Math.min(17, osdRow() + d)); savePrefs(); $("c5xRowOut").textContent = prefs.osdRow; osd.testUntil = Date.now() + 3000; };
+        $("c5xRowMinus").onclick = function () { setRow(-1); };
+        $("c5xRowPlus").onclick = function () { setRow(1); };
+        if ($("c5xOsdPilot")) $("c5xOsdPilot").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.osdPilot = Number(b.dataset.v); savePrefs(); renderPrefs(); };
+        $("c5xOsdTest").onclick = function () {
+          if (!prefs.osdOn) { prefs.osdOn = true; savePrefs(); osdConfigure(); $("c5xOsdOn").checked = true; }
+          osd.testUntil = Date.now() + 4000;
+        };
+        osdStatusLoop();
+      }
+    } else if (id === "hw") {
+      rxHook(); rxRender();
+      $("c5xDiag").onclick = function () { if (N && N.showDiag) N.showDiag(); };
+      $("c5xAnt").onclick = function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        prefs.ant = b.dataset.v; prefs.antSet = true; savePrefs();
+        [].forEach.call(this.children, function (x) { x.classList.toggle("on", x === b); });
+        antHook();
+        if (hooks.c5Send && hooks.c5Connected && hooks.c5Connected() && ant.state !== "old") { hooks.c5Send("ant " + prefs.ant); ant.state = "unknown"; }
+        antRender(); rxRender();
+      };
+      antAsk(); antRender();
+      $("c5xFlashOpen").onclick = function () { if (window.C5Flash) C5Flash.open(); };
+      keyRender();
+      $("c5xKeySave").onclick = function () {
+        var k = ($("c5xKeyIn").value || "").trim();
+        if (window.C5Flash) C5Flash.setApiKey(k);
+        $("c5xKeyIn").value = ""; keyRender();
+      };
+    } else if (id === "data") {
+      bkRender();
+    } else if (id === "about") {
+      $("c5xSrcXiao").onclick = function () { if (N && N.flashSaveSource) N.flashSaveSource(); };
+      $("c5xGoNotice").onclick = function () { osdView = "notice"; openCat("osd"); };
+    }
+  }
+  function keyRender() {
+    var el = $("c5xKeyStat"); if (!el || !window.C5Flash) return;
+    var own = C5Flash.apiKey(), built = !!(N && N.flashBuiltinKey && N.flashBuiltinKey());
+    el.innerHTML = own ? L("Clé enregistrée : ", "Saved key: ") + esc(own.slice(0, 4)) + "…" + esc(own.slice(-4)) +
+        ' <button class="ghost" id="c5xKeyDel" style="min-height:32px;padding:2px 10px;margin-left:6px">' + L("Effacer", "Clear") + "</button>"
+      : built ? L("Clé de l'appli incluse : rien à faire.", "The app's key is built in: nothing to do.")
+      : L("Aucune clé : nécessaire pour télécharger un firmware officiel (pas pour ceux déjà dans le téléphone).", "No key: needed to download an official firmware (not for those already on the phone).");
+    var d = $("c5xKeyDel"); if (d) d.onclick = function () { C5Flash.setApiKey(""); keyRender(); };
+  }
+  function bindGates() {
+    var twoTap = function (b, fn) {
+      if (b.dataset.armed) return fn();
+      b.dataset.armed = "1"; var t = b.textContent; b.textContent = window.C5LANG === "en" ? "Delete?" : "Supprimer ?";
+      setTimeout(function () { if (b.isConnected) { delete b.dataset.armed; b.textContent = t; } }, 3000);
+    };
+    document.querySelectorAll("[data-delgate]").forEach(function (b) {
+      b.onclick = function () { twoTap(b, function () { saveJson(GATES_KEY, gates().filter(function (g) { return g.id !== b.dataset.delgate; })); renderPrefs(); }); };
+    });
+    document.querySelectorAll("[data-applygate]").forEach(function (b) {
+      b.onclick = function () { if (hooks.applyGate) hooks.applyGate(b.dataset.applygate); renderPrefs(); };
+    });
+  }
+  function bindDrones() {
+    var add = function () {
+      var i = $("c5xDroneName"), n = (i.value || "").trim();
+      if (!n) return;
+      var ds = drones();
+      if (!ds.some(function (d) { return d.name.toLowerCase() === n.toLowerCase(); })) { ds.push({ id: newId("d"), name: n }); saveJson(DRONES_KEY, ds); }
+      renderPrefs(); scrollToDrones();
+    };
+    $("c5xDroneAdd").onclick = add;
+    $("c5xDroneName").onkeydown = function (e) { if (e.key === "Enter") add(); };
+    document.querySelectorAll("[data-deldrone]").forEach(function (b) {
+      b.onclick = function () {
+        if (b.dataset.armed) { saveJson(DRONES_KEY, drones().filter(function (d) { return d.id !== b.dataset.deldrone; })); renderPrefs(); scrollToDrones(); return; }
+        b.dataset.armed = "1"; var t = b.textContent; b.textContent = window.C5LANG === "en" ? "Delete?" : "Supprimer ?";
+        setTimeout(function () { if (b.isConnected) { delete b.dataset.armed; b.textContent = t; } }, 3000);
+      };
+    });
+  }
+  var osdView = "set";   // sous-onglet de la section OSD : réglages ou notice
+  function osdPilotSeg() {
+    var cfg = loadJson("c5mk.timer", {}), ps = cfg.pilots || [];
+    if (ps.length < 2) return "";
+    var o = {}; ps.forEach(function (p, i) { o[i] = esc(p.name); });
+    return '<p class="muted" style="margin-top:10px">Pilote affiché</p>' + seg("c5xOsdPilot", o, String(prefs.osdPilot || 0));
+  }
+  function changed() {
+    savePrefs(); applyTheme();
+    if (colors) { colors[0] = pilotOneColor(); try { hooks.rebuild && hooks.rebuild(); } catch (e) {} }
+    renderPrefs();
+  }
+
+  // Écran de préparation : résumé des pilotes et de la détection, avec accès direct aux réglages.
+  function renderSetupSum() {
+    var el = $("c5xSetupSum"), s = summary();
+    if (!el || !s) return;
+    var sens = (window.C5LANG === "en" ? SENS_EN : SENS_FR)[s.sens] || s.sens;
+    el.innerHTML = '<div class="c5x-sum">' +
+      '<button class="c5x-sumrow" data-go="pilots"><span class="ic">' + icon("pilots") + '</span><span class="tx"><b>' + L("Pilotes", "Pilots") + "</b><span>" +
+        s.pilots.map(function (p) { return esc(p.name) + " · " + esc(p.ch) + (p.drone && droneName(p.drone) ? " · " + esc(droneName(p.drone)) : ""); }).join("<br>") +
+        '</span></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>' +
+      '<button class="c5x-sumrow" data-go="timing"><span class="ic">' + icon("timing") + '</span><span class="tx"><b>' + L("Détection", "Detection") + "</b><span>" +
+        L("Sensibilité ", "Sensitivity ") + esc(sens) + (s.custom && s.sens !== "auto" ? L(" (seuils perso)", " (custom thresholds)") : "") + " · " + L("tour min ", "min lap ") + nb1(s.minLapS) + " s · " +
+        (s.voice ? L("voix activée", "voice on") : L("voix coupée", "voice off")) +
+        '</span></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>' +
+      fwRowHtml() + "</div>";
+    el.querySelectorAll("[data-go]").forEach(function (b) {
+      b.onclick = function () {
+        if (b.dataset.go !== "fw") return openCat(b.dataset.go);
+        var f = fwStatus();
+        if (f && (f.state === "new" || f.state === "mod-new") && window.C5Flash) C5Flash.open({ board: rx.board || "c5zero" });
+        else openCat("hw");
+      };
+    });
+  }
+  function fwRowHtml() {
+    var f = fwStatus();
+    if (!f) return "";
+    var up = f.state === "new" || f.state === "mod-new";
+    var t = f.state === "ok" ? L("À jour ✓", "Up to date ✓") : f.state === "new" ? L("Nouvelle version disponible", "New version available")
+      : f.state === "mod-new" ? L("Firmware modifié · officiel plus récent", "Modified firmware · newer official") : f.state === "mod" ? L("Firmware modifié", "Modified firmware") : "Firmware";
+    return '<button class="c5x-sumrow' + (up ? " c5x-fwup" : "") + '" data-go="fw"><span class="ic">' + icon("hw") + '</span><span class="tx"><b>' + t + "</b><span>" +
+      esc(fwText(f)) + (up ? L(" · toucher pour mettre à jour", " · tap to update") : "") +
+      '</span></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>';
+  }
+
+  // ---- grand chrono --------------------------------------------------------------------------
+  function applyBig() {
+    document.body.classList.toggle("c5x-big", !!prefs.bigClock);
+    var b = $("c5xBig");
+    if (b) b.textContent = prefs.bigClock ? "Vue normale" : "Grand chrono";
+  }
+
+  // ---- montage dans la page ------------------------------------------------------------------
+  document.addEventListener("DOMContentLoaded", function () {
+    var ICON = {
+      chrono: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',
+      hist: '<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>',
+      coach: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><path d="M12 3v2M21 12h-2"/>',
+      prefs: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+    };
+    var tabs = document.createElement("nav");
+    tabs.id = "c5xTabs"; tabs.setAttribute("aria-label", "Navigation");
+    tabs.innerHTML = [["chrono", "Chrono"], ["hist", L("Historique", "History")], ["coach", "Coach"], ["prefs", L("Réglages", "Settings")]].map(function (t) {
+      return '<button data-tab="' + t[0] + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[t[0]] + "</svg>" + t[1] + "</button>";
+    }).join("");
+    document.body.appendChild(tabs);
+    tabs.onclick = function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.tab === "chrono") closePanels();
+      else { if (b.dataset.tab === "prefs") prefsCat = null; openPanel(b.dataset.tab === "hist" ? "c5xHistory" : b.dataset.tab === "coach" ? "c5xCoach" : "c5xPrefs"); }
+    };
+
+    // Pied de page : seulement la mention de l'auteur et de la licence (pas de liens externes).
+    var foot = document.querySelector("footer");
+    if (foot) Array.prototype.slice.call(foot.childNodes).forEach(function (n) {
+      if (!(n.nodeType === 1 && n.classList.contains("c5x-license"))) foot.removeChild(n);
+    });
+    var main = document.querySelector("main");
+    var sp = document.createElement("section");
+    sp.className = "screen"; sp.id = "c5xPrefs"; sp.hidden = true;
+    sp.innerHTML = '<div class="c5x-top"><button class="ghost" id="c5xPrefsBack" aria-label="Retour">←</button><h1>Réglages</h1></div><div id="c5xPrefsBody" style="display:grid;gap:16px"></div>';
+    var sh = document.createElement("section");
+    sh.className = "screen"; sh.id = "c5xHistory"; sh.hidden = true;
+    sh.innerHTML = '<div class="c5x-top"><button class="ghost" id="c5xHistBack" aria-label="Retour">←</button><h1>Historique</h1></div><div id="c5xHistBody" style="display:grid;gap:16px"></div>';
+    var sc = document.createElement("section");
+    sc.className = "screen"; sc.id = "c5xCoach"; sc.hidden = true;
+    sc.innerHTML = '<div class="c5x-top"><button class="ghost" id="c5xCoachBack" aria-label="Retour">←</button><h1>Coach FPV</h1></div><div id="c5xCoachBody" style="display:grid;gap:16px"></div>';
+    main.appendChild(sp); main.appendChild(sh); main.appendChild(sc);
+    $("c5xCoachBack").onclick = function () { closePanels(); };
+    setTimeout(coachInit, 500);
+    // Badge « BÊTA » à côté du titre, tant que la version porte « -beta ».
+    if (isBeta()) {
+      var ttl = document.querySelector("header .title");
+      if (ttl && !$("c5xBeta")) { var bb = document.createElement("span"); bb.id = "c5xBeta"; bb.className = "c5x-beta"; bb.textContent = L("BÊTA", "BETA"); bb.title = L("Version bêta", "Beta version"); ttl.insertAdjacentElement("afterend", bb); }
+    }
+    $("c5xPrefsBack").onclick = function () { if (!backToHub()) closePanels(); };
+    initHosts();   // pilotes, sensibilité, temps minimum, voix, calibration : vers les Réglages
+    setTimeout(fwInit, 600);   // dernière version officielle (API FPVGate) pour le bandeau firmware
+    try { migrateOnce(); } catch (e) { console.error(e); }   // une seule fois, copie de l'historique avant
+    syncRegistry();
+    setTimeout(checkRecovery, 300);   // session interrompue ?
+    setTimeout(restoredNotice, 400);
+    if (prefs.reopenCat) {   // après un changement de langue : revenir sur « Affichage et voix »
+      var rc0 = prefs.reopenCat; delete prefs.reopenCat; savePrefs();
+      setTimeout(function () { openCat(rc0); }, 0);
+    }
+    $("c5xHistBack").onclick = function () { closePanels(); };
+
+    // Barre « Démarrer » toujours à portée de pouce sur l'écran Chrono : elle n'apparaît que
+    // quand le vrai bouton est hors de l'écran, et ne fait que l'actionner (même logique).
+    var startBtn = $("btnStart");
+    if (startBtn && "IntersectionObserver" in window) {
+      var sb = document.createElement("div"); sb.id = "c5xStartBar"; sb.className = "c5x-startbar"; sb.hidden = true;
+      sb.innerHTML = '<button class="primary">' + L("Démarrer", "Start") + "</button>";
+      sb.firstChild.onclick = function () { startBtn.click(); };
+      document.body.appendChild(sb);
+      var seen = true;
+      var upd = function () {
+        var scr = $("scrSetup"), open = scr && !scr.hidden && $("c5xHistory").hidden && $("c5xPrefs").hidden && (!$("c5xCoach") || $("c5xCoach").hidden) && !document.body.classList.contains("c5x-running");
+        var hide = !(open && !seen && !startBtn.disabled);
+        if (sb.hidden !== hide) sb.hidden = hide;   // n'écrire que si ça change : sinon l'observateur se relancerait sans fin
+        if (sb.firstChild.textContent !== startBtn.textContent) sb.firstChild.textContent = startBtn.textContent;
+      };
+      new IntersectionObserver(function (en) { seen = en[0].isIntersecting; upd(); }, { rootMargin: "0px 0px -80px 0px" }).observe(startBtn);
+      var pend = false;
+      new MutationObserver(function () { if (!pend) { pend = true; requestAnimationFrame(function () { pend = false; upd(); }); } })
+        .observe(document.body, { attributes: true, subtree: true, attributeFilter: ["hidden", "class", "disabled"] });
+    }
+    // Raccourcis : historique sous « Start » et sur l'écran des résultats.
+    if (startBtn) {
+      var b1 = document.createElement("button");
+      b1.textContent = "Historique des sessions"; b1.style.width = "100%";
+      b1.onclick = function () { openPanel("c5xHistory"); };
+      startBtn.insertAdjacentElement("afterend", b1);
+    }
+    var csv = $("btnCsv");
+    if (csv) {
+      var b2 = document.createElement("button");
+      b2.textContent = "Voir l'historique";
+      b2.onclick = function () { openPanel("c5xHistory"); };
+      csv.insertAdjacentElement("afterend", b2);
+    }
+    // Bouton grand chrono sur l'écran de course.
+    var runbar = document.querySelector("#scrRun .runbar");
+    if (runbar) {
+      var bb = document.createElement("button");
+      bb.id = "c5xBig"; bb.className = "ghost";
+      bb.onclick = function () { prefs.bigClock = !prefs.bigClock; savePrefs(); applyBig(); };
+      runbar.insertBefore(bb, runbar.firstChild.nextSibling);
+    }
+    // Carte « Record » en tête de l'écran de réglage de session.
+    var setup = $("scrSetup");
+    if (setup) {
+      var rc = document.createElement("div");
+      rc.className = "card"; rc.id = "c5xRecord";
+      setup.insertBefore(rc, setup.firstChild);
+      new MutationObserver(function () { if (!setup.hidden) { renderRecord(); syncQuick(); renderSetupSum(); } }).observe(setup, { attributes: true, attributeFilter: ["hidden"] });
+      renderRecord();
+      var qc = document.createElement("div");
+      qc.className = "card"; qc.id = "c5xQuick";
+      qc.innerHTML = '<h2>Session</h2><div class="c5x-q"><label><span id="c5xQDroneLbl">Drone</span><select id="c5xQDrone"></select></label>' +
+        "<label><span>Gate</span><select id=\"c5xQGate\"></select></label>" +
+        '<label style="grid-column:1/-1"><span>' + L("Piste", "Track") + '</span><select id="c5xQTrack"></select></label></div>';
+      setup.insertBefore(qc, rc.nextSibling);
+      var sm = document.createElement("div");
+      sm.className = "card"; sm.id = "c5xSetupSum";
+      setup.insertBefore(sm, qc.nextSibling);
+      $("c5xQDrone").onchange = function () {
+        var v = this.value;
+        if (v === "__manage") { syncQuick(); openDrones(); return; }
+        if (hooks.setDrone) hooks.setDrone(v);
+        renderRecord();
+      };
+      $("c5xQTrack").onchange = function () {
+        var v = this.value;
+        this.blur();
+        if (v === "__manage") { syncQuick(); openCat("timing", "c5xTracks"); setTimeout(function () { var i = $("c5xTrackName"); if (i) i.focus(); }, 120); return; }
+        prefs.track = v || ""; savePrefs(); renderRecord();
+      };
+      $("c5xQGate").onchange = function () {
+        var v = this.value;
+        this.blur();
+        if (v === "__calib") { syncQuick(); if (hooks.calibrate) hooks.calibrate(); return; }
+        if (v && hooks.applyGate) hooks.applyGate(v);
+        syncQuick();
+      };
+      syncQuick();
+    }
+    // « Maintenir pour arrêter » : évite d'arrêter une session par erreur.
+    var stopB = $("btnStop");
+    if (stopB && stopB.onclick) {
+      var doStop = stopB.onclick, holdT = null;
+      stopB.onclick = function (e) { if (e && e.detail === 0) doStop(); };   // clavier / accessibilité
+      stopB.innerHTML = '<span class="hold"></span><span class="t">Maintenir pour arrêter</span>';
+      var cancel = function () { clearTimeout(holdT); holdT = null; stopB.classList.remove("holding"); };
+      stopB.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        stopB.classList.add("holding");
+        holdT = setTimeout(function () { cancel(); if (N && N.vibrate) N.vibrate(40); doStop(); }, 700);
+      });
+      ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { stopB.addEventListener(ev, cancel); });
+      stopB.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    }
+    syncTabs();
+    osdConfigure();
+    // Repère « session en cours » (pour masquer le pied de page en grand chrono).
+    var run = $("scrRun");
+    if (run) new MutationObserver(function () { document.body.classList.toggle("c5x-running", !run.hidden); })
+      .observe(run, { attributes: true, attributeFilter: ["hidden"] });
+    applyBig();
+  });
+
+  // ---- crochets appelés par le script du chronomètre ----------------------------------------
+  var colors = null, hooks = {};
+  window.C5X = {
+    useColors: function (arr) { colors = arr; arr[0] = pilotOneColor(); },
+    hooks: function (h) { hooks = h || {}; },
+    sessionEnded: sessionEnded,
+    droneOptions: droneOptions, droneName: droneName, openDrones: openDrones,
+    gates: gates, saveGate: saveGate, gateName: gateName,
+    refreshRecord: function () { renderRecord(); },
+    syncQuick: function () { syncQuick(); renderSetupSum(); thrRender(); syncRegistry(); },
+    // Bouton Retour d'Android : ferme d'abord nos écrans. Renvoie true si traité.
+    back: function () {
+      if (closeSheet()) return true;
+      if (window.C5Flash && C5Flash.isOpen()) { C5Flash.close(); return true; }
+      var c = document.getElementById("calib");
+      if (c && !c.hidden) { var b = document.getElementById("calCancel"); if (b) b.click(); return true; }
+      if (!$("c5xPrefs").hidden && backToHub()) return true;
+      return closePanels();
+    },
+    lang: function () { return prefs.voiceLang; },
+    pref: function (k) { return prefs[k]; },
+    live: { save: liveSave, clear: liveClear },
+    backupEvent: backupEvent,
+    rxBegin: rxBegin, rxEnd: rxEnd, rxTick: rxTick,
+    get rxLive() { return rxA; },
+    toast: toast,
+    sessionContext: sessionContext,
+    setupView: function () { return setupView(); },
+    openSettings: function (cat) { openCat(cat || null); },
+    keyChanged: function () { keyRender(); },
+    hooksRef: function () { return hooks; },
+    antState: function () { return ant.state; },
+  };
+})();

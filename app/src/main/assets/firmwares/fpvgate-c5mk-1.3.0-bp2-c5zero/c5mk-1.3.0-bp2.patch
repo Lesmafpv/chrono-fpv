@@ -1,0 +1,180 @@
+diff -ru '--exclude=.pio' '--exclude=.git' c5mk/multipilot/platformio.ini c5mk-bp2/multipilot/platformio.ini
+--- a/multipilot/platformio.ini	2026-12-12 10:05:41.849537407 +0100
++++ b/multipilot/platformio.ini	2026-12-12 15:24:09.631961446 +0100
+@@ -16,7 +16,7 @@
+ 
+ [env:c5zero]
+ board_build.cmake_extra_args =
+-    -DC5MK_VERSION=1.3.0
++    -DC5MK_VERSION=1.3.0-bp2
+     -DC5_RH_MEDIAN_MS=95
+ ; Pinned to 55.03.35 (ESP-IDF 5.5.1), the release the radio code was measured
+ ; on, rather than whatever "stable" points to next. Suggested by RaceFPV.
+diff -ru '--exclude=.pio' '--exclude=.git' c5mk/multipilot/src/CMakeLists.txt c5mk-bp2/multipilot/src/CMakeLists.txt
+--- a/multipilot/src/CMakeLists.txt	2026-12-12 10:05:41.849537407 +0100
++++ b/multipilot/src/CMakeLists.txt	2026-12-12 15:24:30.817135458 +0100
+@@ -12,6 +12,11 @@
+     endif()
+ endforeach()
+ 
++# Waveshare C5-Zero: antenna switch on GPIO26 ("ant" console command).
++if(NODE_BOARD STREQUAL "c5zero")
++    target_compile_definitions(${COMPONENT_LIB} PRIVATE C5ZERO_ANT=1)
++endif()
++
+ if(NODE_BOARD STREQUAL "xiaoc5" OR NODE_BOARD STREQUAL "c5mkaio")
+     target_compile_definitions(${COMPONENT_LIB} PRIVATE STATUS_LED_XIAO=1)
+ endif()
+diff -ru '--exclude=.pio' '--exclude=.git' c5mk/multipilot/src/main.cpp c5mk-bp2/multipilot/src/main.cpp
+--- a/multipilot/src/main.cpp	2026-12-12 10:05:41.850153233 +0100
++++ b/multipilot/src/main.cpp	2026-12-12 15:24:30.816943973 +0100
+@@ -26,6 +26,10 @@
+ #include "node.h"
+ #include "radio.h"
+ #include "status_led.h"
++#if C5ZERO_ANT
++#include "driver/gpio.h"
++#include "nvs.h"
++#endif
+ 
+ using hostlink::say;
+ 
+@@ -601,6 +605,38 @@
+     return true;
+ }
+ 
++#if C5ZERO_ANT
++// Waveshare ESP32-C5-Zero : GPIO26 commande le commutateur d'antenne
++// (bas = antenne céramique intégrée, haut = prise IPEX-1). Choix gardé en NVS,
++// intégrée par défaut. Commande console : "ant", "ant int", "ant ext".
++namespace {
++constexpr gpio_num_t kAntSel = GPIO_NUM_26;
++bool antExternal = false;
++void antApply() {
++    gpio_reset_pin(kAntSel);
++    gpio_set_direction(kAntSel, GPIO_MODE_OUTPUT);
++    gpio_set_level(kAntSel, antExternal ? 1 : 0);
++}
++void antLoad() {
++    nvs_handle_t h;
++    uint8_t v = 0;
++    if (nvs_open("mpnode", NVS_READONLY, &h) == ESP_OK) {
++        nvs_get_u8(h, "antext", &v);
++        nvs_close(h);
++    }
++    antExternal = v != 0;
++    antApply();
++}
++void antSave() {
++    nvs_handle_t h;
++    if (nvs_open("mpnode", NVS_READWRITE, &h) != ESP_OK) return;
++    nvs_set_u8(h, "antext", antExternal ? 1 : 0);
++    nvs_commit(h);
++    nvs_close(h);
++}
++}  // namespace
++#endif
++
+ void handle(char* line) {
+     char* cmd = strtok(line, " ");
+     if (!cmd) return;
+@@ -608,7 +644,7 @@
+     char* arg = strtok(nullptr, "");
+     int iv = arg ? atoi(arg) : 0;
+     if (!strcmp(cmd, "help")) {
+-        say("status | regs | scan on|off | scanmode fast|full | pilots rb|<MHz,...> | gain N | offset MHz | n N | settle us |\n"
++        say("status | regs | bp [hex] | ant [int|ext] | scan on|off | scanmode fast|full | pilots rb|<MHz,...> | gain N | offset MHz | n N | settle us |\n"
+             "alpha A | tune pll|full | dump direct|stock | bw 0|1 | timer | cmp [count] |\n"
+             "noden N | nodeskip 0-3 | hopprof MHz [jump] [skip] | hopspikes MHz [count] [how] | bandshape MHz |\n"
+             "capture MHz [n] | sramtest | node [on|off|echo on|off|map lo hi|alpha A|reject ...|cmd ...]\n");
+@@ -726,6 +762,31 @@
+         cmdCapture(mhz, n);
+     } else if (!strcmp(cmd, "sramtest")) {
+         cmdSramTest();
++#if C5ZERO_ANT
++    } else if (!strcmp(cmd, "ant")) {
++        if (arg && !strcmp(arg, "ext")) antExternal = true, antApply(), antSave();
++        else if (arg && !strcmp(arg, "int")) antExternal = false, antApply(), antSave();
++        else if (arg) return say("ant: int|ext\n");
++        say("ant %s\n", antExternal ? "external" : "internal");
++#endif
++    } else if (!strcmp(cmd, "bp")) {
++        // Boîtier 2 cartes : "bp" seul = test ; "bp <hex>" = octets à relayer
++        // vers la XIAO (trames MSP pour le pont ESP-NOW). Silencieux si OK.
++        if (!arg) return say("bp relay %s %lu\n", nodelink::active() ? "busy" : "ready", (unsigned long)nodelink::relayed());
++        uint8_t b[80];
++        size_t n = 0;
++        for (const char* p = arg; p[0] && p[1]; p += 2) {
++            int v = 0;
++            for (int k = 0; k < 2; ++k) {
++                char ch = p[k];
++                int d = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : -1;
++                if (d < 0) return say("bp err hex\n");
++                v = v * 16 + d;
++            }
++            if (n >= sizeof b) return say("bp err long\n");
++            b[n++] = (uint8_t)v;
++        }
++        if (!nodelink::relay(b, n)) say("bp err busy\n");
+     } else {
+         say("unknown command '%s' (try help)\n", cmd);
+     }
+@@ -772,7 +833,10 @@
+ }
+ 
+ void scanTask(void*) {
+-    bool radioOk = bringUp();
++    bool radioOk = bringUp();   // NVS is ready after this
++#if C5ZERO_ANT
++    antLoad();
++#endif
+     nodelink::begin(&nodeRadio, radioOk);
+     say("FPVGate C5MK ready\n");
+     printStatus();
+diff -ru '--exclude=.pio' '--exclude=.git' c5mk/multipilot/src/node.cpp c5mk-bp2/multipilot/src/node.cpp
+--- a/multipilot/src/node.cpp	2026-12-12 10:05:41.850153233 +0100
++++ b/multipilot/src/node.cpp	2026-12-12 15:24:30.815473721 +0100
+@@ -341,6 +341,17 @@
+     }
+ }
+ 
++namespace { uint32_t relayCount = 0; }
++
++bool relay(const uint8_t* data, size_t len) {
++    if (isActive || !len) return false;
++    uart_write_bytes(kUart, data, len);
++    relayCount += len;
++    return true;
++}
++
++uint32_t relayed() { return relayCount; }
++
+ void confirmImage() {
+     if (!onTrial) return;
+     onTrial = false;
+diff -ru '--exclude=.pio' '--exclude=.git' c5mk/multipilot/src/node.h c5mk-bp2/multipilot/src/node.h
+--- a/multipilot/src/node.h	2026-12-12 10:05:41.850153233 +0100
++++ b/multipilot/src/node.h	2026-12-12 15:24:16.829927603 +0100
+@@ -4,6 +4,9 @@
+ #ifndef MP_NODE_H
+ #define MP_NODE_H
+ 
++#include <stddef.h>
++#include <stdint.h>
++
+ #include "node_core.h"
+ 
+ namespace nodelink {
+@@ -26,6 +29,12 @@
+ // called within a minute: done on the first valid command from the S3 or the
+ // USB console.
+ void confirmImage();
++
++// Boîtier 2 cartes : envoie des octets bruts sur l'UART du lien, vers la
++// XIAO ESP32-S3 (pont ESP-NOW pour l'OSD HDZero). Refusé (false) pendant
++// qu'un S3 FPVGate pilote la radio par ce même lien.
++bool relay(const uint8_t* data, size_t len);
++uint32_t relayed();
+ // A line for the USB status page.
+ void describe(char* out, size_t cap);
+ 

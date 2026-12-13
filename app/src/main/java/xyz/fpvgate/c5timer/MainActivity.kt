@@ -1,0 +1,588 @@
+package xyz.fpvgate.c5timer
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.hardware.usb.UsbManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.provider.MediaStore
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowManager
+import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.webkit.WebViewAssetLoader
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
+
+class MainActivity : Activity() {
+
+    private lateinit var web: WebView
+    private lateinit var usb: UsbBridge
+    private lateinit var flasher: FirmwareFlasher
+    private lateinit var diagPanel: View
+    private lateinit var diagText: TextView
+    private val ui = Handler(Looper.getMainLooper())
+    private var tts: TextToSpeech? = null
+    @Volatile private var ttsReady = false
+    private val ttsQueued = AtomicInteger(0)
+    private val ttsIds = AtomicInteger(0)
+    private var lastBack = 0L
+
+    private val version by lazy {
+        try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }
+    }
+
+    private val refresher = object : Runnable {
+        override fun run() {
+            if (diagPanel.visibility == View.VISIBLE) {
+                diagText.text = Diag.report(version)
+                ui.postDelayed(this, 500)
+            }
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.parseColor("#111317")
+        window.navigationBarColor = Color.parseColor("#111317")
+        Diag.log("Démarrage de l'appli $version")
+
+        usb = UsbBridge(this, ::runJs, ::toast)
+        usb.register()
+        flasher = FirmwareFlasher(this, usb, ::runJs)
+        flasher.register()
+        initTts()
+
+        val root = FrameLayout(this)
+        web = WebView(this)
+        root.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        diagPanel = buildDiagPanel()
+        diagPanel.visibility = View.GONE
+        root.addView(diagPanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        setContentView(root)
+
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            allowContentAccess = false
+        }
+        web.addJavascriptInterface(JsApi(), "C5Native")
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? =
+                loader.shouldInterceptRequest(r.url)
+
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                if (r.url.host == "appassets.androidplatform.net") return false
+                // Liens externes (fpvgate.xyz, GitHub, licence) : navigateur du téléphone.
+                try {
+                    val i = if (r.url.scheme == "mailto") Intent(Intent.ACTION_SENDTO, r.url) else Intent(Intent.ACTION_VIEW, r.url)
+                    startActivity(i)
+                } catch (_: Exception) { toast("Aucune appli pour ouvrir ce lien") }
+                return true
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR || m.messageLevel() == ConsoleMessage.MessageLevel.WARNING)
+                    Diag.log("JS ${m.messageLevel().name.lowercase()} : ${m.message()} (ligne ${m.lineNumber()})")
+                return true
+            }
+        }
+        web.loadUrl("https://appassets.androidplatform.net/assets/timer.html")
+
+        // Lancée par le branchement du récepteur ?
+        handleUsbIntent(intent)
+        usb.checkDevices(askPermission = true)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleUsbIntent(intent)
+    }
+
+    private fun handleUsbIntent(i: Intent?) {
+        if (i?.action != UsbManager.ACTION_USB_DEVICE_ATTACHED) return
+        val d = usb.deviceFrom(i) ?: return
+        if (d.vendorId == UsbBridge.VID && d.productId == UsbBridge.PID) usb.onAttached(d)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        web.onResume()
+    }
+
+    override fun onPause() {
+        web.onPause()
+        super.onPause()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == FirmwareFlasher.REQ_PICK) flasher.onPicked(if (resultCode == RESULT_OK) data?.data else null)
+        if (requestCode == REQ_BACKUP_SAVE) backupSaved(if (resultCode == RESULT_OK) data?.data else null)
+        if (requestCode == REQ_BACKUP_OPEN) backupOpened(if (resultCode == RESULT_OK) data?.data else null)
+    }
+
+    override fun onDestroy() {
+        flasher.shutdown()
+        usb.shutdown()
+        tts?.shutdown()
+        web.destroy()
+        super.onDestroy()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (diagPanel.visibility == View.VISIBLE) { hideDiag(); return }
+        // Écrans Réglages / Historique ouverts : Retour les ferme.
+        web.evaluateJavascript("(window.C5X && C5X.back()) ? 1 : 0") { r -> if (r != "1") backToQuit() }
+    }
+
+    private fun backToQuit() {
+        if (flasher.busy) { toast("Écriture du firmware en cours : attends la fin."); return }
+        val now = System.currentTimeMillis()
+        if (now - lastBack < 2000) { finish(); return }
+        lastBack = now
+        toast("Appuie encore sur Retour pour quitter")
+    }
+
+    // ---- utilitaires ------------------------------------------------------------------------
+    private fun runJs(code: String) { ui.post { web.evaluateJavascript(code, null) } }
+    private fun toast(msg: String) { ui.post { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() } }
+    private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
+
+    private fun setScreenOn(on: Boolean) {
+        ui.post {
+            if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        if (Diag.screenOn != on) Diag.log(if (on) "Écran maintenu allumé (session)" else "Écran libéré")
+        Diag.screenOn = on
+    }
+
+    @Volatile private var ttsLang = ""
+
+    private fun setVoiceLanguage(t: TextToSpeech, tag: String) {
+        ttsLang = tag
+        val loc = Locale.forLanguageTag(tag)
+        val r = t.setLanguage(loc)
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+            t.setLanguage(Locale.getDefault())
+            Diag.tts = "voix $tag absente, langue du téléphone utilisée"
+            Diag.log("TTS : voix $tag non installée")
+            toast(if (tag.startsWith("fr")) "Voix française non installée : Paramètres > Synthèse vocale" else "Voix anglaise non installée")
+        } else {
+            Diag.tts = "prête ($tag)"
+            Diag.log("TTS : voix $tag")
+        }
+    }
+
+    private fun setBars(color: String, light: Boolean) {
+        ui.post {
+            try {
+                val c = Color.parseColor(color)
+                window.statusBarColor = c
+                window.navigationBarColor = c
+                @Suppress("DEPRECATION")
+                var f = window.decorView.systemUiVisibility
+                f = if (light) f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                    else f and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = f
+            } catch (_: Exception) {}
+        }
+    }
+
+    // ---- synthèse vocale -----------------------------------------------------------------------
+    private fun initTts() {
+        tts = TextToSpeech(applicationContext) { status ->
+            val t = tts ?: return@TextToSpeech
+            if (status != TextToSpeech.SUCCESS) { Diag.tts = "indisponible (moteur TTS absent ?)"; Diag.log("TTS : échec d'initialisation"); return@TextToSpeech }
+            // La page annonce en anglais ("lap 3, 12.4") : voix anglaise si possible.
+            val r = t.setLanguage(Locale.US)
+            val lang = if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                t.setLanguage(Locale.getDefault()); "langue du téléphone (anglais absent)"
+            } else "anglais"
+            t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) { ttsQueued.updateAndGet { maxOf(0, it - 1) } }
+                override fun onDone(id: String?) {}
+                @Deprecated("Deprecated in Java") override fun onError(id: String?) {}
+                override fun onStop(id: String?, interrupted: Boolean) {}
+            })
+            ttsLang = if (lang == "anglais") "en-US" else ""
+            ttsReady = true
+            Diag.tts = "prête ($lang)"
+            Diag.log("TTS prête : $lang")
+        }
+    }
+
+    // ---- objet JS « C5Native » -----------------------------------------------------------------
+    inner class JsApi {
+        @JavascriptInterface fun requestDevice(id: Int) = usb.requestDevice(id)
+        @JavascriptInterface fun getDevices(): String = usb.getDevices()
+        @JavascriptInterface fun open(id: Int) = usb.open(id)
+        @JavascriptInterface fun read(): String = usb.read()
+        @JavascriptInterface fun write(b64: String): Int = usb.write(b64)
+        @JavascriptInterface fun close() = usb.close()
+
+        @JavascriptInterface fun speak(text: String, rate: Float, pitch: Float, lang: String) {
+            val t = tts
+            if (t == null || !ttsReady) { Diag.log("TTS pas prête, annonce ignorée : $text"); return }
+            if (lang.isNotEmpty() && lang != ttsLang) setVoiceLanguage(t, lang)
+            t.setSpeechRate(rate.coerceIn(0.1f, 4f))
+            t.setPitch(pitch.coerceIn(0.1f, 4f))
+            ttsQueued.incrementAndGet()
+            t.speak(text, TextToSpeech.QUEUE_ADD, null, "u" + ttsIds.incrementAndGet())
+        }
+        @JavascriptInterface fun ttsCancel() { tts?.stop(); ttsQueued.set(0) }
+        @JavascriptInterface fun ttsPending(): Boolean = ttsQueued.get() > 0
+        @JavascriptInterface fun ttsSpeaking(): Boolean = tts?.isSpeaking == true
+
+        @JavascriptInterface fun keepScreenOn(on: Boolean) = setScreenOn(on)
+        @JavascriptInterface fun flashDevices(): String = flasher.devicesJson()
+        @JavascriptInterface fun flashBundled(): String = flasher.bundledJson()
+        @JavascriptInterface fun flashLoadBundled(file: String) = flasher.loadBundled(file)
+        // API firmware FPVGate : liste des versions, téléchargement vérifié + cache, clé de l'appli.
+        @JavascriptInterface fun flashApiIndex() = flasher.apiIndex()
+        @JavascriptInterface fun flashApiLoad(version: String, board: String) = flasher.apiLoad(version, board)
+        @JavascriptInterface fun flashSetApiKey(key: String) { flasher.apiKey = key.trim().ifEmpty { BuildConfig.FPVGATE_API_KEY } }
+        @JavascriptInterface fun flashBuiltinKey(): Boolean = BuildConfig.FPVGATE_API_KEY.isNotBlank()
+        @JavascriptInterface fun flashPickFile() { ui.post { flasher.pickFile() } }
+        @JavascriptInterface fun flashFileInfo(offset: Int): String = flasher.fileInfo(offset)
+        @JavascriptInterface fun flashStart(deviceId: Int, offset: Int, force: Boolean) = flasher.start(deviceId, offset, force)
+        @JavascriptInterface fun flashCancel() = flasher.cancel()
+        @JavascriptInterface fun flashBusy(): Boolean = flasher.busy
+        @JavascriptInterface fun showDiag() { ui.post { this@MainActivity.showDiag() } }
+        @JavascriptInterface fun setBars(color: String, light: Boolean) = this@MainActivity.setBars(color, light)
+
+        @Suppress("DEPRECATION")
+        @JavascriptInterface fun vibrate(ms: Int) {
+            if (ms <= 0) return
+            val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+            try { v.vibrate(VibrationEffect.createOneShot(ms.toLong().coerceAtMost(2000), VibrationEffect.DEFAULT_AMPLITUDE)) } catch (_: Exception) {}
+        }
+
+        @JavascriptInterface fun vibratePattern(csv: String) {
+            val p = csv.split(',').mapNotNull { it.trim().toLongOrNull()?.coerceIn(0, 1000) }.take(12)
+            if (p.isEmpty()) return
+            val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+            // motif « pause, vibre, pause, vibre… » d'Android : on commence sans attendre
+            try { v.vibrate(VibrationEffect.createWaveform(longArrayOf(0L) + p.toLongArray(), -1)) } catch (_: Exception) {}
+        }
+        // Plein écran immersif pendant une session (barres système masquées, glisser pour les revoir).
+        @JavascriptInterface fun setImmersive(on: Boolean) = this@MainActivity.setFullscreen(on)
+        // Résumé de session en image (PNG en base64) : feuille de partage (Discord, messages, Drive…).
+        @JavascriptInterface fun shareImage(b64: String, name: String) = this@MainActivity.shareImage(b64, name)
+
+        // Session en cours (sauvegarde continue) : fichier écrit de façon atomique (fichier
+        // temporaire + fsync + renommage), lisible au prochain lancement même après un arrêt forcé.
+        @JavascriptInterface fun liveWrite(json: String): Boolean = DurableStore.write(File(filesDir, "live-session.json"), json)
+        @JavascriptInterface fun liveRead(): String = DurableStore.read(File(filesDir, "live-session.json")) ?: ""
+        @JavascriptInterface fun liveClear() { File(filesDir, "live-session.json").delete() }
+        // Copies de sécurité (avant migration, historique illisible) : jamais effacées par l'appli.
+        @JavascriptInterface fun backupWrite(name: String, text: String): Boolean {
+            val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80).ifEmpty { "backup.json" }
+            return DurableStore.write(File(File(filesDir, "backups").apply { mkdirs() }, safe), text)
+        }
+
+        // Sauvegarde complète (v3.12) : fichier JSON choisi par l'utilisateur (téléphone, Drive,
+        // carte SD… via le sélecteur Android), partage (autre téléphone, PC), ouverture pour restaurer.
+        @JavascriptInterface fun backupExport(name: String, text: String) { ui.post { backupSaveAs(name, text) } }
+        @JavascriptInterface fun backupShare(name: String, text: String) = shareText(name, text)
+        @JavascriptInterface fun backupPick() { ui.post { backupOpen() } }
+        @JavascriptInterface fun backupTake(): String { val t = pickedText ?: ""; pickedText = null; return t }
+        // Copies de sécurité internes : liste (nom, taille, date) et lecture, pour revenir en arrière.
+        @JavascriptInterface fun backupList(): String {
+            val arr = org.json.JSONArray()
+            File(filesDir, "backups").listFiles()?.filter { it.isFile && !it.name.endsWith(".tmp") }?.sortedByDescending { it.lastModified() }?.forEach {
+                arr.put(org.json.JSONObject().put("name", it.name).put("size", it.length()).put("date", it.lastModified()))
+            }
+            return arr.toString()
+        }
+        @JavascriptInterface fun backupRead(name: String): String {
+            val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            return DurableStore.read(File(File(filesDir, "backups"), safe)) ?: ""
+        }
+
+        @JavascriptInterface fun saveFile(name: String, text: String) = saveExport(name, text)
+        @JavascriptInterface fun flashSaveSource() = saveAsset("firmwares/pont-xiao-s3-source.zip", "application/zip")
+        // Boîtiers à imprimer (STL dans un ZIP) : Téléchargements, ou partage (Drive, mail, Quick Share…) vers le PC.
+        @JavascriptInterface fun appVersion(): String = version
+        @JavascriptInterface fun saveBox(name: String) { if (name in BOXES) saveAsset("boitiers/$name.zip", "application/zip") }
+        @JavascriptInterface fun shareBox(name: String) { if (name in BOXES) shareAsset("boitiers/$name.zip", "application/zip") }
+    }
+
+    private fun setFullscreen(on: Boolean) {
+        ui.post {
+            val c = WindowInsetsControllerCompat(window, window.decorView)
+            if (on) {
+                c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                c.hide(WindowInsetsCompat.Type.systemBars())
+            } else c.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    private fun shareImage(b64: String, rawName: String) {
+        Thread {
+            try {
+                val name = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "chrono-fpv.png" }
+                val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+                val dir = File(cacheDir, "exports").apply { mkdirs() }
+                val f = File(dir, name).apply { writeBytes(bytes) }
+                val uri: Uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+                val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                send.clipData = ClipData.newRawUri(name, uri)
+                ui.post { startActivity(Intent.createChooser(send, "Partager le résumé")) }
+            } catch (e: Exception) {
+                toast("Partage impossible : ${e.message}")
+            }
+        }.start()
+    }
+
+    private val BOXES = setOf("boitier-waveshare-seule", "boitier-2-cartes")
+    private val REQ_BACKUP_SAVE = 4201
+    private val REQ_BACKUP_OPEN = 4202
+
+    /** Partage un fichier des assets avec une autre appli (copie temporaire dans le cache). */
+    // ---- sauvegarde complète ------------------------------------------------------------------------
+    private var pendingSave: String? = null
+    @Volatile private var pickedText: String? = null
+    private fun backupEvent(o: org.json.JSONObject) = runJs("window.C5X && C5X.backupEvent && C5X.backupEvent(" + o + ")")
+
+    private fun backupSaveAs(rawName: String, text: String) {
+        pendingSave = text
+        val name = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "chrono-fpv-sauvegarde.json" }
+        val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, name)
+        try { @Suppress("DEPRECATION") startActivityForResult(i, REQ_BACKUP_SAVE) }
+        catch (e: Exception) { pendingSave = null; backupEvent(org.json.JSONObject().put("t", "saved").put("ok", false).put("msg", "pas de sélecteur de fichiers : ${e.message}")) }
+    }
+    private fun backupSaved(uri: Uri?) {
+        val text = pendingSave; pendingSave = null
+        if (uri == null || text == null) { backupEvent(org.json.JSONObject().put("t", "saved").put("ok", false).put("cancel", true)); return }
+        Thread {
+            try {
+                contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                // relecture : le fichier écrit doit être identique (support plein, Drive hors ligne…)
+                val back = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                val ok = back == text
+                Diag.log("Sauvegarde complète : ${text.length} caractères, relecture ${if (ok) "OK" else "différente"}")
+                backupEvent(org.json.JSONObject().put("t", "saved").put("ok", ok).put("msg", if (ok) "" else "le fichier relu ne correspond pas"))
+            } catch (e: Exception) {
+                backupEvent(org.json.JSONObject().put("t", "saved").put("ok", false).put("msg", e.message ?: "erreur d'écriture"))
+            }
+        }.start()
+    }
+    private fun backupOpen() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        try { @Suppress("DEPRECATION") startActivityForResult(i, REQ_BACKUP_OPEN) }
+        catch (e: Exception) { backupEvent(org.json.JSONObject().put("t", "picked").put("ok", false).put("msg", e.message ?: "")) }
+    }
+    private fun backupOpened(uri: Uri?) {
+        if (uri == null) { backupEvent(org.json.JSONObject().put("t", "picked").put("ok", false).put("cancel", true)); return }
+        Thread {
+            try {
+                val bytes = contentResolver.openInputStream(uri)?.use { s ->
+                    val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(65536); var n: Int
+                    while (s.read(buf).also { n = it } > 0) { out.write(buf, 0, n); if (out.size() > 64 shl 20) throw java.io.IOException("fichier trop gros (> 64 Mo)") }
+                    out.toByteArray()
+                } ?: throw java.io.IOException("lecture impossible")
+                pickedText = bytes.toString(Charsets.UTF_8)
+                backupEvent(org.json.JSONObject().put("t", "picked").put("ok", true).put("size", bytes.size))
+            } catch (e: Exception) {
+                backupEvent(org.json.JSONObject().put("t", "picked").put("ok", false).put("msg", e.message ?: "erreur de lecture"))
+            }
+        }.start()
+    }
+    private fun shareText(rawName: String, text: String) {
+        Thread {
+            try {
+                val name = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "chrono-fpv-sauvegarde.json" }
+                val dir = File(cacheDir, "exports").apply { mkdirs() }
+                val f = File(dir, name).apply { writeText(text, Charsets.UTF_8) }
+                val uri: Uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+                val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri)
+                    .putExtra(Intent.EXTRA_SUBJECT, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                ui.post { startActivity(Intent.createChooser(send, "Envoyer la sauvegarde")) }
+            } catch (e: Exception) { toast("Partage impossible : ${e.message}") }
+        }.start()
+    }
+
+    private fun shareAsset(path: String, mime: String) {
+        Thread {
+            try {
+                val name = path.substringAfterLast('/')
+                val dir = File(cacheDir, "exports").apply { mkdirs() }
+                val f = File(dir, name).apply { writeBytes(assets.open(path).use { it.readBytes() }) }
+                val uri: Uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+                val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+                    .putExtra(Intent.EXTRA_SUBJECT, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                ui.post { startActivity(Intent.createChooser(send, name)) }
+            } catch (e: Exception) {
+                toast("Partage impossible : ${e.message}")
+            }
+        }.start()
+    }
+
+    /** Copie un fichier des assets dans Téléchargements (Android 10+) ou le partage. */
+    private fun saveAsset(path: String, mime: String) {
+        val name = path.substringAfterLast('/')
+        Thread {
+            try {
+                val bytes = assets.open(path).use { it.readBytes() }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, name)
+                        put(MediaStore.Downloads.MIME_TYPE, mime)
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("MediaStore")
+                    contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
+                    toast("Enregistré dans Téléchargements : $name")
+                } else {
+                    val dir = File(cacheDir, "exports").apply { mkdirs() }
+                    val f = File(dir, name).apply { writeBytes(bytes) }
+                    val uri: Uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+                    val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    ui.post { startActivity(Intent.createChooser(send, name)) }
+                }
+            } catch (e: Exception) {
+                toast("Enregistrement impossible : ${e.message}")
+            }
+        }.start()
+    }
+
+    // ---- export CSV ----------------------------------------------------------------------------
+    private fun saveExport(rawName: String, text: String) {
+        val name = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "laps.csv" }
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(MediaStore.Downloads.MIME_TYPE, "text/csv")
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("MediaStore")
+                contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
+                toast("Tours enregistrés dans Téléchargements : $name")
+            } else {
+                val dir = File(cacheDir, "exports").apply { mkdirs() }
+                val f = File(dir, name).apply { writeText(text) }
+                val uri: Uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+                val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                ui.post { startActivity(Intent.createChooser(send, "Enregistrer les tours")) }
+            }
+            Diag.log("Export CSV : $name")
+        } catch (e: Exception) {
+            Diag.log("Export CSV impossible : ${e.message}")
+            toast("Export impossible : ${e.message}")
+        }
+    }
+
+    // ---- écran de diagnostic USB --------------------------------------------------------------------
+    private fun diagButton(): View = TextView(this).apply {
+        text = "USB ⓘ"
+        setTextColor(Color.WHITE)
+        textSize = 12f
+        setPadding(dp(12), dp(6), dp(12), dp(6))
+        background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(Color.argb(170, 40, 44, 52)) }
+        alpha = 0.85f
+        setOnClickListener { showDiag() }
+        contentDescription = "Diagnostic USB"
+    }
+
+    private fun buildDiagPanel(): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F2111317"))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            isClickable = true
+        }
+        box.addView(TextView(this).apply {
+            text = "Diagnostic USB"
+            setTextColor(Color.WHITE); textSize = 20f; setTypeface(typeface, Typeface.BOLD)
+        })
+        box.addView(TextView(this).apply {
+            text = "Fais une capture de cet écran (ou « Copier ») si le récepteur ne se connecte pas.\n" +
+                "FPVGate C5MK © Louis Hitchcock · CC BY-NC-SA 4.0 · appli non officielle, usage personnel."
+            setTextColor(Color.parseColor("#9AA3AF")); textSize = 12f
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        diagText = TextView(this).apply {
+            setTextColor(Color.parseColor("#E5E7EB")); textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+        }
+        box.addView(ScrollView(this).apply { addView(diagText) }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
+        fun btn(label: String, action: () -> Unit) = Button(this).apply {
+            text = label; isAllCaps = false; setOnClickListener { action() }
+        }.also { row.addView(it, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
+        btn("Copier") {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Diagnostic FPVGate", Diag.report(version)))
+            toast("Rapport copié")
+        }
+        btn("Rechercher") { usb.checkDevices(askPermission = true); diagText.text = Diag.report(version) }
+        btn("Envoyer status") { usb.sendStatus() }
+        btn("Fermer") { hideDiag() }
+        box.addView(row)
+        return box
+    }
+
+    private fun showDiag() {
+        usb.checkDevices(askPermission = false)
+        diagPanel.visibility = View.VISIBLE
+        ui.removeCallbacks(refresher)
+        ui.post(refresher)
+    }
+
+    private fun hideDiag() {
+        diagPanel.visibility = View.GONE
+        ui.removeCallbacks(refresher)
+    }
+}

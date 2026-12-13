@@ -1,0 +1,132 @@
+# Chrono FPV — version 1.0 bêta
+
+**🇫🇷 Français** · [🇬🇧 English below](#english)
+
+Application Android **gratuite et non officielle** pour le récepteur de chronométrage FPV **FPVGate C5MK**.
+Branche le récepteur sur ton téléphone en USB-C : Chrono FPV compte tes tours, anime tes courses, suit ta progression et te coache. Tout fonctionne sur le téléphone, sans internet, sans compte et sans abonnement.
+
+> ⚠️ **Version bêta.** L'appli est encore en test. Si quelque chose ne marche pas comme prévu, ouvre une [issue](../../issues) en décrivant ce que tu faisais, ton téléphone et ta carte C5.
+
+<p>
+<img src="docs/captures/01-chrono.webp" width="200" alt="Écran Chrono">
+<img src="docs/captures/02-course.webp" width="200" alt="Course en cours">
+<img src="docs/captures/06-coach.webp" width="200" alt="Coach FPV">
+<img src="docs/captures/10-historique.webp" width="200" alt="Historique">
+</p>
+
+## Fonctions
+
+- **Chronométrage** : 5 modes (entraînement, course en N tours, maximum de tours en temps limité, meilleur tour, 3 tours consécutifs), plusieurs pilotes à la fois, départ aux feux F1, grand chrono lisible de loin, annonces vocales, vibrations, temps dans les lunettes HDZero (OSD, avec une carte Seeed Studio XIAO ESP32-S3).
+- **Historique et statistiques** : vue générale par pilote et par drone, progression, comparateur de pilotes ou de drones, records par piste, export CSV.
+- **Coach FPV** : bilan d'entraînement après chaque session, objectifs personnalisés (facile, intermédiaire, ambitieux), programmes de 4 séances qui s'adaptent, points forts et axes de travail, chaque constat avec son niveau de confiance.
+- **Analyse de la réception** : qualité de mesure, marge des passages au-dessus du seuil, anomalies rattachées au bon tour, alertes facultatives, lien vers la calibration.
+- **Matériel** : mise à jour du firmware du récepteur par USB depuis les versions officielles, diagnostic USB, antenne intégrée ou IPEX, calibration de la gate.
+- **Données** : sauvegarde à chaque tour et reprise après interruption, sauvegarde complète dans un fichier pour changer de téléphone, identifiants permanents des pilotes et des drones.
+- **5 thèmes** : Néon, OLED, OSD, Plein soleil, Classique. Interface en français et en anglais.
+
+## Matériel nécessaire
+
+- Un téléphone **Android 8.0 ou plus récent** avec USB-C (OTG).
+- Un récepteur **FPVGate C5MK** : Waveshare ESP32-C5-Zero, Seeed XIAO ESP32-C5 ou C5MK AIO, avec son antenne 5,8 GHz.
+- Un câble ou un adaptateur **USB-C OTG**.
+- En option, pour l'OSD des lunettes HDZero : une carte **Seeed Studio XIAO ESP32-S3**.
+
+## Installation
+
+1. Télécharge le fichier `.apk` dans la page [Releases](../../releases).
+2. Ouvre-le sur ton téléphone. Android demande d'autoriser l'installation depuis cette source : accepte.
+3. Branche le récepteur et ouvre Chrono FPV.
+
+**Tu avais une version de test ?** Elle n'a pas la même signature : Android refuse la mise à jour.
+Fais d'abord *Réglages › Sauvegarde et restauration › Enregistrer le fichier…*, désinstalle l'ancienne appli, installe la nouvelle puis restaure ta sauvegarde.
+
+**Vérifier l'APK** — empreinte SHA-256 du certificat de signature :
+```
+36:31:5D:00:9F:28:94:97:90:71:7B:10:2D:C5:91:9B:06:F1:29:A4:A6:5C:05:4C:79:5F:13:ED:8D:EE:FF:A2
+```
+(`apksigner verify --print-certs Chrono-FPV-1.0-beta.apk`)
+
+## Prochainement
+
+**Mode Bluetooth, sans câble** : une deuxième carte, une Seeed Studio XIAO ESP32-S3, fera le relais entre le récepteur C5 et le téléphone.
+
+## Compiler depuis le code source
+
+Android Studio ou Gradle 8, JDK 17, SDK Android 34.
+
+```
+gradle assembleDebug          # APK de test
+gradle testDebugUnitTest      # tests (Kotlin + Node.js si installé)
+```
+
+- **Clé de l'API firmware FPVGate** (facultative, pour télécharger les firmwares officiels) : crée `fpvgate-api.properties` à la racine avec `key=TA_CLE`. Une clé gratuite se demande sur https://fpvgate.xyz/firmware-api-key. Ce fichier ne doit jamais être publié.
+- **Version signée** : copie `keystore.properties.example` en `keystore.properties`, renseigne ta propre clé, puis `gradle assembleRelease`. Ne publie jamais ta clé ni ce fichier.
+
+## Crédits et licences
+
+- **FPVGate C5MK** (page du chronomètre et firmware) © **Louis Hitchcock** — [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Projet d'origine : https://github.com/LouisHitchcock/FPVGateC5MK
+- **Chrono FPV**, adaptation Android par **LesmaFPV**, avec l'accord de Louis Hitchcock, partagée sous la même licence **CC BY-NC-SA 4.0** : usage non commercial, attribution, partage dans les mêmes conditions.
+- **Pont XIAO ESP32-S3** (dérivé d'ExpressLRS) : GPL-3.0, code source fourni dans l'appli.
+- **Polices** : SIL Open Font License 1.1.
+
+Voir [LICENSE](LICENSE).
+
+---
+
+<a id="english"></a>
+
+# Chrono FPV — version 1.0 beta
+
+**🇬🇧 English** · [🇫🇷 Français plus haut](#chrono-fpv--version-10-bêta)
+
+A **free, unofficial** Android app for the **FPVGate C5MK** FPV lap-timing receiver.
+Plug the receiver into your phone over USB-C: Chrono FPV counts your laps, runs your races, tracks your progress and coaches you. Everything runs on the phone: no internet, no account, no subscription.
+
+> ⚠️ **Beta version.** The app is still being tested. If something doesn't work as expected, please open an [issue](../../issues) describing what you were doing, your phone and your C5 board.
+
+## Features
+
+- **Lap timing**: 5 modes (practice, N-lap race, most laps in a set time, best lap, best 3 consecutive laps), several pilots at once, F1-style start lights, big timer readable from afar, voice call-outs, vibration, times in HDZero goggles (OSD, with a Seeed Studio XIAO ESP32-S3 board).
+- **History and stats**: overview by pilot and by drone, progress, pilot or drone comparison, records by track, CSV export.
+- **FPV Coach**: training report after every session, tailored goals (easy, medium, ambitious), adaptive 4-session programmes, strengths and areas to work on, each finding with its confidence level.
+- **Reception analysis**: measuring quality, pass margin over the threshold, anomalies tied to the right lap, optional alerts, link to calibration.
+- **Hardware**: receiver firmware updates over USB from the official releases, USB diagnostics, built-in or IPEX antenna, gate calibration.
+- **Data**: saved on every lap and resumed after an interruption, full backup to a single file to switch phones, permanent pilot and drone IDs.
+- **5 themes**: Neon, OLED, OSD, Full sun, Classic. French and English interface.
+
+## What you need
+
+- An **Android 8.0 or newer** phone with USB-C (OTG).
+- An **FPVGate C5MK** receiver: Waveshare ESP32-C5-Zero, Seeed XIAO ESP32-C5 or C5MK AIO, with its 5.8 GHz antenna.
+- A **USB-C OTG** cable or adapter.
+- Optional, for the HDZero goggles OSD: a **Seeed Studio XIAO ESP32-S3** board.
+
+## Install
+
+1. Download the `.apk` file from the [Releases](../../releases) page.
+2. Open it on your phone. Android asks to allow installs from this source: accept.
+3. Plug in the receiver and open Chrono FPV.
+
+**Had a test build installed?** It has a different signature, so Android refuses the update.
+First use *Settings › Backup and restore › Save the file…*, uninstall the old app, install the new one, then restore your backup.
+
+**Verify the APK** — SHA-256 fingerprint of the signing certificate:
+```
+36:31:5D:00:9F:28:94:97:90:71:7B:10:2D:C5:91:9B:06:F1:29:A4:A6:5C:05:4C:79:5F:13:ED:8D:EE:FF:A2
+```
+
+## Coming next
+
+**Bluetooth mode, no cable**: a second board, a Seeed Studio XIAO ESP32-S3, will relay between the C5 receiver and the phone.
+
+## Build from source
+
+Android Studio or Gradle 8, JDK 17, Android SDK 34: `gradle assembleDebug`, tests with `gradle testDebugUnitTest`.
+Optional FPVGate firmware API key in `fpvgate-api.properties` (`key=YOUR_KEY`, free key at https://fpvgate.xyz/firmware-api-key). Signed builds: copy `keystore.properties.example` to `keystore.properties` with your own key. Never publish either file.
+
+## Credits and licences
+
+- **FPVGate C5MK** (timer page and firmware) © **Louis Hitchcock** — [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Original project: https://github.com/LouisHitchcock/FPVGateC5MK
+- **Chrono FPV**, Android adaptation by **LesmaFPV**, with Louis Hitchcock's approval, shared under the same **CC BY-NC-SA 4.0** licence: non-commercial, attribution, share-alike.
+- **XIAO ESP32-S3 bridge** (derived from ExpressLRS): GPL-3.0, source code included in the app.
+- **Fonts**: SIL Open Font License 1.1.

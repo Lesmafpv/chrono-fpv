@@ -1,0 +1,41 @@
+import asyncio, json, sys
+from base import *
+theme = sys.argv[1] if len(sys.argv)>1 else "neon"
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        ctx,pg = await page(b, {"theme":theme, "rxAlerts": True})
+        E=pg.evaluate
+        await E("window.__peak=15; document.getElementById('btnStart').click()"); await pg.wait_for_timeout(9000)
+        print("chip:", await E("document.getElementById('c5xRxChip')?.className"), await E("document.getElementById('c5xRxChip')?.textContent"))
+        await pg.screenshot(path=f"x_run_{theme}.png")
+        await E("window.__pause=true"); await pg.wait_for_timeout(3500)
+        print("chip during loss:", await E("document.getElementById('c5xRxChip')?.className"), "toast:", await E("document.getElementById('c5xToast')?.textContent"))
+        await pg.screenshot(path=f"x_loss_{theme}.png")
+        await E("window.__pause=false; window.__peak=11"); await pg.wait_for_timeout(9000)
+        await E("window.__peak=15"); await pg.wait_for_timeout(5000)
+        log = await E("__mocklog"); print("speak:", [x for x in log if 'speak' in x and ('signal' in x.lower() or 'Plus de' in x)], "vib alerts:", [x for x in log if x=='vibp:90,80,90'])
+        await E("document.getElementById('btnStop').click()"); await pg.wait_for_timeout(800)
+        await pg.screenshot(path=f"x_res_{theme}.png", full_page=True)
+        print("rx btn:", await E("document.getElementById('c5xRxBtn')?.innerText"), "hidden", await E("document.getElementById('c5xRxBtn')?.hidden"))
+        h=json.loads(await E("localStorage.getItem('c5x.history')"))
+        rx=h[-1].get('rx'); p0=rx['pilots'][0]
+        print("rx:", rx['rateHz'], rx['durationS'], "time", {k:round(v,2) for k,v in p0['time'].items()}, "passes", len(p0['passes']), "anoms", [(a['k'],a.get('lap'),a.get('dur')) for a in p0['anomalies']], "checks", [c['k'] for c in rx['checks']])
+        print("size of rx json:", len(json.dumps(rx)))
+        await E("document.getElementById('c5xRxBtn').click()"); await pg.wait_for_timeout(400)
+        await pg.screenshot(path=f"x_report_{theme}.png", full_page=True)
+        await E("C5X.back()"); await pg.wait_for_timeout(200)
+        print("sheet closed:", await E("document.getElementById('c5xSheet').hidden"))
+        await E("document.querySelector('#c5xTabs [data-tab=hist]').click()"); await pg.wait_for_timeout(400)
+        await E("document.querySelector('[data-htab=reception]').click()"); await pg.wait_for_timeout(300)
+        await pg.screenshot(path=f"x_histrx_{theme}.png", full_page=True)
+        await E("document.querySelector('#rxBy [data-v=pilot]').click()"); await pg.wait_for_timeout(300)
+        print("by pilot:", (await E("document.querySelector('.c5x-ov')?.innerText") or "").replace("\n"," | ")[:200])
+        await E("C5X.openSettings('timing')"); await pg.wait_for_timeout(300)
+        await E("document.getElementById('c5xRxSet').scrollIntoView()"); await pg.wait_for_timeout(200)
+        await E("document.querySelector('#c5xRxSet details').open=true")
+        await pg.screenshot(path=f"x_set_{theme}.png")
+        await E("C5X.openSettings('hw')"); await pg.wait_for_timeout(300)
+        print("hw:", (await E("document.getElementById('c5xRxInfo')?.innerText") or "").replace("\n"," | "))
+        print("errors", pg.errs); await b.close()
+asyncio.run(main())

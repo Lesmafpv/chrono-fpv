@@ -1,0 +1,8 @@
+fpvgate-api.properties
+local.properties
+.gradle/
+build/
+app/build/
+keystore.properties
+*.jks
+*.keystore

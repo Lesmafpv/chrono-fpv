@@ -1,0 +1,253 @@
+/* FPVGate C5MK - Android app themes: Néon, OLED, OSD, Plein soleil (and Classique = the
+   page's own look, no overrides). Fonts are bundled (SIL OFL, see fonts/LICENSE-*). */
+@font-face { font-family: "Chakra Petch"; font-weight: 500; font-display: swap; src: url(fonts/chakra-petch-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 700; font-display: swap; src: url(fonts/chakra-petch-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url(fonts/inter-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url(fonts/inter-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Share Tech Mono"; font-weight: 400; font-display: swap; src: url(fonts/share-tech-mono-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 800; font-display: swap; src: url(fonts/archivo-latin-800-normal.woff2) format("woff2"); }
+@font-face { font-family: "Archivo"; font-weight: 900; font-display: swap; src: url(fonts/archivo-latin-900-normal.woff2) format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 500; font-display: swap; src: url(fonts/space-grotesk-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; font-display: swap; src: url(fonts/space-grotesk-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Orbitron"; font-weight: 700; font-display: swap; src: url(fonts/orbitron-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Orbitron"; font-weight: 900; font-display: swap; src: url(fonts/orbitron-latin-900-normal.woff2) format("woff2"); }
+@font-face { font-family: "Rajdhani"; font-weight: 600; font-display: swap; src: url(fonts/rajdhani-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Rajdhani"; font-weight: 700; font-display: swap; src: url(fonts/rajdhani-latin-700-normal.woff2) format("woff2"); }
+
+/* ---------- shared app pieces (every theme) ---------- */
+.about, .promo, .desktop-intro { display: none !important; }
+main { padding-bottom: 8px !important; }
+footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+footer .c5x-license { margin-top: 0 !important; }
+body.c5x-running footer { padding-bottom: calc(24px + env(safe-area-inset-bottom)) !important; }
+#c5xTabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px; padding: 6px 10px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+#c5xTabs button { min-height: 56px; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; border-radius: 12px; padding: 4px; }
+#c5xTabs button svg { width: 22px; height: 22px; }
+#c5xTabs button.on { color: var(--accent); }
+body.c5x-running #c5xTabs, body.calib-open #c5xTabs { display: none; }
+body.c5x-running main { padding-bottom: calc(28px + env(safe-area-inset-bottom)) !important; }
+
+.c5x-rec { display: grid; gap: 6px; }
+.c5x-rec .lbl { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.c5x-rec .big { font: 700 76px/.95 var(--mono); letter-spacing: -.02em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.c5x-rec .big small { font-size: 22px; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
+.c5x-rec .sub { font-size: 14px; color: var(--soft); }
+.c5x-rec svg { width: 100%; height: 60px; display: block; margin-top: 4px; }
+.c5x-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.c5x-tiles div { background: var(--panel2); border-radius: 10px; padding: 8px 10px; }
+.c5x-tiles b { display: block; font: 600 20px var(--mono); color: var(--text); }
+.c5x-tiles span { font-size: 12px; color: var(--muted); }
+
+.c5x-prog { height: 8px; border-radius: 4px; background: var(--panel2); overflow: hidden; margin: 4px 0 8px; }
+.c5x-prog i { display: block; height: 100%; width: 0; background: var(--accent-fill); }
+.c5x-prog.over i { background: var(--muted); }
+.lane .stats .c5x-delta b.neg { color: var(--ok); }
+.lane .stats .c5x-delta b.pos { color: var(--warn); }
+
+#btnStop { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+#btnStop .hold { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255,255,255,.18); pointer-events: none; }
+#btnStop.holding .hold { width: 100%; transition: width .7s linear; }
+#btnStop span.t { position: relative; }
+
+/* ---------- A · Néon ---------- */
+html[data-theme=neon] {
+  color-scheme: dark;
+  --surface: #07080a; --surface-1: #111418; --surface-2: #171b20; --surface-inset: #050607;
+  --ink: #eef1f3; --ink-2: #c7cdd3; --ink-3: #8d959e; --rule: #1d2228; --rule-strong: #2a3139;
+  --bg: #07080a; --panel: #111418; --panel2: #171b20; --line: #1d2228; --line2: #2a3139;
+  --text: #eef1f3; --soft: #c7cdd3; --muted: #8d959e; --ok: #3dff8f; --warn: #ffb547; --bad: #ff5c6c;
+  --font-body: Inter, system-ui, sans-serif; --font-mono: "Chakra Petch", ui-monospace, monospace; --mono: "Chakra Petch", ui-monospace, monospace;
+}
+html[data-theme=neon] header { background: #07080a; }
+html[data-theme=neon] header .title { font-family: "Chakra Petch", sans-serif; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+html[data-theme=neon] h1, html[data-theme=neon] .lane .name, html[data-theme=neon] .lane .lapno, html[data-theme=neon] .c5x-top h1 { font-family: "Chakra Petch", sans-serif; font-weight: 700; }
+html[data-theme=neon] .card, html[data-theme=neon] .lane { border-radius: 16px; }
+html[data-theme=neon] button, html[data-theme=neon] .seg, html[data-theme=neon] select, html[data-theme=neon] input[type=text], html[data-theme=neon] input[type=number] { border-radius: 14px; }
+html[data-theme=neon] .seg button { border-radius: 10px; }
+html[data-theme=neon] button.primary { font-family: "Chakra Petch", sans-serif; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--accent-fill) 25%, transparent); }
+html[data-theme=neon] .lane .clock, html[data-theme=neon] #runClock, html[data-theme=neon] #countdown { font-family: "Chakra Petch", monospace; font-weight: 700; }
+html[data-theme=neon] .c5x-rec .big { text-shadow: 0 0 26px color-mix(in srgb, var(--accent) 30%, transparent); }
+html[data-theme=neon] .chip { border-radius: 999px; }
+html[data-theme=neon] .chip.best { background: var(--accent-fill); color: var(--accent-ink); border-color: var(--accent-fill); }
+html[data-theme=neon] button.danger, html[data-theme=neon] #btnStop { background: #2a0f12; border-color: #6b2229; color: #ffc2c7; font-family: "Chakra Petch", sans-serif; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+html[data-theme=neon] .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+
+/* ---------- B · OSD ---------- */
+html[data-theme=osd] {
+  color-scheme: dark;
+  --surface: #0a0f14; --surface-1: #0c1218; --surface-2: #101922; --surface-inset: #070b0f;
+  --ink: #d9f6ff; --ink-2: #b5d3df; --ink-3: #7d97a6; --rule: #1a2a36; --rule-strong: #2a4252;
+  --bg: #0a0f14; --panel: #0c1218; --panel2: #101922; --line: #1a2a36; --line2: #2a4252;
+  --text: #d9f6ff; --soft: #b5d3df; --muted: #7d97a6; --ok: #7dff6b; --warn: #ffb547; --bad: #ff5c6c;
+  --font-body: "Share Tech Mono", ui-monospace, monospace; --font-mono: "Barlow Condensed", "Share Tech Mono", monospace; --mono: "Barlow Condensed", "Share Tech Mono", monospace;
+}
+html[data-theme=osd] body { background-color: #0a0f14; background-image: linear-gradient(#0f1820 1px, transparent 1px), linear-gradient(90deg, #0f1820 1px, transparent 1px); background-size: 26px 26px; }
+html[data-theme=osd] header { background: #0a0f14; border-bottom-color: #1a2a36; }
+html[data-theme=osd] header .title { text-transform: uppercase; color: var(--accent); }
+html[data-theme=osd] h1, html[data-theme=osd] h2, html[data-theme=osd] button, html[data-theme=osd] .lane .name { text-transform: uppercase; letter-spacing: .04em; }
+html[data-theme=osd] * { border-radius: 0 !important; }
+html[data-theme=osd] .dot, html[data-theme=osd] .seen, html[data-theme=osd] .c5x-sw button { border-radius: 50% !important; }
+html[data-theme=osd] .card, html[data-theme=osd] .lane {
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(var(--accent), var(--accent)) 0 0 / 16px 2px no-repeat, linear-gradient(var(--accent), var(--accent)) 0 0 / 2px 16px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 100% 0 / 16px 2px no-repeat, linear-gradient(var(--accent), var(--accent)) 100% 0 / 2px 16px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 0 100% / 16px 2px no-repeat, linear-gradient(var(--accent), var(--accent)) 0 100% / 2px 16px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 100% 100% / 16px 2px no-repeat, linear-gradient(var(--accent), var(--accent)) 100% 100% / 2px 16px no-repeat,
+    rgba(12,18,24,.92);
+}
+html[data-theme=osd] button.primary { clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); font-family: "Barlow Condensed", sans-serif; font-weight: 700; font-size: 24px; letter-spacing: .12em; }
+html[data-theme=osd] .lane .clock, html[data-theme=osd] #countdown, html[data-theme=osd] .c5x-rec .big { font-family: "Barlow Condensed", sans-serif; font-weight: 700; color: #fff; }
+html[data-theme=osd] .lane .clock { font-size: 92px; }
+html[data-theme=osd] .lanes.n2 .clock { font-size: 72px; } html[data-theme=osd] .lanes.n3 .clock, html[data-theme=osd] .lanes.n4 .clock { font-size: 54px; }
+html[data-theme=osd] .lane .lapno, html[data-theme=osd] .lane .stats b { font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 1.25em; }
+html[data-theme=osd] .chip { font-family: "Barlow Condensed", sans-serif; font-size: 16px; }
+html[data-theme=osd] .chip.best { color: #031018; background: var(--accent); border-color: var(--accent); }
+html[data-theme=osd] button.danger, html[data-theme=osd] #btnStop { background: transparent; border: 2px solid #ff5c6c; color: #ff8a96; letter-spacing: .08em; }
+html[data-theme=osd] .c5x-prog { height: 6px; }
+
+/* ---------- C · Plein soleil ---------- */
+html[data-theme=soleil] {
+  color-scheme: light;
+  --surface: #ffffff; --surface-1: #ffffff; --surface-2: #f1f1ee; --surface-inset: #f1f1ee;
+  --ink: #0b0b0b; --ink-2: #2a2a2a; --ink-3: #3a3a3a; --rule: #0b0b0b; --rule-strong: #0b0b0b;
+  --bg: #ffffff; --panel: #ffffff; --panel2: #f1f1ee; --line: #0b0b0b; --line2: #0b0b0b;
+  --text: #0b0b0b; --soft: #2a2a2a; --muted: #3a3a3a; --ok: #0a7a3c; --warn: #9a5200; --bad: #c8102e;
+  --font-body: "Space Grotesk", system-ui, sans-serif; --font-mono: "Archivo", "Space Grotesk", sans-serif; --mono: "Archivo", "Space Grotesk", sans-serif;
+}
+html[data-theme=soleil] body { font-weight: 500; }
+html[data-theme=soleil] header { background: #fff; border-bottom: 3px solid #0b0b0b; }
+html[data-theme=soleil] header .title { font-family: Archivo, sans-serif; font-weight: 900; }
+html[data-theme=soleil] .brand-logo, html[data-theme=soleil] header img { filter: none !important; }
+html[data-theme=soleil] h1, html[data-theme=soleil] .c5x-top h1 { font-family: Archivo, sans-serif; font-weight: 900; letter-spacing: -.02em; }
+html[data-theme=soleil] h2 { color: #0b0b0b; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 13px; }
+html[data-theme=soleil] a, html[data-theme=soleil] a:hover { color: #0b0b0b; }
+html[data-theme=soleil] .card, html[data-theme=soleil] .lane { border: 3px solid #0b0b0b; border-radius: 16px; }
+html[data-theme=soleil] button, html[data-theme=soleil] select, html[data-theme=soleil] input[type=text], html[data-theme=soleil] input[type=number] { border: 2px solid #0b0b0b; border-radius: 12px; font-weight: 700; background: #fff; color: #0b0b0b; }
+html[data-theme=soleil] button.primary, html[data-theme=soleil] .seg button.on, html[data-theme=soleil] #c5xTabs button.on { background: #0b0b0b; border-color: #0b0b0b; color: #fff; }
+html[data-theme=soleil] button.primary { font-family: Archivo, sans-serif; font-weight: 900; }
+html[data-theme=soleil] .seg { border: 2px solid #0b0b0b; background: #fff; }
+html[data-theme=soleil] .seg button { border: 0; }
+html[data-theme=soleil] #c5xTabs { border-top: 3px solid #0b0b0b; }
+html[data-theme=soleil] #c5xTabs button { border: 0; color: #0b0b0b; }
+html[data-theme=soleil] .lane .clock, html[data-theme=soleil] #countdown { font-family: Archivo, sans-serif; font-weight: 900; letter-spacing: -.04em; }
+html[data-theme=soleil] .lane .stats b { font-family: Archivo, sans-serif; font-weight: 800; color: #0b0b0b; }
+html[data-theme=soleil] .lane .best b { color: var(--ok); }
+html[data-theme=soleil] .c5x-rec { background: var(--accent-fill); margin: -16px -16px 0; padding: 16px; border-radius: 12px 12px 0 0; }
+html[data-theme=soleil] .c5x-rec .big, html[data-theme=soleil] .c5x-rec .lbl, html[data-theme=soleil] .c5x-rec .sub, html[data-theme=soleil] .c5x-rec .big small { color: var(--accent-ink, #0b0b0b); }
+html[data-theme=soleil] .c5x-rec .big { font-family: Archivo, sans-serif; font-weight: 900; letter-spacing: -.04em; }
+html[data-theme=soleil] .c5x-rec svg polyline { stroke: var(--accent-ink, #0b0b0b); }
+html[data-theme=soleil] .c5x-rec svg circle { fill: var(--accent-ink, #0b0b0b); }
+html[data-theme=soleil] .c5x-tiles div { background: #fff; border: 2px solid #0b0b0b; }
+html[data-theme=soleil] .c5x-tiles b { font-family: Archivo, sans-serif; font-weight: 800; }
+html[data-theme=soleil] .c5x-prog { height: 14px; border: 2px solid #0b0b0b; border-radius: 8px; background: #fff; }
+html[data-theme=soleil] .chip { background: #fff; border: 2px solid #0b0b0b; color: #0b0b0b; font-weight: 800; }
+html[data-theme=soleil] .chip.best { background: #0b0b0b; color: #fff; }
+html[data-theme=soleil] .meter { background: #d9d9d4; } html[data-theme=soleil] .meter b { background: #0b0b0b; }
+html[data-theme=soleil] .notice { background: #fff4dc; border: 2px solid #0b0b0b; color: #3d2a00; }
+html[data-theme=soleil] .notice.err { background: #fde7e4; color: #6a1208; }
+html[data-theme=soleil] button.danger, html[data-theme=soleil] #btnStop { background: #c8102e; border-color: #c8102e; color: #fff; font-family: Archivo, sans-serif; font-weight: 900; }
+html[data-theme=soleil] .signal-chart { background: #191c21; border-radius: 8px; padding: 4px; }
+html[data-theme=soleil] #countdown { background: rgba(255,255,255,.94); color: #0b0b0b; }
+html[data-theme=soleil] .dot { background: #9a9a9a; } html[data-theme=soleil] .dot.ok { background: var(--ok); }
+html[data-theme=soleil] .steps .n { color: #0b0b0b; }
+html[data-theme=soleil] .lane.flash { animation: c5x-flash-sun .5s ease-out; }
+@keyframes c5x-flash-sun { from { background: color-mix(in srgb, var(--accent-fill) 45%, #fff); } to { background: #fff; } }
+html[data-theme=neon] .lane.flash { animation: c5x-flash-neon .6s ease-out; }
+@keyframes c5x-flash-neon { from { background: color-mix(in srgb, var(--accent-fill) 28%, #111418); } to { background: #111418; } }
+html[data-theme=osd] .lane.flash { animation: c5x-flash-osd .5s ease-out; }
+@keyframes c5x-flash-osd { from { box-shadow: inset 0 0 0 3px var(--accent); } to { box-shadow: inset 0 0 0 0 var(--accent); } }
+
+/* digit cells for clock fonts without tabular figures (c5-hud.js) and pit-board scale */
+html[data-theme=neon] { --dgw: .66em; --pitk: 21; }
+html[data-theme=soleil] { --pitk: 22; }
+html[data-theme=osd] { --pitk: 26; }
+html[data-theme=osd] .c5x-pod i { border-radius: 50% !important; }
+
+/* ---------- D · OLED (pure black) ---------- */
+html[data-theme=oled] {
+  color-scheme: dark;
+  --surface: #000; --surface-1: #000; --surface-2: #0c0c0c; --surface-inset: #000;
+  --ink: #f4f4f4; --ink-2: #c4c4c4; --ink-3: #8a8a8a; --rule: #1b1b1b; --rule-strong: #2b2b2b;
+  --bg: #000; --panel: #000; --panel2: #0c0c0c; --line: #1b1b1b; --line2: #2b2b2b;
+  --text: #f4f4f4; --soft: #c4c4c4; --muted: #8a8a8a; --ok: #2bff88; --warn: #ffb020; --bad: #ff4057;
+  --font-body: "Rajdhani", system-ui, sans-serif; --font-mono: "Orbitron", ui-monospace, monospace; --mono: "Orbitron", ui-monospace, monospace;
+  --dgw: .86em; --pitk: 16;
+}
+html[data-theme=oled] body { background: #000; font-family: "Rajdhani", system-ui, sans-serif; font-weight: 600; font-size: 17px; }
+html[data-theme=oled] header { background: #000; border-bottom-color: #141414; }
+html[data-theme=oled] header .title { font-family: "Orbitron", sans-serif; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 15px; }
+html[data-theme=oled] h1, html[data-theme=oled] .c5x-top h1 { font-family: "Orbitron", sans-serif; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 22px; }
+html[data-theme=oled] h2 { font-family: "Rajdhani", sans-serif; font-weight: 700; letter-spacing: .16em; }
+html[data-theme=oled] .lane .name, html[data-theme=oled] .lane .lapno { font-family: "Rajdhani", sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: 20px; }
+html[data-theme=oled] .card, html[data-theme=oled] .lane { background: #000; border: 1px solid #1b1b1b; border-radius: 18px; }
+html[data-theme=oled] .lane { box-shadow: inset 0 1px 0 #1f1f1f; }
+html[data-theme=oled] button, html[data-theme=oled] .seg, html[data-theme=oled] select, html[data-theme=oled] input[type=text], html[data-theme=oled] input[type=number] { border-radius: 12px; background: #0a0a0a; border-color: #262626; font-family: "Rajdhani", sans-serif; font-weight: 700; }
+html[data-theme=oled] .seg button { border-radius: 9px; background: transparent; }
+html[data-theme=oled] .seg button.on { background: var(--accent-fill); color: var(--accent-ink); }
+html[data-theme=oled] button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-ink); font-family: "Orbitron", sans-serif; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 15px;
+  box-shadow: 0 0 24px color-mix(in srgb, var(--accent-fill) 35%, transparent); }
+html[data-theme=oled] .lane .clock, html[data-theme=oled] #runClock, html[data-theme=oled] #countdown, html[data-theme=oled] .c5x-rec .big { font-family: "Orbitron", monospace; font-weight: 700; letter-spacing: 0; }
+html[data-theme=oled] .lane .clock { font-size: 54px; text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 22%, transparent); }
+html[data-theme=oled] .lanes.n2 .clock { font-size: 44px; } html[data-theme=oled] .lanes.n3 .clock, html[data-theme=oled] .lanes.n4 .clock { font-size: 30px; }
+html[data-theme=oled] .c5x-rec .big { font-size: 56px; color: var(--accent); }
+html[data-theme=oled] .lane .stats { font-family: "Rajdhani", sans-serif; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; }
+html[data-theme=oled] .lane .stats b { font-family: "Orbitron", monospace; font-weight: 700; font-size: 16px; letter-spacing: 0; text-transform: none; }
+html[data-theme=oled] .c5x-lc b, html[data-theme=oled] .c5x-rt b, html[data-theme=oled] .c5x-tiles b { font-size: 16px; }
+html[data-theme=oled] .c5x-rt b { font-size: 22px; }
+html[data-theme=oled] .c5x-live { font-size: 17px; }
+html[data-theme=oled] button.danger, html[data-theme=oled] #btnStop { background: #120406; border-color: #4a1219; color: #ff8a98; font-family: "Orbitron", sans-serif; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 14px; }
+html[data-theme=oled] .dot.ok { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+html[data-theme=oled] #c5xTabs { background: #000; border-top-color: #141414; }
+html[data-theme=oled] .notice { background: #0d0a02; border-color: #3a2c08; }
+html[data-theme=oled] #countdown { background: rgba(0,0,0,.96); }
+html[data-theme=oled] .lane.flash { animation: c5x-flash-oled .55s ease-out; }
+@keyframes c5x-flash-oled { from { box-shadow: inset 0 0 0 2px var(--accent), 0 0 30px color-mix(in srgb, var(--accent) 45%, transparent); } to { box-shadow: inset 0 1px 0 #1f1f1f; } }
+html[data-theme=oled] { --bigk: 21; }
+html[data-theme=neon] { --bigk: 27; }
+html[data-theme=neon] body.c5x-big #scrRun .lanes.n1 .lane .stats b { font-size: min(10.5vw, 9vh); }
+html[data-theme=oled] body.c5x-big #scrRun .lanes.n1 .lane .stats b { font-size: min(7.6vw, 7vh); }
+html[data-theme=oled] body.c5x-big #scrRun .lanes.n2 .lane .stats b { font-size: min(6vw, 5vh); }
+
+/* ---------- v3.12 : socle commun à tous les thèmes ----------
+   Zones tactiles, champs, focus, transitions courtes. Les couleurs, polices et formes
+   restent celles de chaque thème (variables --accent, --panel, --line…). */
+:root { --c5x-tap: 48px; --c5x-gap: 16px; --c5x-ease: cubic-bezier(.2, .7, .3, 1); }
+button, select, .seg button, .stepper button { min-height: 44px; touch-action: manipulation; }
+button.primary, .c5x-btns > button, .c5x-startbar button { min-height: var(--c5x-tap); }
+select { min-height: 44px; max-width: 100%; }
+input[type="text"], input[type="number"] { min-height: 44px; }
+label.check { min-height: 44px; display: flex; align-items: center; gap: 10px; }
+:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
+.c5x-badge { display: inline-block; vertical-align: middle; margin-left: 6px; font: 700 10px/1 var(--mono, monospace); letter-spacing: .08em;
+  text-transform: uppercase; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line2, var(--line)); color: var(--muted); }
+.c5x-catdesc { margin: 0 2px 12px; }
+/* transitions discrètes : écran, panneau, apparition d'une carte d'alerte */
+section.screen:not([hidden]), #c5xHistory:not([hidden]), #c5xPrefs:not([hidden]) { animation: c5xScreenIn .16s var(--c5x-ease); }
+@keyframes c5xScreenIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.c5x-recov-in { animation: c5xScreenIn .18s var(--c5x-ease); }
+/* barre Démarrer (écran Chrono) au-dessus des onglets */
+.c5x-startbar { position: fixed; left: 0; right: 0; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 39; padding: 8px 12px;
+  background: linear-gradient(to top, var(--bg) 55%, transparent); animation: c5xScreenIn .14s var(--c5x-ease); }
+.c5x-startbar button { width: 100%; max-width: 720px; display: block; margin: 0 auto; font-size: 18px; }
+body.c5x-running .c5x-startbar { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+/* très petits écrans (320 px) : on garde 2 colonnes pour les chiffres */
+@media (max-width: 350px) {
+  .c5x-ovg, .c5x-bkc { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .c5x-cr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) !important; }
+  .c5x-cr i { display: none; }
+}
+/* sélecteurs à 4-5 choix : sur écran étroit, deux lignes au lieu de déborder */
+@media (max-width: 400px) {
+  #segSens, #c5xTheme { grid-auto-flow: row !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  #progMetric, #rxBy { grid-auto-flow: row !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .seg button { min-width: 0; overflow-wrap: break-word; }
+}

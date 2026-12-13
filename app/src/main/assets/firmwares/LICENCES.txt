@@ -1,0 +1,23 @@
+Firmwares intégrés à l'appli (Réglages > Matériel et firmware > Mettre à jour un firmware)
+
+Firmwares OFFICIELS FPVGate C5MK : ils ne sont PAS dans l'APK (demande de Louis Hitchcock).
+  L'appli les télécharge depuis l'API firmware FPVGate (https://fpvgate.xyz/firmware/API.md,
+  index https://api.fpvgate.xyz/firmware/c5mk) avec la clé de l'appli (src « chrono-fpv-android »),
+  vérifie l'empreinte SHA-256 de chaque fichier avant l'écriture et les garde dans le téléphone
+  pour reflasher hors ligne. (c) Louis Hitchcock, licence CC BY-NC-SA 4.0 - usage non commercial.
+
+fpvgate-c5mk-1.3.0-bp2-c5zero/ (bootloader 0x2000, partitions 0x8000, ota_data 0xf000, firmware 0x20000)
+  FPVGate C5MK 1.3.0 modifié : commandes « bp » (relais OSD vers la XIAO) et « ant » (antenne GPIO26).
+  Entièrement compilé depuis les sources (bootloader, partitions, ota_data et firmware).
+  (c) Louis Hitchcock, CC BY-NC-SA 4.0 ; modifications sous la même licence.
+  Source des modifications : c5mk-1.3.0-bp2.patch dans le dossier, à appliquer sur le dépôt de Louis.
+  Contient aussi ESP-IDF (Apache-2.0) et FreeRTOS (MIT), voir docs/LICENSING.md du dépôt.
+
+Le fichier suivant s'écrit à l'adresse 0x0 :
+
+xiao-s3-pont-espnow-complet.bin
+  Basé sur elrs-netpack (yanazoo), licence GPL-3.0.
+  Version modifiée pour la Seeed XIAO ESP32-S3 (UART1 RX = D7/GPIO44, 921600 bauds, sans remontée, LED).
+  Code source complet (sources modifiées + pont-xiao-s3.patch + licence GPL-3.0) :
+  pont-xiao-s3-source.zip, dans ce même dossier de l'appli. Dans l'appli : Réglages > À propos et support >
+  « Enregistrer le code source du pont XIAO » (copie dans Téléchargements).

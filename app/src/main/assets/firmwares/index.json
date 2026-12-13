@@ -1,0 +1,36 @@
+[
+ {
+  "file": "fpvgate-c5mk-1.3.0-bp2-c5zero",
+  "version": "1.3.0-bp2",
+  "fr": "FPVGate C5MK modifié · Waveshare C5-Zero",
+  "en": "Modified FPVGate C5MK · Waveshare C5-Zero",
+  "dfr": "FPVGate C5MK 1.3.0 modifié : OSD par le boîtier 2 cartes (commande « bp ») + choix d'antenne intégrée / IPEX. Garde les réglages enregistrés.",
+  "den": "Modified FPVGate C5MK 1.3.0: OSD through the 2-board box (“bp” command) + built-in / IPEX antenna choice. Keeps saved settings.",
+  "parts": [
+   {
+    "file": "fpvgate-c5mk-1.3.0-bp2-c5zero/bootloader.bin",
+    "offset": "0x2000"
+   },
+   {
+    "file": "fpvgate-c5mk-1.3.0-bp2-c5zero/partitions.bin",
+    "offset": "0x8000"
+   },
+   {
+    "file": "fpvgate-c5mk-1.3.0-bp2-c5zero/ota_data_initial.bin",
+    "offset": "0xF000"
+   },
+   {
+    "file": "fpvgate-c5mk-1.3.0-bp2-c5zero/firmware.bin",
+    "offset": "0x20000"
+   }
+  ]
+ },
+ {
+  "file": "xiao-s3-pont-espnow-complet.bin",
+  "version": "pont ESP-NOW",
+  "fr": "Pont XIAO S3 (OSD)",
+  "en": "XIAO S3 bridge (OSD)",
+  "dfr": "Pont ESP-NOW vers le backpack des lunettes HDZero. Seeed XIAO ESP32-S3.",
+  "den": "ESP-NOW bridge to the HDZero goggles backpack. Seeed XIAO ESP32-S3."
+ }
+]
