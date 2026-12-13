@@ -6,3 +6,6 @@ app/build/
 keystore.properties
 *.jks
 *.keystore
+
+# Journaux du compilateur Kotlin
+.kotlin/
