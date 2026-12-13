@@ -45,6 +45,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 import java.io.File
+import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -52,6 +53,10 @@ class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private lateinit var usb: UsbBridge
+    private lateinit var ble: BleBridge
+    /** "usb" (câble OTG) or "ble" (boîtier 2 cartes en Bluetooth), kept between launches. */
+    @Volatile private var transport = "usb"
+    private val useBle get() = transport == "ble"
     private lateinit var flasher: FirmwareFlasher
     private lateinit var updater: AppUpdater
     private lateinit var diagPanel: View
@@ -85,6 +90,8 @@ class MainActivity : Activity() {
 
         usb = UsbBridge(this, ::runJs, ::toast)
         usb.register()
+        ble = BleBridge(this, ::runJs, ::toast)
+        transport = getSharedPreferences("link", MODE_PRIVATE).getString("transport", "usb") ?: "usb"
         flasher = FirmwareFlasher(this, usb, ::runJs)
         flasher.register()
         updater = AppUpdater(this) { o -> runJs("window.C5X && C5X.updateEvent && C5X.updateEvent(" + o + ")") }
@@ -166,11 +173,18 @@ class MainActivity : Activity() {
         if (requestCode == FirmwareFlasher.REQ_PICK) flasher.onPicked(if (resultCode == RESULT_OK) data?.data else null)
         if (requestCode == REQ_BACKUP_SAVE) backupSaved(if (resultCode == RESULT_OK) data?.data else null)
         if (requestCode == REQ_BACKUP_OPEN) backupOpened(if (resultCode == RESULT_OK) data?.data else null)
+        if (requestCode == BleBridge.REQ_ENABLE) ble.onPermissionsResult()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == BleBridge.REQ_PERMS) ble.onPermissionsResult()
     }
 
     override fun onDestroy() {
         flasher.shutdown()
         usb.shutdown()
+        ble.close()
         tts?.shutdown()
         web.destroy()
         super.onDestroy()
@@ -263,12 +277,24 @@ class MainActivity : Activity() {
 
     // ---- objet JS « C5Native » -----------------------------------------------------------------
     inner class JsApi {
-        @JavascriptInterface fun requestDevice(id: Int) = usb.requestDevice(id)
-        @JavascriptInterface fun getDevices(): String = usb.getDevices()
-        @JavascriptInterface fun open(id: Int) = usb.open(id)
-        @JavascriptInterface fun read(): String = usb.read()
-        @JavascriptInterface fun write(b64: String): Int = usb.write(b64)
-        @JavascriptInterface fun close() = usb.close()
+        // Le transport choisi (USB ou Bluetooth) reçoit les mêmes appels : la page ne voit pas la différence.
+        @JavascriptInterface fun requestDevice(id: Int) { if (useBle) ble.requestDevice(id) else usb.requestDevice(id) }
+        @JavascriptInterface fun getDevices(): String = if (useBle) ble.getDevices() else usb.getDevices()
+        @JavascriptInterface fun open(id: Int) { if (useBle) ble.open(id) else usb.open(id) }
+        @JavascriptInterface fun read(): String = if (useBle) ble.read() else usb.read()
+        @JavascriptInterface fun write(b64: String): Int = if (useBle) ble.write(b64) else usb.write(b64)
+        @JavascriptInterface fun close() { if (useBle) ble.close() else usb.close() }
+        @JavascriptInterface fun getTransport(): String = transport
+        @JavascriptInterface fun setTransport(t: String) {
+            val v = if (t == "ble") "ble" else "usb"
+            if (v == transport) return
+            if (useBle) ble.close() else usb.close()
+            transport = v
+            getSharedPreferences("link", MODE_PRIVATE).edit().putString("transport", v).apply()
+            Diag.log("Connexion : " + if (v == "ble") "Bluetooth" else "USB")
+        }
+        @JavascriptInterface fun bleBox(): String = JSONObject().put("addr", ble.remembered() ?: "").put("name", ble.rememberedName()).put("perms", ble.hasPerms()).toString()
+        @JavascriptInterface fun bleForget() { ble.forget() }
 
         @JavascriptInterface fun speak(text: String, rate: Float, pitch: Float, lang: String) {
             val t = tts

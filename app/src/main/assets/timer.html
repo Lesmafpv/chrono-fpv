@@ -2354,6 +2354,8 @@ window.C5X?.hooks?.({
   // et ses réponses texte.
   c5Send: l => link.send(l),
   c5Connected: () => !!link.connected,
+  // Changement de connexion (USB / Bluetooth) : on ferme proprement le lien actuel.
+  c5Disconnect: () => link.disconnect(),
   // Status pill and lane sparklines (c5-hud.js): live level over the noise floor and thresholds.
   sig: () => cfg.pilots.map((p, i) => detectors[i] ? { above: detectors[i].above(), enter: detectors[i].enterDb, exit: detectors[i].exitDb, color: COLORS[i] } : null),
   c5OnText: f => link.addEventListener("text", e => { try { f(String(e.detail || "")); } catch (x) {} }),

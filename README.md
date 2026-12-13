@@ -1,4 +1,4 @@
-# Chrono FPV — version 1.0 bêta 2
+# Chrono FPV — version 1.1 bêta (Bluetooth, en test)
 
 **🇫🇷 Français** · [🇬🇧 English below](#english) · 🌐 [Site / Website](https://lesmafpv.github.io/chrono-fpv/)
 
@@ -56,9 +56,16 @@ Seule la liste des versions est lue sur GitHub ; le chrono lui-même fonctionne 
 
 **Si tu as la 1.0 bêta (la toute première)** : installe la 1.0 bêta 2 une fois à la main, par-dessus (même signature, données conservées).
 
-## Prochainement
+## Mode Bluetooth (1.1 bêta, en test)
 
-**Mode Bluetooth, sans câble** : une deuxième carte, une Seeed Studio XIAO ESP32-S3, fera le relais entre le récepteur C5 et le téléphone.
+Boîtier 2 cartes sans câble : la Seeed Studio XIAO ESP32-S3 relie le récepteur C5 au téléphone en Bluetooth Low Energy et continue d'envoyer l'OSD aux lunettes HDZero.
+
+- **C5** : FPVGate C5MK modifié `1.3.0-bp3` (ajoute le « link UART host » : lignes `~` sur l'UART du lien, trames renvoyées sur l'UART).
+- **XIAO S3** : pont OSD + Bluetooth (`xiao-s3-pont-ble-complet.bin`, GPL-3.0, sources dans l'appli).
+- **Câblage** : les 4 fils du boîtier, le 4e (XIAO D6 → C5 4) porte les commandes du téléphone. Alimentation par batterie USB sur la prise USB-C de la C5.
+- **Appli** : *Réglages › Matériel › Connexion au récepteur › Bluetooth*, ou le choix sous « Connecter ».
+- Les mesures restent horodatées par la C5. Le boîtier en envoie 100 à 200 par seconde (au lieu de 1000) en gardant chaque pic de passage.
+- Le flash du firmware de la C5 se fait toujours en USB.
 
 ## Compiler depuis le code source
 
@@ -85,7 +92,7 @@ Voir [LICENSE](LICENSE).
 
 <a id="english"></a>
 
-# Chrono FPV — version 1.0 beta 2
+# Chrono FPV — version 1.1 beta (Bluetooth, in testing)
 
 **🇬🇧 English** · [🇫🇷 Français plus haut](#chrono-fpv--version-10-bêta)
 
@@ -135,9 +142,9 @@ Only the list of versions is read from GitHub; the timer itself still works with
 
 **If you have 1.0 beta (the very first one)**: install 1.0 beta 2 once by hand, over it (same signature, data kept).
 
-## Coming next
+## Bluetooth mode (1.1 beta, in testing)
 
-**Bluetooth mode, no cable**: a second board, a Seeed Studio XIAO ESP32-S3, will relay between the C5 receiver and the phone.
+Cable-free 2-board box: the Seeed Studio XIAO ESP32-S3 links the C5 receiver to the phone over Bluetooth Low Energy and still sends the OSD to the HDZero goggles. C5: modified FPVGate C5MK `1.3.0-bp3` (link UART host). XIAO: OSD + Bluetooth bridge (`xiao-s3-pont-ble-complet.bin`, GPL-3.0). The 4th wire (XIAO D6 → C5 4) carries the phone's commands; power from a USB power bank on the C5's USB-C. In the app: *Settings › Hardware › Receiver connection › Bluetooth*. Readings stay timestamped by the C5; the box sends 100-200 per second (instead of 1000), keeping every pass peak. Flashing the C5 is still done over USB.
 
 ## Build from source
 
