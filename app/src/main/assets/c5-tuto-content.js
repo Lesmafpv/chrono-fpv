@@ -170,8 +170,8 @@
       title: { fr: "C'est parti !", en: "You're all set!" },
       text: function (c, l) {
         return l === "en"
-          ? "Congratulations! You now know the main features of Chrono FPV. You're ready for your first sessions. You can find this tour at any time in the settings. Have a good flight!"
-          : "Félicitations ! Vous connaissez maintenant les principales fonctionnalités de Chrono FPV. Vous êtes prêt à commencer vos premières sessions. Vous pourrez retrouver ce tutoriel à tout moment dans les paramètres. Bon vol !";
+          ? "Congratulations! You now know the main features of Chrono FPV. You're ready for your first sessions. You can find this tour at any time in the settings. Have a good flight! And take a look at the Settings menu to tune the app to your liking: theme and colours, voice, display, reception alerts."
+          : "Félicitations ! Vous connaissez maintenant les principales fonctionnalités de Chrono FPV. Vous êtes prêt à commencer vos premières sessions. Vous pourrez retrouver ce tutoriel à tout moment dans les paramètres. Bon vol ! Et pensez à faire un tour dans le menu Réglages pour ajuster l'application à vos préférences : thème et couleurs, voix, affichage, alertes de réception.";
       } },
   ];
 
@@ -190,8 +190,8 @@
       title: { fr: "L'installateur intégré", en: "The built-in installer" },
       text: function (c, l) {
         return l === "en"
-          ? "This button opens the built-in installer. The firmware is already inside the app: no computer and no internet needed. Check that your board is selected, for example Waveshare ESP32-C5-Zero, then start the installation. If the installer doesn't find the board: unplug it, hold its BOOT button, plug it back in, then let go."
-          : "Ce bouton ouvre l'installateur intégré. Le firmware est déjà dans l'appli : pas besoin d'ordinateur ni d'Internet. Vérifiez que votre carte est choisie, par exemple Waveshare ESP32-C5-Zero, puis lancez l'installation. Si l'installateur ne trouve pas la carte : débranchez-la, maintenez son bouton BOOT, rebranchez-la, puis relâchez le bouton.";
+          ? "This button opens the built-in installer. The firmware is already inside the app: no computer and no internet needed. Before choosing, look for a modified, “custom” firmware for your board: it often adds features the official version doesn't have. Here, “Modified FPVGate C5MK” brings the OSD in the goggles, the antenna choice and Bluetooth. Check that your board is selected, for example Waveshare ESP32-C5-Zero, then start the installation. If the installer doesn't find the board: unplug it, hold its BOOT button, plug it back in, then let go."
+          : "Ce bouton ouvre l'installateur intégré. Le firmware est déjà dans l'appli : pas besoin d'ordinateur ni d'Internet. Avant de choisir, regardez s'il existe un firmware modifié, dit « custom », pour votre carte : il comporte souvent des ajouts absents de la version officielle. Ici, « FPVGate C5MK modifié » apporte l'OSD dans les lunettes, le choix d'antenne et le Bluetooth. Vérifiez que votre carte est choisie, par exemple Waveshare ESP32-C5-Zero, puis lancez l'installation. Si l'installateur ne trouve pas la carte : débranchez-la, maintenez son bouton BOOT, rebranchez-la, puis relâchez le bouton.";
       } },
     { id: "fw-after", screen: "home", target: function () { return ["#c5xRxCard"]; },
       title: { fr: "Pendant et après", en: "During and after" },

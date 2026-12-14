@@ -18,6 +18,13 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Conseil « firmware custom »** (demande de l'utilisateur) : l'installateur de firmware affiche en tête du
+  choix « Conseil : vérifiez s'il existe un firmware modifié (« custom ») pour votre carte. Il comporte
+  souvent des ajouts absents de la version officielle. », et cite le firmware modifié inclus dans l'appli
+  et ses ajouts (OSD dans les lunettes, choix d'antenne, Bluetooth) ; le guide « Installer le firmware »
+  le dit aussi (étape 2). Test : `t63.py`.
+- **Tutoriel, fin** : dernière phrase ajoutée, « Et pensez à faire un tour dans le menu Réglages pour
+  ajuster l'application à vos préférences : thème et couleurs, voix, affichage, alertes de réception. »
 - **Carte restée en mode téléchargement : redémarrée sans la débrancher** (retour d'essai de
   l'utilisateur : après le test BOOT, il fallait débrancher / rebrancher, sinon le guide d'installation
   revenait). Cause : sur l'ESP32-C5 branchée par son propre USB (USB-Serial/JTAG), l'impulsion RTS

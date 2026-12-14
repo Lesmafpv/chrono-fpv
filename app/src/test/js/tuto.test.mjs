@@ -39,7 +39,8 @@ test("on ne dit jamais « Pilote 1 » (seulement « pilote » ou les vrais noms)
 
 test("textes imposés : bienvenue et fin", () => {
   assert.match(C.STEPS[0].text(base, "fr"), /^Bienvenue dans Chrono FPV ! Je vais vous accompagner pour découvrir votre application/);
-  assert.match(C.STEPS[8].text(base, "fr"), /^Félicitations ! Vous connaissez maintenant les principales fonctionnalités de Chrono FPV\..*Bon vol !$/);
+  assert.match(C.STEPS[8].text(base, "fr"), /^Félicitations ! Vous connaissez maintenant les principales fonctionnalités de Chrono FPV\..*Bon vol ! Et pensez à faire un tour dans le menu Réglages pour ajuster l'application à vos préférences/);
+  assert.match(C.STEPS[8].text(base, "en"), /Have a good flight! And take a look at the Settings menu/);
 });
 
 test("adaptation aux états réels", () => {
@@ -67,6 +68,8 @@ test("guide « Installer le firmware » : 3 étapes, FR / EN, n'invente rien", (
   for (const l of ["fr", "en"]) for (const s of C.FW_STEPS) { assert.ok(s.title[l]); assert.ok(s.text(base, l).length > 80); }
   assert.match(C.FW_STEPS[0].text(base, "fr"), /carte neuve/);
   assert.match(C.FW_STEPS[1].text(base, "fr"), /BOOT/);
+  assert.match(C.FW_STEPS[1].text(base, "fr"), /firmware modifié, dit « custom ».*ajouts absents de la version officielle/);
+  assert.match(C.FW_STEPS[1].text(base, "en"), /“custom” firmware/);
   assert.match(C.STEPS[1].text({ ...base, con: true, fwMissing: true }, "fr"), /aucun firmware FPVGate ne lui répond/);
   assert.doesNotMatch(C.STEPS[1].text({ ...base, con: true, fwMissing: true }, "fr"), /Bonne nouvelle/);
 });

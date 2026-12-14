@@ -77,6 +77,17 @@
     try { bundled = JSON.parse(N && N.flashBundled ? N.flashBundled() : "[]") || []; } catch (e) { bundled = []; }
   }
 
+  // Conseil (1.1.1) : avant d'installer, regarder si une version modifiée (« custom ») existe pour la
+  // carte : elle ajoute souvent des fonctions absentes de la version officielle.
+  function customTipHtml() {
+    var mods = (bundled || []).filter(function (b) { return /modifi|modified/i.test(b.fr + " " + b.en); });
+    return '<div class="msg" id="c5fCustomTip" style="margin:0 0 10px;font-size:14px;line-height:1.45;border-color:var(--accent)">' +
+      "<b>" + L("Conseil : vérifiez s'il existe un firmware modifié (« custom ») pour votre carte.", "Tip: check whether a modified (“custom”) firmware exists for your board.") + "</b> " +
+      L("Il comporte souvent des ajouts absents de la version officielle.", "It often adds features the official version doesn't have.") +
+      (mods.length ? " " + L("Ici, « ", "Here, “") + esc(L(mods[0].fr, mods[0].en)) + L(" » ajoute l'OSD dans les lunettes, le choix d'antenne intégrée / IPEX et la connexion Bluetooth.", "” adds the OSD in the goggles, the built-in / IPEX antenna choice and the Bluetooth connection.") : "") +
+      "</div>";
+  }
+
   function bundledHtml() {
     if (!bundled || !bundled.length) return "";
     return '<p style="margin:16px 0 8px;color:var(--soft);font-weight:700">' + L("Inclus dans l'appli", "Included in the app") + '</p><div style="display:grid;gap:8px">' + bundled.map(function (b) {
@@ -160,7 +171,7 @@
     var res = st.result;
     root.innerHTML = '<div class="in">' +
       '<div class="c5x-top"><button class="ghost" id="c5fBack" aria-label="' + L("Retour", "Back") + '">←</button><h1>' + L("Mettre à jour un firmware", "Update a firmware") + "</h1></div>" +
-      '<div class="card c5x-opts"><div><h2>' + L("1. Firmware", "1. Firmware") + '</h2><div id="c5fFws">' + apiHtml() + bundledHtml() + "</div>" +
+      '<div class="card c5x-opts"><div><h2>' + L("1. Firmware", "1. Firmware") + '</h2>' + customTipHtml() + '<div id="c5fFws">' + apiHtml() + bundledHtml() + "</div>" +
       '<button id="c5fPick" style="width:100%;margin-top:8px' + (st.file && !st.file.error && !st.file.bundled ? ";border-color:var(--accent)" : "") + '"' + (st.busy ? " disabled" : "") + ">" +
       (st.file && !st.file.error && !st.file.bundled ? L("Fichier choisi ✓ — en choisir un autre…", "File chosen ✓ — choose another…") : L("Autre fichier .bin…", "Other .bin file…")) + "</button>" +
       '<div style="margin-top:12px">' + fileHtml() + "</div>" +
