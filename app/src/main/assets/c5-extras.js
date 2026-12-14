@@ -2162,10 +2162,30 @@
     if (!con) rx.fw = null;
     if (con !== ant.wasCon) setTimeout(fwRefresh, 0);
     if (con !== ant.wasCon && prefsCat === "hw") setTimeout(rxRender, 1800);
-    if (con && !ant.wasCon) { ant.state = "unknown"; setTimeout(antAsk, 1500); }
+    if (con && !ant.wasCon) { ant.state = "unknown"; setTimeout(antAsk, 1500); rx.resp = false; rx.nofw = false; rx.asked2 = false; rx.conAt = Date.now(); }
+    fwWatch(con);
     if (!con) ant.state = "unknown";
     ant.wasCon = con;
   }, 1000);
+
+  // ---- Firmware absent (1.1.1) ----------------------------------------------------------------
+  // La carte est vue sur l'USB (une ESP32-C5 neuve se présente même sans firmware) mais rien ne répond :
+  // ni réponse texte à « status », ni mesure. Après 3,5 s on redemande « status » (carte qui redémarre),
+  // après 7 s on le dit, et un guide (même style que le tutoriel) mène à l'installateur intégré.
+  function fwWatch(con) {
+    if (!con) { if (rx.nofw) { rx.nofw = false; homeRender(); } rx.guided = false; return; }
+    var recs = 0; try { recs = hooks.c5Records ? hooks.c5Records() : 0; } catch (e) {}
+    if (rx.resp || recs > 0) { if (rx.nofw) { rx.nofw = false; homeRender(); } return; }
+    var dt = Date.now() - rx.conAt;
+    if (dt > 3500 && !rx.asked2) { rx.asked2 = true; try { hooks.c5Send && hooks.c5Send("status"); } catch (e) {} }
+    if (dt > 7000 && !rx.nofw) {
+      rx.nofw = true;
+      if (window.C5Diag) try { C5Diag.log("Récepteur : la carte est vue mais le firmware ne répond pas"); } catch (e) {}
+      homeRender();
+      if (!rx.guided && window.C5Tuto && C5Tuto.fwGuide) { rx.guided = true; C5Tuto.fwGuide(true); }
+    }
+  }
+  function fwInstall() { if (window.C5Flash) C5Flash.open({ board: rx.board || "c5zero" }); }
 
   // ---- Connexion au récepteur : câble USB ou boîtier 2 cartes en Bluetooth (1.1) ----------------
   // Le natif route les mêmes appels (requestDevice, open, read, write) vers l'USB ou le Bluetooth :
@@ -2497,11 +2517,13 @@
   }
 
   // Récepteur : version du firmware lue dans les réponses texte de la C5 (« … firmware 1.3.0 … »).
-  var rx = { hooked: false, fw: null, line: null };
+  var rx = { hooked: false, fw: null, line: null, resp: false, conAt: 0, asked2: false, nofw: false, guided: false };
   function rxHook() {
     if (rx.hooked || !hooks.c5OnText) return;
     rx.hooked = true;
     hooks.c5OnText(function (s) {
+      // Une réponse du firmware de la C5 (pas une ligne du pont Bluetooth « bridge … ») : il est là.
+      if (!/^\s*bridge\b/.test(s)) { rx.resp = true; if (rx.nofw) { rx.nofw = false; homeRender(); } }
       var m = /firmware (\S+)/.exec(s);
       if (m) {
         rx.fw = m[1].split("+")[0]; rx.board = (m[1].split("+")[1] || "").replace(/[^a-z0-9_-]/gi, "") || null;
@@ -3292,7 +3314,7 @@
       '<button class="c5x-hhead" id="c5xHcHead"><span class="c5x-hring">' + hicon("calib") + '</span><span class="c5x-htx"><b>' + L("Calibrer la gate", "Calibrate the gate") + '</b><span id="c5xHcSub"></span></span>' + hicon("chev", "c5x-hchev") + "</button>");
     setup.insertBefore(cc, first);
     $("c5xHcHead").onclick = function () {
-      if (!homeCon()) { homeNeedRx(); return; }
+      if (!homeCon() || rx.nofw) { homeNeedRx(); return; }
       if (hooks.calibrate) hooks.calibrate();
     };
 
@@ -3352,7 +3374,7 @@
 
     // Démarrer sans récepteur : on montre où se connecter au lieu d'un message en haut de page.
     sets.addEventListener("click", function (e) {
-      if (e.target.closest && e.target.closest("#btnStart") && !homeCon()) { e.stopPropagation(); e.preventDefault(); homeNeedRx(); }
+      if (e.target.closest && e.target.closest("#btnStart") && (!homeCon() || rx.nofw)) { e.stopPropagation(); e.preventDefault(); homeNeedRx(); }
     }, true);
 
     // Sans récepteur, l'accueil s'affiche quand même (l'écran Connecter d'origine reste en place,
@@ -3369,7 +3391,7 @@
     var c = $("c5xRxCard"); if (!c) return;
     c.scrollIntoView({ block: "start", behavior: "smooth" });
     c.classList.remove("c5x-hflash"); void c.offsetWidth; c.classList.add("c5x-hflash");
-    toast(L("Connecte d'abord le récepteur", "Connect the receiver first"), 2200);
+    toast(rx.nofw ? L("Installe d'abord le firmware du récepteur", "Install the receiver firmware first") : L("Connecte d'abord le récepteur", "Connect the receiver first"), 2400);
   }
   // Réception en cours : le niveau mesuré bouge (lectures qui arrivent). Rien d'inventé.
   function homeLive() {
@@ -3390,23 +3412,35 @@
     document.body.classList.toggle("c5x-con", con);
     var st = $("c5xRxState"), sub = $("c5xRxSub"), body = $("c5xRxBody");
     if (!st) return;
-    var recv = con && Date.now() - home.sigAt < 2500;
-    var ttl = con ? L("Connecté", "Connected") : L("Non connecté", "Not connected");
-    var hs = '<i class="c5x-hdot' + (con ? (recv ? " ok" : " idle") : " off") + '"></i>' + ttl;
+    var recv = con && Date.now() - home.sigAt < 2500, nofw = con && rx.nofw;
+    document.body.classList.toggle("c5x-nofw", nofw);
+    var ttl = nofw ? L("Firmware absent", "No firmware") : con ? L("Connecté", "Connected") : L("Non connecté", "Not connected");
+    var hs = '<i class="c5x-hdot' + (nofw ? " idle" : con ? (recv ? " ok" : " idle") : " off") + '"></i>' + ttl;
     if (st.innerHTML !== hs) st.innerHTML = hs;
     var parts = [L("Récepteur C5", "C5 receiver"), ble ? "Bluetooth" : L("câble USB", "USB cable")];
-    if (con) parts.push(recv ? L("réception en cours", "receiving") : L("en attente de mesures", "waiting for readings"));
+    if (nofw) parts.push(L("carte détectée, le firmware ne répond pas", "board found, the firmware isn't answering"));
+    else if (con) parts.push(recv ? L("réception en cours", "receiving") : L("en attente de mesures", "waiting for readings"));
     var t = parts.join(" · ");
     if (sub.textContent !== t) sub.textContent = t;
     var h = "";
-    if (con) {
+    if (nofw) {
+      h = '<div class="c5x-hnofw"><p>' + L("Le téléphone voit la carte, mais aucun firmware FPVGate ne lui répond. C'est normal avec une carte neuve : installez le firmware depuis l'appli, avec le même câble.",
+          "The phone sees the board, but no FPVGate firmware answers. That's normal with a new board: install the firmware from the app, with the same cable.") + "</p>" +
+        '<button class="primary" id="c5xNoFwInstall">' + L("Installer le firmware", "Install the firmware") + '</button><button class="ghost" id="c5xNoFwHow">' + L("Comment faire ?", "How?") + "</button></div>";
+    } else if (con) {
       var f = fwStatus(), a = ant.state;
       var chips = [];
       if (f) chips.push('<span class="c5x-hchip' + (f.state === "new" || f.state === "mod-new" ? " warn" : "") + '">' + esc(fwText(f)) + "</span>");
       if (a === "int" || a === "ext") chips.push('<span class="c5x-hchip">' + (a === "ext" ? L("Antenne externe", "External antenna") : L("Antenne intégrée", "Built-in antenna")) + "</span>");
       h = chips.length ? '<div class="c5x-hchips">' + chips.join("") + "</div>" : "";
     }
-    if (body.innerHTML !== h) body.innerHTML = h;
+    if (body.innerHTML !== h) {
+      body.innerHTML = h;
+      if ($("c5xNoFwInstall")) {
+        $("c5xNoFwInstall").onclick = fwInstall;
+        $("c5xNoFwHow").onclick = function () { if (window.C5Tuto && C5Tuto.fwGuide) C5Tuto.fwGuide(false); };
+      }
+    }
   }
   function homeRenderNow() {
     homeRxRender();
@@ -3484,6 +3518,8 @@
     keyChanged: function () { keyRender(); },
     hooksRef: function () { return hooks; },
     antState: function () { return ant.state; },
+    fwMissing: function () { return !!(homeCon() && rx.nofw); },
+    fwInstall: function () { fwInstall(); },
     // Tutoriel guidé (c5-tuto.js) : états réels de l'appli, en lecture seule.
     tutoCtx: function () {
       var s = summary() || { pilots: [], thresholds: [] }, q = null;
@@ -3491,7 +3527,7 @@
       var th = s.thresholds && s.thresholds[0], gateTh = !!(s.custom && s.sens !== "auto" && th);
       var dflt = function (p) { return /^(pilote|pilot)\s*\d*$/i.test(String(p.name || "").trim()); };
       return {
-        con: homeCon(), ble: linkKind() === "ble",
+        con: homeCon(), ble: linkKind() === "ble", fwMissing: !!(homeCon() && rx.nofw),
         pilots: s.pilots.map(function (p) { return { name: p.name, ch: p.ch }; }),
         defaultPilots: s.pilots.length === 1 && dflt(s.pilots[0]), allDefault: s.pilots.length > 0 && s.pilots.every(dflt),
         gateTh: gateTh, gateName: gateTh && q && q.gate ? gateName(q.gate) : "", enter: th ? th.enterDb : null, exit: th ? th.exitDb : null,

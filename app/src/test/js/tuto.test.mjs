@@ -61,3 +61,12 @@ test("découpage en phrases (pause / reprise à la phrase près)", () => {
   const parts = C.sentences(C.STEPS[0].text(base, "fr"));
   assert.ok(parts.length >= 5 && parts.every(p => p.length < 260));
 });
+
+test("guide « Installer le firmware » : 3 étapes, FR / EN, n'invente rien", () => {
+  assert.equal(C.FW_STEPS.length, 3);
+  for (const l of ["fr", "en"]) for (const s of C.FW_STEPS) { assert.ok(s.title[l]); assert.ok(s.text(base, l).length > 80); }
+  assert.match(C.FW_STEPS[0].text(base, "fr"), /carte neuve/);
+  assert.match(C.FW_STEPS[1].text(base, "fr"), /BOOT/);
+  assert.match(C.STEPS[1].text({ ...base, con: true, fwMissing: true }, "fr"), /aucun firmware FPVGate ne lui répond/);
+  assert.doesNotMatch(C.STEPS[1].text({ ...base, con: true, fwMissing: true }, "fr"), /Bonne nouvelle/);
+});

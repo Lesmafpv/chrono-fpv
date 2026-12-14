@@ -26,7 +26,12 @@
       var fr = l !== "en", out = [];
       out.push(fr ? "Cette carte, c'est votre récepteur C5 : il capte la vidéo de vos drones et mesure chaque passage dans la gate."
         : "This card is your C5 receiver: it picks up your quads' video and measures every pass through the gate.");
-      if (c.con) {
+      if (c.fwMissing) {
+        out.push(fr ? "Le téléphone voit bien votre carte, mais aucun firmware FPVGate ne lui répond : c'est normal avec une carte neuve."
+          : "The phone does see your board, but no FPVGate firmware answers: that's normal with a new board.");
+        out.push(fr ? "Touchez « Installer le firmware » dans cette carte : l'installation se fait depuis l'appli, avec le même câble. Le bouton « Comment faire ? » vous guide pas à pas."
+          : "Tap “Install the firmware” in this card: it's installed from the app, with the same cable. The “How?” button guides you step by step.");
+      } else if (c.con) {
         out.push(fr ? "Bonne nouvelle : votre récepteur est connecté, en " + (c.ble ? "Bluetooth" : "câble USB") + "."
           : "Good news: your receiver is connected, over " + (c.ble ? "Bluetooth" : "USB cable") + ".");
         out.push(fr ? "Le point vert et le mot Connecté le confirment. Quand « réception en cours » s'affiche, les mesures arrivent bien."
@@ -170,6 +175,33 @@
       } },
   ];
 
+  // Guide « Installer le firmware » (1.1.1) : ouvert tout seul quand la carte est vue mais que le
+  // firmware ne répond pas (carte neuve), ou par « Comment faire ? ». Ne lance rien : le dernier bouton
+  // « Installer maintenant » ouvre l'installateur, c'est l'utilisateur qui démarre l'écriture.
+  var FW_STEPS = [
+    { id: "fw-what", screen: "home", target: function () { return ["#c5xRxCard"]; },
+      title: { fr: "Votre carte a besoin du firmware", en: "Your board needs the firmware" },
+      text: function (c, l) {
+        return l === "en"
+          ? "Your receiver is plugged in: the phone sees the board. But no FPVGate firmware answers it. That's normal with a new board, like a Waveshare ESP32-C5 you've just received: the timer firmware has to be installed first. Don't worry, it's done right from the app, with the same cable, in about a minute."
+          : "Votre récepteur est bien branché : le téléphone voit la carte. Mais aucun firmware FPVGate ne lui répond. C'est normal avec une carte neuve, comme une Waveshare ESP32-C5 tout juste reçue : il faut d'abord y installer le firmware du chronomètre. Rassurez-vous, ça se fait directement depuis l'appli, avec le même câble, en une minute environ.";
+      } },
+    { id: "fw-how", screen: "home", target: function () { return ["#c5xNoFwInstall"]; },
+      title: { fr: "L'installateur intégré", en: "The built-in installer" },
+      text: function (c, l) {
+        return l === "en"
+          ? "This button opens the built-in installer. The firmware is already inside the app: no computer and no internet needed. Check that your board is selected, for example Waveshare ESP32-C5-Zero, then start the installation. If the installer doesn't find the board: unplug it, hold its BOOT button, plug it back in, then let go."
+          : "Ce bouton ouvre l'installateur intégré. Le firmware est déjà dans l'appli : pas besoin d'ordinateur ni d'Internet. Vérifiez que votre carte est choisie, par exemple Waveshare ESP32-C5-Zero, puis lancez l'installation. Si l'installateur ne trouve pas la carte : débranchez-la, maintenez son bouton BOOT, rebranchez-la, puis relâchez le bouton.";
+      } },
+    { id: "fw-after", screen: "home", target: function () { return ["#c5xRxCard"]; },
+      title: { fr: "Pendant et après", en: "During and after" },
+      text: function (c, l) {
+        return l === "en"
+          ? "During the installation, don't unplug the board and keep the screen on. At the end, the board restarts and the app connects again: the Receiver card then shows Connected, with the firmware version. You can then calibrate your gate. Tap “Install now” when you're ready."
+          : "Pendant l'installation, ne débranchez pas la carte et gardez l'écran allumé. À la fin, la carte redémarre et l'appli se reconnecte : la carte Récepteur affiche alors Connecté, avec la version du firmware. Vous pourrez ensuite calibrer votre gate. Touchez « Installer maintenant » quand vous êtes prêt.";
+      } },
+  ];
+
   // Aides contextuelles (icône ⓘ) : même contenu, une fonction à la fois.
   var HELP = {
     rx: { title: { fr: "Récepteur C5", en: "C5 receiver" }, text: T.rx },
@@ -189,7 +221,7 @@
     return String(text).split(/(?<=[.!?…])\s+(?=[A-ZÀ-ÖØ-Þ«“0-9])/).map(function (s) { return s.trim(); }).filter(Boolean);
   }
 
-  var api = { STEPS: STEPS, HELP: HELP, sentences: sentences };
+  var api = { STEPS: STEPS, FW_STEPS: FW_STEPS, HELP: HELP, sentences: sentences };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.C5TutoContent = api;
 })(this);

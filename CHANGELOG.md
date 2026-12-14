@@ -18,6 +18,21 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Carte neuve sans firmware : détectée et guidée vers l'installation** (demande de l'utilisateur).
+  Avant : une ESP32-C5 vide se présente sur l'USB comme une carte FPVGate ; l'appli affichait
+  « Connecté » en vert, sans firmware ni mesure, et la calibration parlait du canal du pilote.
+  Maintenant : si ni réponse texte (hors lignes « bridge » du pont Bluetooth) ni mesure n'arrive,
+  « status » est redemandé à 3,5 s ; à 7 s la carte Récepteur affiche « Firmware absent » (point et
+  pastille orange, plus de « Connecté » vert), une explication, « Installer le firmware » (installateur
+  intégré, carte présélectionnée) et « Comment faire ? ». Un guide du style du tutoriel (3 étapes, voix,
+  mise en évidence du bouton) s'ouvre tout seul, une fois par connexion, jamais par-dessus le tutoriel
+  ni pendant une session ; il ne lance rien : son dernier bouton « Installer maintenant » ouvre
+  l'installateur. Démarrer et Calibrer sont refusés tant que le firmware ne répond pas. Le tutoriel
+  principal le dit à l'étape Récepteur. Dès que le firmware répond, tout redevient normal.
+  Réception et chronométrage inchangés (`timer.html` : un crochet en lecture seule `c5Records`).
+  La carte vierge n'est pas reconnue en tant que telle (messages de démarrage de la puce non lus) :
+  le message dit « le firmware ne répond pas ». Tests : `t61.py`, `tuto.test.mjs`. *Pas encore essayé
+  avec une vraie carte vierge.*
 - **Voix du tutoriel et des aides plus rapide : ×1,3 par défaut** (demande de l'utilisateur, au lieu de ×1,0).
   Une vitesse 1,0 enregistrée avant ce changement (ancien défaut) passe à 1,3 ; une vitesse choisie ensuite
   est gardée (`c5x.tuto.v = 2`). Réglable de 0,7 à 1,5 dans Réglages › À propos et support. Test : `t60.py`.

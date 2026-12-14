@@ -2395,6 +2395,8 @@ window.C5X?.hooks?.({
   // et ses réponses texte.
   c5Send: l => link.send(l),
   c5Connected: () => !!link.connected,
+  // Android app (1.1.1): records received since the link opened (read-only, for "firmware not responding").
+  c5Records: () => link.stats.records,
   // Changement de connexion (USB / Bluetooth) : on ferme proprement le lien actuel.
   c5Disconnect: () => link.disconnect(),
   // Status pill and lane sparklines (c5-hud.js): live level over the noise floor and thresholds.

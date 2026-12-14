@@ -92,7 +92,7 @@
     ov.querySelector(".c5x-tshade").addEventListener("click", function (e) { e.stopPropagation(); });
     $("c5xTQuit").onclick = function () { quit(); };
     $("c5xTPrev").onclick = function () { if (tut && tut.i > 0) go(tut.i - 1); };
-    $("c5xTNext").onclick = function () { if (!tut) return; if (tut.i >= NSTEP - 1) finish(); else go(tut.i + 1); };
+    $("c5xTNext").onclick = function () { if (!tut) return; if (tut.i >= tut.steps.length - 1) finish(); else go(tut.i + 1); };
     $("c5xTReplay").onclick = function () { if (reader) { voiceFailed = false; if (canSpeak()) reader.play(0); renderCtl(); } };
     $("c5xTPause").onclick = function () {
       if (!reader) return;
@@ -131,7 +131,7 @@
     $("c5xTReplay").disabled = !sp; $("c5xTPause").disabled = !sp;
     $("c5xTQuit").innerHTML = ic("x"); $("c5xTQuit").setAttribute("aria-label", L("Quitter le tutoriel", "Quit the tour"));
     $("c5xTPrev").textContent = L("Précédent", "Previous"); $("c5xTPrev").disabled = tut.i === 0;
-    $("c5xTNext").textContent = tut.i >= NSTEP - 1 ? L("Terminer", "Finish") : L("Suivant", "Next");
+    $("c5xTNext").textContent = tut.i < tut.steps.length - 1 ? L("Suivant", "Next") : tut.main ? L("Terminer", "Finish") : L("Installer maintenant", "Install now");
   }
   function refreshNote() {
     var n = $("c5xTNote"); if (!n) return;
@@ -184,7 +184,7 @@
   }
   function place() {
     if (!tut || !ov) return;
-    var step = STEPS[tut.i], els = targets(step), r = union(els), spot = ov.querySelector(".c5x-tspot"), bub = ov.querySelector(".c5x-tbub");
+    var step = tut.steps[tut.i], els = targets(step), r = union(els), spot = ov.querySelector(".c5x-tspot"), bub = ov.querySelector(".c5x-tbub");
     ov.classList.toggle("nospot", !r);
     if (!r) { spot.hidden = true; bub.className = "c5x-tbub mid"; return; }
     var pad = 6;
@@ -201,17 +201,17 @@
   }
   function go(i) {
     if (!tut) return;
-    tut.i = Math.max(0, Math.min(NSTEP - 1, i));
-    st.step = tut.i; st.state = "running"; save();
-    var step = STEPS[tut.i];
+    tut.i = Math.max(0, Math.min(tut.steps.length - 1, i));
+    if (tut.main) { st.step = tut.i; st.state = "running"; save(); }
+    var step = tut.steps[tut.i], n = tut.steps.length;
     if (reader) reader.stop();
     goScreen(step.screen);
     // l'écran de l'étape doit être rendu avant de lire les états et de viser la zone
     setTimeout(function () {
       if (!tut) return;
       var c = ctx(), text = step.text(c, lang());
-      $("c5xTStep").textContent = L("Étape ", "Step ") + (tut.i + 1) + " / " + NSTEP;
-      $("c5xTProg").style.width = ((tut.i + 1) / NSTEP * 100) + "%";
+      $("c5xTStep").textContent = (tut.main ? L("Étape ", "Step ") : L("Firmware · ", "Firmware · ")) + (tut.i + 1) + " / " + n;
+      $("c5xTProg").style.width = ((tut.i + 1) / n * 100) + "%";
       $("c5xTTitle").textContent = step.title[lang()];
       reader = new Reader(text, mark);
       showText(reader.parts);
@@ -225,7 +225,7 @@
     if (running()) { try { C5X.toast(L("Le tutoriel est disponible hors session.", "The tour is available outside a session.")); } catch (e) {} return false; }
     closeHelp(); closePropose();
     build(); voiceFailed = false;
-    tut = { i: 0 };
+    tut = { i: 0, steps: STEPS, main: true };
     ov.hidden = false; document.body.classList.add("c5x-tuto-open");
     go(typeof from === "number" ? from : 0);
     return true;
@@ -234,12 +234,29 @@
     if (!tut) return;
     if (reader) reader.stop();
     reader = null;
-    st.state = state; save();
+    var main = tut.main;
+    if (main) { st.state = state; save(); }
     tut = null; ov.hidden = true; document.body.classList.remove("c5x-tuto-open");
     goScreen("home"); window.scrollTo(0, 0);
+    if (!main) setTimeout(propose, 1500);   // proposition du tutoriel éventuellement mise de côté
   }
   function quit() { close("paused"); }   // progression gardée : « Reprendre » dans les réglages
-  function finish() { st.step = 0; close("done"); }
+  function finish() {
+    if (tut && !tut.main) { close(); try { C5X.fwInstall(); } catch (e) {} return; }   // l'utilisateur a touché « Installer maintenant »
+    st.step = 0; close("done");
+  }
+  // Guide « Installer le firmware » : carte vue, firmware muet. auto = ouvert par la détection
+  // (pas par-dessus le tutoriel ni pendant une session).
+  function fwGuide(auto) {
+    if (running()) return false;
+    if (tut) { if (auto || !tut.main) return false; quit(); }
+    closeHelp(); closePropose();
+    build(); voiceFailed = false;
+    tut = { i: 0, steps: C.FW_STEPS, main: false };
+    ov.hidden = false; document.body.classList.add("c5x-tuto-open");
+    go(0);
+    return true;
+  }
 
   // ---- aides contextuelles (icône ⓘ) ---------------------------------------------------------------
   var hb = null;
@@ -369,7 +386,7 @@
   else setTimeout(init, 0);
 
   window.C5Tuto = {
-    start: start, quit: quit, isOpen: function () { return !!tut; },
+    start: start, quit: quit, fwGuide: fwGuide, isOpen: function () { return !!tut; },
     ttsEvent: function (id, type) { if (reader && reader.event(id, type)) return; if (helpReader) helpReader.event(id, type); },
     back: function () { if (hb) { closeHelp(); return true; } if (pr) { closePropose(); return true; } if (tut) { quit(); return true; } return false; },
     settingsHtml: settingsHtml, bindSettings: bindSettings, showHelp: showHelp,

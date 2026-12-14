@@ -449,3 +449,9 @@ h2.c5x-thas { display: flex; align-items: center; gap: 8px; }
 }
 /* en-tête : texte de connexion long (ex. « Not connected (USB beta) ») tronqué au lieu de déborder sur petit écran */
 header #connText { display: inline-block; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+/* 1.1.1 : carte vue, firmware absent */
+.c5x-hnofw { display: grid; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--warn) 10%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line2)); }
+.c5x-hnofw p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--soft); }
+.c5x-hnofw button { width: 100%; }
+body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 8px color-mix(in srgb, var(--warn) 60%, transparent) !important; }
