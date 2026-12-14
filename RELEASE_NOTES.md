@@ -1,0 +1,36 @@
+# Notes de la prochaine mise à jour Android
+
+À mettre à jour à chaque version. Langage simple, uniquement ce qui est réalisé et testé.
+Le détail technique est dans `CHANGELOG.md`.
+
+---
+
+## Chrono FPV – Version 1.1.1 bêta (en préparation, pas encore publiée)
+
+**Nouveau**
+- Mode Bluetooth pour le boîtier 2 cartes (C5-Zero + XIAO ESP32-S3) : plus besoin de câble entre le
+  récepteur et le téléphone. *Version bêta : pas encore essayée sur le matériel.*
+
+**Améliorations**
+- Chronométrage plus fiable si le récepteur redémarre ou si la liaison est coupée : les temps restent justes,
+  et un tour qui ne peut pas être mesuré n'est jamais inventé.
+- Calibration de la gate plus sûre : elle n'est validée que si les réglages détectent vraiment les passages,
+  et elle explique précisément pourquoi elle échoue (signal trop faible, trop bruité, saturé, point incohérent…).
+- Historique des sessions mieux protégé : une session abîmée n'est plus jamais effacée, elle est mise de côté
+  et signalée ; une copie de sécurité est gardée en permanence sur le téléphone.
+
+**Corrections**
+- Après un redémarrage du récepteur, les passages suivants pouvaient ne plus être comptés.
+- Une calibration pouvait être annoncée réussie alors que le centre de la gate ne déclenchait pas.
+- Une session mal enregistrée pouvait disparaître de l'historique sans prévenir, et une sauvegarde exportée
+  pouvait refuser de se restaurer.
+
+**À savoir**
+- Si tu as la 1.0 bêta 2 : la mise à jour te sera proposée dans l'appli.
+- Version bêta : merci de signaler tout problème dans les issues GitHub.
+
+---
+
+*English*: Bluetooth mode for the 2-board box (beta, not yet tried on hardware). More reliable timing when the
+receiver restarts or the link drops (no invented lap times), safer gate calibration with clear reasons when it
+fails, and a protected session history (damaged sessions are set aside, never deleted).

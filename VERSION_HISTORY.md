@@ -1,0 +1,25 @@
+# Suivi des versions — Chrono FPV
+
+Une ligne par version produite. « Checkpoint » = commit Git du dépôt `Lesmafpv/chrono-fpv`
+(ou du dépôt de travail pour les versions de développement). Les tests sont automatisés sauf mention
+contraire ; **aucune version n'a encore été essayée sur le matériel réel** (C5 / XIAO non reçus).
+
+| Version | Date | Checkpoint | Modifications | Tests (résultat) | Validation | APK |
+|---|---|---|---|---|---|---|
+| 3.10 | 12/12/2026 | 007f9a7 (dépôt de travail) | état de référence | — | dev | debug |
+| 3.11 | 13/12/2026 | 847aab9 | sauvegarde auto, reprise, identifiants, historique 5 vues | JS + UI : OK | dev | debug |
+| 3.12 | 13/12/2026 | 5f3f9c0 | sauvegarde complète, analyse de réception, refonte | JS + UI : OK | dev | debug |
+| 3.13 | 13/12/2026 | 33c87fa | Coach FPV | 90 JS + 10 Android + UI : OK | dev | debug |
+| 1.0 | 13/12/2026 | cf48f5a | signature de publication | idem 3.13 | non publiée seule | Chrono-FPV-1.0.apk |
+| 1.0 bêta | 13/12/2026 | 8a4fe20 (GitHub) | badge bêta, README, licences | 90 JS + 10 Android + UI : OK | publiée (release supprimée) | Chrono-FPV-1.0-beta.apk |
+| 1.0 bêta 2 | 13/12/2026 | ebba0cc (tag v1.0-beta2 sur 2ee5d9f) | mises à jour auto, conseil IPEX | 99 JS + 10 Android + UI : OK | **publiée** (GitHub, pre-release) | Chrono-FPV-1.0-beta2.apk |
+| 1.1 bêta | 13/12/2026 | 569546c (branche bluetooth-1.1) | mode Bluetooth, firmwares bp3 + pont BLE | 99 JS + 10 Android + UI + firmware : OK | non publiée, matériel non testé | Chrono-FPV-1.1-beta.apk |
+| 1.1.1 bêta | 14/12/2026 | voir ci-dessous (branche fiabilite-1.1.1) | horloge, calibration, historique, journal | 142/142 JS, 10/10 Android, 21 tests UI : OK | non publiée, matériel non testé | Chrono-FPV-1.1.1-beta.apk |
+
+## 1.1.1 bêta — détail
+- Commits : `de63808` horloge, `a47ffd0` calibration, `c885bb4` historique, puis journal et version (dernier commit de la branche `fiabilite-1.1.1`).
+- Modifications : 3 corrections + 1 nouvelle fonction (journal) ; fichiers : `timer.html`, `c5-extras.js`, `c5-data.js`,
+  `c5-backup.js`, `MainActivity.kt`, `build.gradle.kts`, nouveaux `c5-clock.js`, `c5-calib.js`, 3 fichiers de tests JS.
+- Tests : JS 142/142 (état initial 99/99) ; Android 10/10 (10/10) ; interface t24, t28, t29, t31, t34, t37, t38, t39,
+  t40, t42-t46, t48-t53 : tous OK ; t47 (5 thèmes × 5 tailles × 20 pages) : aucun débordement, aucune erreur, aucun bouton trop petit.
+- APK : `Chrono-FPV-1.1.1-beta.apk`, signé (SHA-256 du certificat `36:31:5D:…:FF:A2`), versionCode 41.

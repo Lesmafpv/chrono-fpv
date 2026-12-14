@@ -1,0 +1,137 @@
+# CHANGELOG — Chrono FPV
+
+Journal technique permanent de toutes les évolutions. Règles :
+1. chaque modification est ajoutée **au moment où elle est faite** ;
+2. les anciennes versions ne sont jamais supprimées ni réécrites pour paraître meilleures ;
+3. on distingue ce qui est **réalisé** de ce qui est seulement **proposé** ;
+4. on distingue les **tests automatisés** des **essais physiques** ;
+5. tout ce qui n'a pas été essayé sur du matériel réel est indiqué comme tel.
+
+Les versions 3.10 à 3.13 sont des versions de développement (numérotation interne, APK de test).
+Les dates des versions anciennes sont celles des commits du dépôt.
+
+---
+
+## 1.1.1 bêta — 14/12/2026 (non publiée)
+
+Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. versionCode 41.
+Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
+
+### Nouvelles fonctionnalités
+- Journal permanent des évolutions : `CHANGELOG.md`, `RELEASE_NOTES.md`, `VERSION_HISTORY.md`.
+- Journal de diagnostic des 10 dernières calibrations de la gate (`c5x.calLog`, compris dans la sauvegarde complète).
+- Historique : carte « Contrôle de l'historique » (sessions mises de côté, réparées, récupérées, archivées).
+
+### Corrections
+- **Horloge du C5** (`c5-clock.js`, branchée dans `C5Link._chipSeconds` de `timer.html`). Avant : un
+  redémarrage du C5 n'était presque jamais détecté (seulement si le compteur de pertes reculait) ;
+  reproduit : après un redémarrage à 10 min d'allumage, l'horloge reculait de 598 s et **tous les
+  passages suivants étaient rejetés** (« trop tôt ») ; après 40 min, le redémarrage était pris pour un
+  débordement et les temps sautaient de **+31,6 min**. Maintenant : chaque saut d'horloge est comparé au
+  temps réellement écoulé sur le téléphone : débordement (continuité exacte), petit recul (mesures
+  allégées / plusieurs pilotes : ignoré), coupure de liaison avec le même C5 (même référence),
+  redémarrage ou autre C5 (nouvelle référence). Après un redémarrage : détecteurs remis à zéro, le tour
+  en cours de chaque pilote **n'est pas compté** (aucun temps inventé), le passage suivant repart
+  (« resume »), les tours déjà faits sont gardés, la session enregistre `clockResets`, un message
+  l'explique. Le temps logique ne recule jamais. Sans incident, les temps sont identiques à ceux de la 1.1.
+- **Calibration** (`c5-calib.js`, utilisé par `calResults()`). Avant : reproduit, une calibration était
+  déclarée réussie avec une entrée à 8 dB alors que le centre de la gate n'était qu'à 7,5 dB (aucun
+  point dans la gate n'atteignait l'entrée). Maintenant : mêmes formules de seuils qu'avant pour les
+  calibrations valides (vérifié sur 200 cas), mais refus motivé si l'entrée n'est pas au moins 1 dB sous
+  le niveau à détecter (coin le plus faible ou milieu de la gate) et sous le centre, si l'hystérésis
+  entrée / sortie est < 1 dB, si la sortie tombe dans le bruit, si le signal à côté de la gate est trop
+  fort, si une mesure est instable (> 15 dB de variation dans la gate, > 10 dB de bruit loin de la gate),
+  si le récepteur sature pendant les mesures de fond, si un point manque. Avertissements : bruit
+  modéré, saturation dans la gate, coin incohérent (> 12 dB sous les autres), mesure un peu instable.
+  Saturation lue sur chaque lecture (drapeau CLIP / compteur clips). Les réglages déjà enregistrés ne
+  sont pas modifiés.
+- **Historique** (`c5-data.js`, `c5-extras.js`, `c5-backup.js`). Avant : reproduit, une session avec une
+  date illisible était **supprimée en silence** (résultat « ok ») puis effacée à la sauvegarde
+  suivante ; une session avec un temps au tour non numérique était gardée, et l'appli **exportait** cette
+  sauvegarde puis **refusait de la restaurer**. Maintenant : une seule validation (`validateSession`)
+  pour l'ouverture, l'export et la restauration ; sessions invalides **mises en quarantaine** avec leurs
+  données d'origine (`c5x.history.quarantine`, comprise dans la sauvegarde complète), jamais effacées ;
+  copie de sécurité native de l'historique d'origine avant toute réparation ; réparations sûres et
+  signalées (date en texte, identifiant manquant, nom de pilote manquant, identifiant en double
+  renommé) ; doublon exact mis de côté ; temps impossibles (≤ 0, > 24 h, non numériques) refusés, jamais
+  corrigés en douce. Restauration d'une sauvegarde partiellement abîmée : sessions valides restaurées,
+  sessions abîmées mises de côté et listées (avant : refus complet).
+
+### Optimisations
+- Logique d'horloge, de calibration et de validation de l'historique sortie en modules purs testables
+  sous Node (`c5-clock.js`, `c5-calib.js`, `validateSession` / `checkSessions`).
+
+### Sécurité et intégrité des données
+- Copie durable de l'historique côté Android (`history-mirror.json`, écriture atomique `DurableStore`),
+  mise à jour à chaque enregistrement ; au démarrage, les sessions présentes dans la copie mais absentes
+  de la page (fermeture brutale juste après l'écriture, stockage WebView vidé) sont remises.
+- Au-delà de 300 sessions, les plus anciennes sont d'abord copiées dans un fichier d'archive natif
+  (`backups/history-archive-*.json`) au lieu d'être effacées en silence.
+- Sauvegarde complète : 2 nouvelles données (`c5x.history.quarantine`, `c5x.calLog`). Format inchangé
+  (version 1), les anciennes sauvegardes restent lisibles.
+
+### Compatibilité
+- Android : nouvelle interface native `historyWrite` / `historyRead`. Aucune nouvelle permission.
+- C5MK, XIAO ESP32-S3, Bluetooth, USB, HDZero : firmwares inchangés (1.3.0-bp3 et pont OSD + Bluetooth de la 1.1).
+- La reconnexion USB / Bluetooth passe par la même vérification d'horloge (`reopen`).
+
+### Tests effectués (automatisés, sur PC / navigateur, sans matériel)
+- Tests JS (Node) : **142 / 142** réussis (avant : 99 / 99). Nouveaux : `clock.test.mjs` (17, dont
+  8 de bout en bout avec les vraies classes C5Link / PassDetector / Session de `timer.html`),
+  `calib.test.mjs` (13), `history.test.mjs` (11), `backup.test.mjs` (+2, 1 test adapté : une session
+  abîmée n'entraîne plus le refus complet mais sa mise de côté).
+- Tests Android (JUnit) : **10 / 10** réussis (inchangés).
+- Tests d'interface (Playwright, faux récepteur) : 20 scénarios OK (t24, t28, t29, t31, t34, t37, t38, t39, t40, t42-t46, t48-t53), dont 1 nouveau (t53 : quarantaine, copie durable, réparation de l'historique) ; t47 (5 thèmes × 5 tailles × 20 pages) : aucun débordement, aucune erreur, aucun bouton trop petit.
+- Calibration : t24 (scénarios simulés) donne les mêmes seuils qu'avant à ±0,5 dB près ; ce test tire du
+  bruit aléatoire et varie d'une exécution à l'autre, y compris sur la 1.1 (constaté).
+
+### Limitations connues
+- **Rien n'a été essayé sur du matériel réel** (téléphone + C5 + XIAO) : détection d'un vrai redémarrage
+  du C5, coupures Bluetooth / USB réelles, copie durable après un vrai arrêt brutal.
+- Un C5 qui redémarre puis atteint, avant la reconnexion, une horloge proche de l'ancienne (coupure
+  plus longue que son temps d'allumage précédent) peut ne pas être détecté si les mesures arrivent en
+  continu ; à la reconnexion, ce cas est détecté.
+- Reprise d'une course après fermeture de l'appli : comportement inchangé (la reprise s'appuie sur le
+  temps écoulé, pas sur l'horloge du C5).
+- Seuils de stabilité de la calibration (15 dB / 10 dB) choisis sans mesures réelles : à confirmer.
+
+---
+
+## 1.1 bêta — 13/12/2026 (non publiée, branche `bluetooth-1.1`)
+
+### Nouvelles fonctionnalités
+- Mode Bluetooth (boîtier 2 cartes) : choix USB / Bluetooth sous « Connecter » et dans Réglages › Matériel ;
+  recherche, choix et reconnexion automatique du boîtier ; état de la liaison ; « Oublier ce boîtier ».
+- Firmware C5 1.3.0-bp3 (« link UART host » : lignes `~` sur l'UART du lien, trames renvoyées) et pont
+  XIAO ESP32-S3 OSD + Bluetooth (service Nordic UART, mesures allégées en gardant les pics).
+
+### Tests effectués
+- Automatisés : 99 tests JS, 10 tests Android, tests d'interface ; firmware C5 : tests PC du dépôt + 7
+  scénarios « UART host » ; pont XIAO : 20 vérifications de l'allègement des mesures.
+### Limitations connues
+- Non testé sur le matériel. Les étapes de l'écran « Connecter » parlent encore de brancher le récepteur.
+
+## 1.0 bêta 2 — 13/12/2026 (publiée)
+### Nouvelles fonctionnalités
+- Mises à jour automatiques depuis les releases GitHub (vérification quotidienne, contrôle de la signature, confirmation Android).
+- Conseil « petit circuit : IPEX sans antenne, sensibilité Moyenne ».
+### Tests effectués
+- Automatisés : 99 tests JS, 10 tests Android, tests d'interface. Pas d'essai sur le matériel.
+
+## 1.0 bêta — 13/12/2026 (publiée, release supprimée ensuite)
+- Badge bêta, README, licences, captures, notes de version. APK signé en version de publication.
+
+## 1.0 — 13/12/2026 (non publiée seule)
+- Signature de publication (clé `chrono-fpv-release.jks`), libellés sans numéro interne.
+
+## 3.13 — 13/12/2026 (développement)
+- Coach FPV : moteur d'analyse, objectifs, programmes adaptatifs, apprentissage, interface, tests.
+
+## 3.12 — 13/12/2026 (développement)
+- Sauvegarde complète (export / import / restauration tout-ou-rien), analyse de réception RSSI, refonte visuelle, tests.
+
+## 3.11 — 13/12/2026 (développement)
+- Sauvegarde automatique et reprise de session, identifiants permanents des pilotes, historique en 5 vues, comparateur, tests.
+
+## 3.10 — 12/12/2026 (développement)
+- État de référence du dépôt.

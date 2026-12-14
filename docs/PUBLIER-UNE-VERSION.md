@@ -1,5 +1,7 @@
 # Publier une nouvelle version (pour que l'appli la propose)
 
+0. Mets à jour `CHANGELOG.md` (technique), `RELEASE_NOTES.md` (texte public de la release) et
+   `VERSION_HISTORY.md` (une ligne par version), à la racine du dépôt.
 1. Dans `app/build.gradle.kts`, augmente **versionCode** (+1) et change **versionName**
    (ex. `1.0-beta3`, `1.0`, `1.1-beta`, `1.1`).
 2. Compile l'APK signé (`gradlew assembleRelease`, avec les fichiers secrets à la racine) et
