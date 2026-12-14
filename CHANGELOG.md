@@ -18,6 +18,23 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Chrono en arrière-plan pendant une session** (demande de l'utilisateur : écouter de la musique ou
+  YouTube en même temps). Avant : en passant sur une autre appli ou en éteignant l'écran, Android mettait
+  la page en veille et les passages n'étaient plus comptés. Maintenant, pendant une session :
+  service au premier plan `SessionService` (notification « Chrono en cours · <mode> », type
+  `connectedDevice`, verrou processeur partiel, 6 h au plus) ; la WebView reste « visible » pour
+  Chromium (`KeepAliveWebView`, pas de `onPause`) et son processus garde la priorité
+  (`setRendererPriorityPolicy`). Démarré / arrêté par la page (`C5Native.sessionActive`, début et fin de
+  session dans `timer.html`). Android 13+ : autorisation des notifications demandée une fois.
+  Permissions ajoutées : FOREGROUND_SERVICE, FOREGROUND_SERVICE_CONNECTED_DEVICE, CHANGE_NETWORK_STATE
+  (prérequis Android 14 du type `connectedDevice`), WAKE_LOCK, POST_NOTIFICATIONS ; ACCESS_COARSE_LOCATION
+  (≤ Android 11, complète FINE, erreur lint existante corrigée). Test : `tests-ui/t55.py`.
+- **Annonces vocales prioritaires sur la musique** : pendant chaque annonce, l'appli prend le focus audio
+  « transitoire, avec baisse du son » (`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, usage « guidage vocal ») :
+  la musique des autres applis baisse puis revient 0,35 s après la dernière phrase. Certaines applis
+  mettent en pause au lieu de baisser (choix de l'appli de musique). Les bips ne sont pas concernés.
+- *Service, focus audio et fonctionnement écran éteint : compilés et vérifiés par lint, pas encore essayés
+  sur un téléphone.*
 - **Mode Bluetooth refusé si la carte XIAO ESP32-S3 ne répond pas** (demande de l'utilisateur). Avant :
   le choix « Bluetooth » (écran Connecter et Réglages › Matériel) était accepté sans vérification. Maintenant :
   une courte recherche Bluetooth (5 s, service du pont, `BleBridge.probe()` / `bleProbe` côté page) ;

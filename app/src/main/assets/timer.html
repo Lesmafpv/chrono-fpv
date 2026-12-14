@@ -2073,6 +2073,9 @@ async function start(resume) {
   show("scrRun");
   running = true;
   try { wakeLock = await navigator.wakeLock?.request("screen"); } catch (e) {}
+  // Android app (1.1.1): keeps timing in the background (notification "Chrono en cours"). The title is
+  // read once the page's translation has run.
+  setTimeout(() => { if (running) try { window.C5Native?.sessionActive?.(true, $("runWhat").textContent || ""); } catch (e) {} }, 300);
   if (resume) {
     lanes.forEach((lane, i) => { const sp = session.pilots[i]; if (lane && sp && sp.laps.length) { lane.best.textContent = formatLap(sp.best); window.C5X?.hud?.laps?.(lane, sp.laps, session.mode); } });
     if (session.raced) session.go((nowChip() ?? 0) - (Number.isFinite(resume.elapsedS) ? resume.elapsedS : 0));
@@ -2183,6 +2186,7 @@ function stop() {
   $("countdown").hidden = true;
   try { wakeLock?.release(); } catch (e) {}
   wakeLock = null;
+  try { window.C5Native?.sessionActive?.(false, ""); } catch (e) {}
   // Android app: keep the session for the history screen.
   try {
     window.C5X?.sessionEnded?.({

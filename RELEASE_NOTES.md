@@ -14,6 +14,9 @@ Le détail technique est dans `CHANGELOG.md`.
   et explique quoi vérifier.
 
 **Améliorations**
+- Le chrono continue pendant une session même si tu passes sur une autre appli (musique, YouTube) ou si tu
+  éteins l'écran : une notification « Chrono en cours » s'affiche jusqu'à la fin de la session.
+- Les annonces vocales passent devant la musique : le son des autres applis baisse le temps de chaque phrase.
 - Chronométrage plus fiable si le récepteur redémarre ou si la liaison est coupée : les temps restent justes,
   et un tour qui ne peut pas être mesuré n'est jamais inventé.
 - Calibration de la gate plus sûre : elle n'est validée que si les réglages détectent vraiment les passages,
@@ -35,6 +38,7 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ---
 
-*English*: Bluetooth mode for the 2-board box (beta, not yet tried on hardware). More reliable timing when the
+*English*: Timing keeps running in the background during a session (music, YouTube, screen off), and voice
+announcements lower the other apps' sound. Bluetooth mode for the 2-board box (beta, not yet tried on hardware). More reliable timing when the
 receiver restarts or the link drops (no invented lap times), safer gate calibration with clear reasons when it
 fails (first measurement now 2 m from the gate instead of 10 m, for small tracks), and a protected session history (damaged sessions are set aside, never deleted).

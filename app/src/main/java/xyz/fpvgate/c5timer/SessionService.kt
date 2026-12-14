@@ -1,0 +1,93 @@
+package xyz.fpvgate.c5timer
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+
+/**
+ * Chrono en arrière-plan (1.1.1) : pendant une session, ce service au premier plan (notification
+ * « Chrono en cours ») garde l'appli active quand le pilote passe sur une autre appli (musique,
+ * YouTube) ou éteint l'écran. Le processeur reste éveillé (verrou partiel) : la page continue de lire
+ * le récepteur, de compter les tours et d'annoncer les temps. Arrêté à la fin de la session.
+ * Type « connectedDevice » : l'appli parle au récepteur (USB ou Bluetooth).
+ */
+class SessionService : Service() {
+    companion object {
+        private const val CHANNEL = "session"
+        private const val NOTIF_ID = 4401
+        const val EXTRA_TITLE = "title"
+        @Volatile var running = false; private set
+
+        fun start(ctx: Context, title: String): Boolean = try {
+            val i = Intent(ctx, SessionService::class.java).putExtra(EXTRA_TITLE, title)
+            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+            true
+        } catch (e: Exception) { Diag.log("Arrière-plan : démarrage impossible ($e)"); false }
+
+        fun stop(ctx: Context) { try { ctx.stopService(Intent(ctx, SessionService::class.java)) } catch (_: Exception) {} }
+    }
+
+    private var wake: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val title = intent?.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: "Session en cours"
+        val n = notification(title)
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            else startForeground(NOTIF_ID, n)
+        } catch (e: Exception) {
+            Diag.log("Arrière-plan : service refusé par Android ($e)")
+            stopSelf(); return START_NOT_STICKY
+        }
+        if (wake == null) {
+            wake = (getSystemService(Context.POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ChronoFPV:session").apply {
+                    setReferenceCounted(false)
+                    acquire(6 * 60 * 60 * 1000L)   // filet de sécurité : 6 h au plus
+                }
+        }
+        if (!running) Diag.log("Arrière-plan : chrono actif ($title)")
+        running = true
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        try { wake?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
+        wake = null
+        if (running) Diag.log("Arrière-plan : fin")
+        running = false
+        super.onDestroy()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) { stopSelf(); super.onTaskRemoved(rootIntent) }
+
+    private fun notification(title: String): Notification {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Chrono en cours", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Affichée pendant une session : le chrono continue quand tu changes d'appli."
+                setShowBadge(false)
+            })
+        val open = PendingIntent.getActivity(this, 0,
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
+        return b.setSmallIcon(R.drawable.ic_stat_chrono)
+            .setContentTitle("Chrono en cours · $title")
+            .setContentText("Les tours sont comptés même si tu changes d'appli.")
+            .setContentIntent(open)
+            .setOngoing(true)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .build()
+    }
+}

@@ -10,6 +10,11 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Build
@@ -51,7 +56,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : Activity() {
 
-    private lateinit var web: WebView
+    private lateinit var web: KeepAliveWebView
     private lateinit var usb: UsbBridge
     private lateinit var ble: BleBridge
     /** "usb" (câble OTG) or "ble" (boîtier 2 cartes en Bluetooth), kept between launches. */
@@ -67,6 +72,79 @@ class MainActivity : Activity() {
     private val ttsQueued = AtomicInteger(0)
     private val ttsIds = AtomicInteger(0)
     private var lastBack = 0L
+    /** Session en cours (1.1.1) : la page reste active en arrière-plan, service « Chrono en cours ». */
+    @Volatile private var sessionOn = false
+    private var resumed = false
+    private var askedNotif = false
+
+    /**
+     * WebView qui peut rester « visible » pour Chromium quand l'appli passe en arrière-plan ou que
+     * l'écran s'éteint : sinon la page est mise en veille (minuteries ralenties) et le récepteur n'est
+     * plus lu. Seulement pendant une session.
+     */
+    class KeepAliveWebView(ctx: Context) : WebView(ctx) {
+        var keepAlive = false
+            set(v) { field = v; super.onWindowVisibilityChanged(if (v) View.VISIBLE else realVisibility) }
+        private var realVisibility = View.VISIBLE
+        override fun onWindowVisibilityChanged(visibility: Int) {
+            realVisibility = visibility
+            super.onWindowVisibilityChanged(if (keepAlive) View.VISIBLE else visibility)
+        }
+    }
+
+    // ---- annonces prioritaires sur la musique (1.1.1) --------------------------------------------
+    // Pendant une annonce, l'appli demande à Android de baisser le son des autres applis (« ducking »),
+    // puis le rend dès que la file d'annonces est vide.
+    private val speechAttrs by lazy {
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+    }
+    private val audioMgr by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    private val focusReq by lazy {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(speechAttrs)
+            .setWillPauseWhenDucked(false)
+            .setOnAudioFocusChangeListener { }
+            .build()
+    }
+    @Volatile private var focusHeld = false
+    private val releaseFocus = Runnable {
+        if (ttsQueued.get() == 0 && tts?.isSpeaking != true) abandonFocus() else scheduleFocusRelease()
+    }
+    private fun takeFocus() {
+        ui.removeCallbacks(releaseFocus)
+        if (focusHeld) return
+        focusHeld = try { audioMgr.requestAudioFocus(focusReq) != AudioManager.AUDIOFOCUS_REQUEST_FAILED } catch (_: Exception) { false }
+    }
+    private fun scheduleFocusRelease() { ui.removeCallbacks(releaseFocus); ui.postDelayed(releaseFocus, 350) }
+    private fun abandonFocus() {
+        ui.removeCallbacks(releaseFocus)
+        if (!focusHeld) return
+        focusHeld = false
+        try { audioMgr.abandonAudioFocusRequest(focusReq) } catch (_: Exception) {}
+    }
+
+    private fun setSession(on: Boolean, title: String) = ui.post {
+        if (on == sessionOn) return@post
+        sessionOn = on
+        web.keepAlive = on
+        try {
+            web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on)
+        } catch (_: Exception) {}
+        if (on) {
+            SessionService.start(this, title)
+            if (Build.VERSION.SDK_INT >= 33 && !askedNotif &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                askedNotif = true
+                try { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF) } catch (_: Exception) {}
+            }
+        } else {
+            SessionService.stop(this)
+            if (!resumed) web.onPause()   // session finie en arrière-plan : la page peut se mettre en veille
+        }
+    }
 
     private val version by lazy {
         try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }
@@ -98,7 +176,7 @@ class MainActivity : Activity() {
         initTts()
 
         val root = FrameLayout(this)
-        web = WebView(this)
+        web = KeepAliveWebView(this)
         root.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         diagPanel = buildDiagPanel()
         diagPanel.visibility = View.GONE
@@ -158,12 +236,14 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         web.onResume()
         if (::updater.isInitialized) updater.onResume()
     }
 
     override fun onPause() {
-        web.onPause()
+        resumed = false
+        if (!sessionOn) web.onPause()   // pendant une session, la page continue (chrono en arrière-plan)
         super.onPause()
     }
 
@@ -185,6 +265,8 @@ class MainActivity : Activity() {
         flasher.shutdown()
         usb.shutdown()
         ble.close()
+        SessionService.stop(this)
+        abandonFocus()
         tts?.shutdown()
         web.destroy()
         super.onDestroy()
@@ -262,11 +344,12 @@ class MainActivity : Activity() {
             val lang = if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
                 t.setLanguage(Locale.getDefault()); "langue du téléphone (anglais absent)"
             } else "anglais"
+            try { t.setAudioAttributes(speechAttrs) } catch (_: Exception) {}
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) { ttsQueued.updateAndGet { maxOf(0, it - 1) } }
-                override fun onDone(id: String?) {}
-                @Deprecated("Deprecated in Java") override fun onError(id: String?) {}
-                override fun onStop(id: String?, interrupted: Boolean) {}
+                override fun onDone(id: String?) { ui.post { scheduleFocusRelease() } }
+                @Deprecated("Deprecated in Java") override fun onError(id: String?) { ui.post { scheduleFocusRelease() } }
+                override fun onStop(id: String?, interrupted: Boolean) { ui.post { scheduleFocusRelease() } }
             })
             ttsLang = if (lang == "anglais") "en-US" else ""
             ttsReady = true
@@ -304,13 +387,17 @@ class MainActivity : Activity() {
             t.setSpeechRate(rate.coerceIn(0.1f, 4f))
             t.setPitch(pitch.coerceIn(0.1f, 4f))
             ttsQueued.incrementAndGet()
+            ui.post { takeFocus() }
             t.speak(text, TextToSpeech.QUEUE_ADD, null, "u" + ttsIds.incrementAndGet())
         }
-        @JavascriptInterface fun ttsCancel() { tts?.stop(); ttsQueued.set(0) }
+        @JavascriptInterface fun ttsCancel() { tts?.stop(); ttsQueued.set(0); ui.post { scheduleFocusRelease() } }
         @JavascriptInterface fun ttsPending(): Boolean = ttsQueued.get() > 0
         @JavascriptInterface fun ttsSpeaking(): Boolean = tts?.isSpeaking == true
 
         @JavascriptInterface fun keepScreenOn(on: Boolean) = setScreenOn(on)
+        /** Début / fin d'une session : chrono en arrière-plan (service + page active). */
+        @JavascriptInterface fun sessionActive(on: Boolean, title: String) = setSession(on, title)
+        @JavascriptInterface fun sessionBackground(): Boolean = SessionService.running
         @JavascriptInterface fun flashDevices(): String = flasher.devicesJson()
         @JavascriptInterface fun flashBundled(): String = flasher.bundledJson()
         @JavascriptInterface fun flashLoadBundled(file: String) = flasher.loadBundled(file)
@@ -424,6 +511,7 @@ class MainActivity : Activity() {
     private val BOXES = setOf("boitier-waveshare-seule", "boitier-2-cartes")
     private val REQ_BACKUP_SAVE = 4201
     private val REQ_BACKUP_OPEN = 4202
+    private val REQ_NOTIF = 4203
 
     /** Partage un fichier des assets avec une autre appli (copie temporaire dans le cache). */
     // ---- sauvegarde complète ------------------------------------------------------------------------
