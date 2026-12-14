@@ -25,6 +25,8 @@ const phone = () => memStore({
   "c5x.gates": JSON.stringify([{ id: "g1", name: "Gate 40 cm", enterDb: 9 }]),
   "c5x.tracks": JSON.stringify([{ id: "t1", name: "Salon" }]),
   "c5x.coach": JSON.stringify({ v: 1, pilots: { pM: { goals: [{ id: "g1", type: "regularity", ctx: "t1|d1", status: "active" }], done: [], recos: [], obs: [], obsLog: [], levels: { regularity: 1 }, seen: [1], program: null } } }),
+  "c5x.history.quarantine": JSON.stringify([{ at: 5, why: "invalid", label: "session n° 9", problems: ["date absente ou illisible"], raw: { id: 9, pilots: [] } }]),
+  "c5x.calLog": JSON.stringify([{ at: 4, ok: true, enter: 12, exit: 8, mode: "corners", codes: [], warn: [], pts: {} }]),
   "c5x.fwApiKey": "fgk_SECRET",
   "c5x.live": "{\"kind\":\"c5x-live\"}",
   "c5x.history.bak-v1": "[]",
@@ -99,9 +101,42 @@ test("données incohérentes avec une empreinte valide (fichier refait à la mai
   const r = B.inspect(JSON.stringify(f));
   assert.equal(r.ok, false); assert.match(r.error, /double/);
   const g = JSON.parse(B.build(phone(), {}).text);
+});
+
+test("1.1.1 : sauvegarde avec une session abîmée → restaurée, session mise de côté et signalée, rien d'effacé", () => {
+  const g = JSON.parse(B.build(phone(), {}).text);
   g.data["c5x.history"][0].pilots[0].laps.push("vite");
   delete g.integrity; g.integrity = { algorithm: "SHA-256", value: B.sha256(B.stable(g)) };
-  assert.match(B.inspect(JSON.stringify(g)).error, /temps au tour invalide/);
+  const r = B.inspect(JSON.stringify(g));
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.setAside, 1);
+  assert.ok(r.warnings.some(w => /mises de côté/.test(w) && /temps impossible/.test(w)), r.warnings.join(" | "));
+  const st = memStore();
+  assert.equal(B.restore(st, r).ok, true);
+  const h = JSON.parse(st.get("c5x.history")), q = JSON.parse(st.get("c5x.history.quarantine"));
+  assert.deepEqual(h.map(s => s.id), [2]);
+  assert.equal(q.length, 2);   // celle déjà en quarantaine + la nouvelle
+  assert.deepEqual(q[1].raw.pilots[0].laps, [4.1, 3.9, "vite"], "données d'origine gardées");
+});
+
+test("1.1.1 : export puis restauration cohérents (même contrôle), réparations sûres signalées", () => {
+  const st = phone();
+  const hist = JSON.parse(st.get("c5x.history"));
+  hist.push({ id: 3, date: "2026-12-01T10:00:00Z", pilots: [{ name: "A", laps: [5] }] });
+  hist.push(JSON.parse(JSON.stringify(hist[0])));   // doublon exact
+  st.set("c5x.history", JSON.stringify(hist));
+  const text = B.build(st, {}).text, r = B.inspect(text);
+  assert.equal(r.ok, true, r.error);
+  assert.ok(r.warnings.some(w => /réparée/.test(w)));
+  const fresh = memStore();
+  assert.equal(B.restore(fresh, r).ok, true);
+  const h = JSON.parse(fresh.get("c5x.history"));
+  assert.deepEqual(h.map(s => s.id).sort(), [1, 2, 3]);
+  assert.equal(typeof h.find(s => s.id === 3).date, "number");
+  // la sauvegarde refaite depuis l'état restauré est propre
+  const again = B.inspect(B.build(fresh, {}).text);
+  assert.equal(again.ok, true); assert.equal(again.setAside, 0);
+  assert.ok(!again.warnings.some(w => /réparée|mises de côté/.test(w)));
 });
 
 test("format incompatible : autre appli, version future non lisible, version future lisible", () => {

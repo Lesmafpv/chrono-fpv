@@ -341,19 +341,87 @@
   // écrasé en silence : son texte est d'abord copié (fichier de sauvegarde natif et
   // clé de secours), puis l'appli repart d'une liste vide et le signale.
   var histIssue = null;
+  // 1.1.1 : sessions invalides, réparées ou en double : rien n'est effacé. Les invalides partent en
+  // quarantaine (QUAR_KEY, comprise dans la sauvegarde complète) avec leurs données brutes, après
+  // une copie de sécurité native de tout l'historique d'origine ; les notes s'affichent dans l'Historique.
+  var QUAR_KEY = "c5x.history.quarantine", histNotes = [];
+  function stamp() { return new Date().toISOString().replace(/[:.]/g, "-"); }
+  function quarantine(items) {
+    var q = [];
+    try { q = JSON.parse(localStorage.getItem(QUAR_KEY) || "[]"); if (!Array.isArray(q)) q = []; } catch (e) { q = []; }
+    var known = {};
+    q.forEach(function (x) { known[JSON.stringify(x.raw)] = 1; });
+    items.forEach(function (x) { var k = JSON.stringify(x.raw); if (!known[k]) { known[k] = 1; q.push(x); } });
+    localStorage.setItem(QUAR_KEY, JSON.stringify(q));   // lève une exception si le stockage refuse : rien n'est réécrit
+    return q.length;
+  }
   function history() {
     var raw = null;
     try { raw = localStorage.getItem(HIST_KEY); } catch (e) {}
     var r = window.C5Data ? C5Data.parseHistory(raw) : { ok: true, list: loadJson(HIST_KEY, []) };
     if (!r.ok && raw) {
-      var tag = "history-unreadable-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+      var tag = "history-unreadable-" + stamp() + ".json";
       backup(tag, raw);
       try { localStorage.setItem("c5x.history.unreadable", raw); localStorage.removeItem(HIST_KEY); } catch (e) {}
       histIssue = tag;
     }
+    if (r.ok && raw && r.clean === false) {
+      var copy = "history-before-repair-" + stamp() + ".json", now = Date.now();
+      backup(copy, raw);
+      try {
+        var items = (r.invalid || []).map(function (x) { return { at: now, why: "invalid", label: x.label, problems: x.problems, raw: x.raw }; })
+          .concat((r.duplicates || []).filter(function (d) { return d.identical; }).map(function (d) { return { at: now, why: "duplicate", label: d.label, problems: ["copie identique d'une autre session"], raw: d.raw }; }));
+        if (items.length) quarantine(items);
+        saveHistory(r.list);   // l'historique d'origine reste dans la copie de sécurité
+        (r.invalid || []).forEach(function (x) { histNotes.push(L("Mise de côté (pas effacée) : ", "Set aside (not deleted): ") + x.label + " — " + x.problems.slice(0, 3).join(" ; ")); });
+        (r.repaired || []).forEach(function (x) { histNotes.push(L("Réparée : ", "Repaired: ") + x.label + " — " + x.what.join(" ; ")); });
+        (r.duplicates || []).forEach(function (d) { histNotes.push((d.identical ? L("Doublon mis de côté : ", "Duplicate set aside: ") : L("Identifiant en double renommé : ", "Duplicate id renamed: ")) + d.label); });
+        histNotes.push(L("Copie de l'historique d'origine : « ", "Copy of the original history: “") + copy + L(" ».", "”."));
+      } catch (e) {
+        histNotes.push(L("Des sessions sont abîmées, mais la mise de côté a échoué : l'historique n'a pas été modifié.", "Some sessions are damaged, but setting them aside failed: the history wasn't changed."));
+      }
+    }
     return r.list;
   }
-  function saveHistory(list) { saveJson(HIST_KEY, list); }
+  // Ajout d'une session ; au-delà de HIST_MAX sessions, les plus anciennes ne sont plus effacées
+  // en silence : elles partent d'abord dans un fichier d'archive natif (1.1.1).
+  function addSession(h, s) {
+    if (!window.C5Data) return h.concat([s]);
+    var out = C5Data.upsert(h, s, HIST_MAX);
+    var kept = {};
+    out.forEach(function (x) { kept[typeof x.id + ":" + x.id] = 1; });
+    var gone = h.filter(function (x) { return x.id !== s.id && !kept[typeof x.id + ":" + x.id]; });
+    if (gone.length) {
+      var name = "history-archive-" + stamp() + ".json";
+      backup(name, JSON.stringify(gone));
+      histNotes.push(gone.length + L(" session(s) ancienne(s) archivée(s) dans « ", " old session(s) archived in “") + name + L(" » (limite de ", "” (limit of ") + HIST_MAX + L(" sessions).", " sessions)."));
+    }
+    return out;
+  }
+  function saveHistory(list) {
+    var text = JSON.stringify(list);
+    try { localStorage.setItem(HIST_KEY, text); } catch (e) {}
+    try { if (N && N.historyWrite) N.historyWrite(text); } catch (e) {}   // copie durable (écriture atomique)
+  }
+  // Au démarrage : sessions présentes dans la copie durable mais absentes de la page (fermeture
+  // brutale juste après une écriture, stockage de la page vidé) : elles sont remises, jamais perdues.
+  function historyMirrorSync() {
+    if (!N || !N.historyRead || !window.C5Data) return;
+    var m = "";
+    try { m = N.historyRead() || ""; } catch (e) { return; }
+    var local = history();
+    if (!m) { if (local.length) saveHistory(local); return; }   // première fois : la copie est créée
+    var mr = C5Data.parseHistory(m);
+    if (!mr.ok) return;
+    var have = {};
+    local.forEach(function (x) { have[typeof x.id + ":" + x.id] = 1; });
+    var missing = mr.list.filter(function (x) { return !have[typeof x.id + ":" + x.id]; });
+    if (!missing.length) return;
+    var merged = local.slice();
+    missing.forEach(function (x) { merged = C5Data.upsert(merged, x, 0); });
+    saveHistory(merged);
+    histNotes.push(missing.length + L(" session(s) récupérée(s) depuis la copie de sécurité de l'historique.", " session(s) recovered from the history's backup copy."));
+  }
   function backup(name, text) {
     try { if (N && N.backupWrite) N.backupWrite(name, text); } catch (e) {}
   }
@@ -371,7 +439,7 @@
     s.schema = window.C5Data ? C5Data.SCHEMA : 2;
     var ctx = sessionContext();
     Object.keys(ctx).forEach(function (k) { if (s[k] === undefined) s[k] = ctx[k]; });
-    h = window.C5Data ? C5Data.upsert(h, s, HIST_MAX) : h.concat([s]);   // même id : remplacée, jamais en double
+    h = addSession(h, s);   // même id : remplacée, jamais en double
     // bilans de réception : le détail seconde par seconde n'est gardé que pour les 40 dernières sessions
     if (window.C5Rx) { var withSeries = 0; for (var hi = h.length - 1; hi >= 0; hi--) { if (h[hi].rx && h[hi].rx.pilots && !h[hi].rx.thinned) { if (++withSeries > 40) h[hi].rx = C5Rx.thin(h[hi].rx); } } }
     lastRx = s; setTimeout(rxResultsButton, 0);
@@ -488,6 +556,14 @@
     var notice = histIssue ? '<div class="card" style="border-color:var(--warn)"><p style="color:var(--warn);margin:0">' +
       L("L'ancien historique était illisible : il a été mis de côté (copie de sécurité « ", "The previous history was unreadable: it was set aside (backup copy “") + esc(histIssue) +
       L(" »), rien n'a été effacé.", "”), nothing was deleted.") + "</p></div>" : "";
+    var qn = 0;
+    try { qn = (JSON.parse(localStorage.getItem(QUAR_KEY) || "[]") || []).length; } catch (e) {}
+    if (qn && !histNotes.length) notice += '<div class="card"><p class="muted" style="margin:0">' + qn +
+      L(" session(s) abîmée(s) mise(s) de côté : conservée(s) sur le téléphone et dans la sauvegarde complète.", " damaged session(s) set aside: kept on the phone and in the full backup.") + "</p></div>";
+    if (histNotes.length) notice += '<div class="card" style="border-color:var(--warn)"><p style="color:var(--warn);margin:0 0 6px"><b>' +
+      L("Contrôle de l'historique", "History check") + "</b></p>" + histNotes.slice(0, 8).map(function (t) { return '<p class="muted" style="margin:4px 0;overflow-wrap:anywhere">' + esc(t) + "</p>"; }).join("") +
+      (histNotes.length > 8 ? '<p class="muted" style="margin:4px 0">… ' + (histNotes.length - 8) + L(" autre(s)", " more") + "</p>" : "") +
+      '<p class="muted" style="margin:6px 0 0">' + L("Les sessions mises de côté restent dans le téléphone et dans la sauvegarde complète.", "Sessions set aside stay on the phone and in the full backup.") + "</p></div>";
     if (!h.length) {
       box.innerHTML = notice + '<div class="card"><p>' + L("Aucune session enregistrée pour l'instant.", "No session saved yet.") + '</p><p class="muted" style="margin-top:8px">' +
         L("Chaque session est sauvegardée pendant qu'elle se déroule et gardée ici, sur ce téléphone.", "Every session is saved while it runs and kept here, on this phone.") + "</p></div>";
@@ -1569,7 +1645,7 @@
     if (!recov) return;
     if (C5Data.liveLapCount(recov)) {
       var ih = C5Data.liveToHistory(recov, "interrupted");
-      var h = C5Data.upsert(history(), ih, HIST_MAX);
+      var h = addSession(history(), ih);
       saveHistory(h);
       coachOnSession(ih);
     }
@@ -2936,7 +3012,8 @@
     setTimeout(fwInit, 600);   // dernière version officielle (API FPVGate) pour le bandeau firmware
     setTimeout(updStartup, 2500);
     linkConnectUi(); linkHook();   // nouvelle version de l'appli sur GitHub ? (au plus 1 fois par jour)
-    try { migrateOnce(); } catch (e) { console.error(e); }   // une seule fois, copie de l'historique avant
+    try { migrateOnce(); } catch (e) { console.error(e); }
+    try { historyMirrorSync(); } catch (e) { console.error(e); }   // 1.1.1   // une seule fois, copie de l'historique avant
     syncRegistry();
     setTimeout(checkRecovery, 300);   // session interrompue ?
     setTimeout(restoredNotice, 400);

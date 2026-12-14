@@ -350,6 +350,9 @@ class MainActivity : Activity() {
         @JavascriptInterface fun liveWrite(json: String): Boolean = DurableStore.write(File(filesDir, "live-session.json"), json)
         @JavascriptInterface fun liveRead(): String = DurableStore.read(File(filesDir, "live-session.json")) ?: ""
         @JavascriptInterface fun liveClear() { File(filesDir, "live-session.json").delete() }
+        // 1.1.1 : copie durable de l'historique (écriture atomique), relue si le stockage de la page perd des sessions.
+        @JavascriptInterface fun historyWrite(json: String): Boolean = DurableStore.write(File(filesDir, "history-mirror.json"), json)
+        @JavascriptInterface fun historyRead(): String = DurableStore.read(File(filesDir, "history-mirror.json")) ?: ""
         // Copies de sécurité (avant migration, historique illisible) : jamais effacées par l'appli.
         @JavascriptInterface fun backupWrite(name: String, text: String): Boolean {
             val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(80).ifEmpty { "backup.json" }

@@ -22,6 +22,8 @@
     "c5mk.timer":  { what: "pilotes, canaux, drone de chaque pilote, sensibilité, seuils, temps minimum, voix, mode de course", type: "object", check: checkCfg },
     "c5x.prefs":   { what: "thème, couleurs, affichage, voix, OSD, piste choisie, analyse de réception", type: "object" },
     "c5x.history": { what: "historique des sessions (tours, statistiques, réception)", type: "array", check: checkHistory },
+    "c5x.history.quarantine": { what: "sessions abîmées mises de côté, avec leurs données d'origine", type: "array" },
+    "c5x.calLog":  { what: "journal des 10 dernières calibrations de la gate (diagnostic)", type: "array" },
     "c5x.pilots":  { what: "fiches pilotes et leurs identifiants permanents", type: "array", check: checkIdList },
     "c5x.schema":  { what: "version du format de l'historique", type: "number" },
     "c5x.drones":  { what: "drones et leurs identifiants permanents", type: "array", check: checkIdList },
@@ -42,17 +44,18 @@
     }
     return null;
   }
-  function checkHistory(v) {
-    for (var i = 0; i < v.length; i++) {
-      var s = v[i];
-      if (!isObj(s) || typeof s.date !== "number" || !Array.isArray(s.pilots)) return "session n° " + (i + 1) + " illisible";
-      for (var j = 0; j < s.pilots.length; j++) {
-        var p = s.pilots[j];
-        if (!isObj(p) || !Array.isArray(p.laps)) return "session n° " + (i + 1) + " : pilote sans tours";
-        for (var k = 0; k < p.laps.length; k++) if (typeof p.laps[k] !== "number" || !isFinite(p.laps[k])) return "session n° " + (i + 1) + " : temps au tour invalide";
-      }
-    }
-    return null;
+  // 1.1.1 : même contrôle que l'appli à l'ouverture de l'historique (c5-data.js validateSession).
+  // Une session abîmée ne bloque plus la restauration : elle est mise de côté (quarantaine) et
+  // signalée, jamais effacée. Seule une liste qui n'est pas une liste est refusée (typeOk).
+  function data() {
+    if (typeof module === "object" && module.exports && typeof require === "function") return require("./c5-data.js");
+    return typeof C5Data !== "undefined" ? C5Data : null;
+  }
+  function checkHistory() { return null; }
+  function historyIssues(hist) {
+    var D = data();
+    if (!D || !D.checkSessions) return null;
+    return D.checkSessions(hist);
   }
   function checkCoach(v) {
     if (!isObj(v.pilots)) return "état du coach sans pilotes";
@@ -213,6 +216,25 @@
       if (why) bad.push(k + " : " + why);
     });
     if (bad.length) return fail("Données abîmées dans la sauvegarde : " + bad.join(" ; ") + ". Rien n'a été restauré.");
+    // historique : sessions abîmées mises de côté, réparations sûres appliquées, tout est signalé
+    var setAside = [];
+    if (Array.isArray(f.data["c5x.history"])) {
+      var hc = historyIssues(f.data["c5x.history"]);
+      if (hc && (hc.invalid.length || hc.repaired.length || hc.duplicates.length)) {
+        var now = Date.now();
+        hc.invalid.forEach(function (x) { setAside.push({ at: now, why: "invalid", label: x.label, problems: x.problems, raw: x.raw }); });
+        hc.duplicates.filter(function (d) { return d.identical; }).forEach(function (d) { setAside.push({ at: now, why: "duplicate", label: d.label, problems: ["copie identique d'une autre session"], raw: d.raw }); });
+        f.data["c5x.history"] = hc.list;
+        if (setAside.length) {
+          f.data["c5x.history.quarantine"] = (Array.isArray(f.data["c5x.history.quarantine"]) ? f.data["c5x.history.quarantine"] : []).concat(setAside);
+          warnings.push(setAside.length + " session(s) abîmée(s) ou en double seront mises de côté (pas effacées) : " +
+            setAside.slice(0, 5).map(function (x) { return x.label + " — " + x.problems.slice(0, 2).join(", "); }).join(" ; ") +
+            (setAside.length > 5 ? " ; …" : "") + ".");
+        }
+        if (hc.repaired.length) warnings.push(hc.repaired.length + " session(s) réparée(s) : " +
+          hc.repaired.slice(0, 5).map(function (x) { return x.label + " — " + x.what.join(", "); }).join(" ; ") + ".");
+      }
+    }
     // cohérence entre données : un pilote d'une session doit exister dans les fiches
     var reg = f.data["c5x.pilots"] || [], ids = {};
     reg.forEach(function (p) { ids[p.id] = 1; });
@@ -224,7 +246,7 @@
     if (unknown.length) warnings.push("Données ignorées (inconnues de cette version) : " + unknown.join(", "));
     var c = counts(f.data);
     return {
-      ok: true, file: f, warnings: warnings, missing: missing,
+      ok: true, file: f, warnings: warnings, missing: missing, setAside: setAside.length,
       summary: { pilots: c.pilots, drones: c.drones, tracks: c.tracks, gates: c.gates, sessions: c.sessions, laps: c.laps,
                  createdAt: f.createdAt, appVersion: f.app && f.app.version || "?", formatVersion: v,
                  historySchema: f.data["c5x.schema"] || (f.data["c5x.history"] ? 1 : null) },

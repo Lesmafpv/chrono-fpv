@@ -60,15 +60,78 @@
   }
 
   // ---- historique : lecture prudente --------------------------------------------------------
-  // Retourne { ok, list, error }. Une liste illisible n'est jamais remplacée par [] :
-  // l'appelant doit garder le texte d'origine (voir safeWrite côté page).
+  // 1.1.1 : rien n'est jamais supprimé en silence. Une session est soit valide, soit réparée (cas
+  // sûrs : date écrite en texte, identifiant ou nom de pilote manquant, identifiant en double),
+  // soit invalide : elle est alors rendue à part (invalid, avec ses données brutes) pour que la
+  // page la mette en quarantaine, jamais effacée. Même contrôle pour l'export et la restauration
+  // (c5-backup.js utilise validateSession).
+  var MAX_LAP_S = 86400;
+  function sessionLabel(s, index) {
+    var d = s && isNum(s.date) ? new Date(s.date) : null;
+    return "session n° " + (index + 1) + (s && s.id !== undefined ? " (id " + s.id + ")" : "") +
+      (d && !isNaN(d.getTime()) ? " du " + d.toISOString().slice(0, 10) : "");
+  }
+  // Rend { ok, repairs: [texte], problems: [texte], session } : session = copie réparée (si ok).
+  function validateSession(s0, index) {
+    var problems = [], repairs = [];
+    if (!s0 || typeof s0 !== "object" || Array.isArray(s0)) return { ok: false, problems: ["n'est pas une session"], repairs: repairs };
+    var s = JSON.parse(JSON.stringify(s0));
+    if (!isNum(s.date)) {
+      var parsed = typeof s.date === "string" ? Date.parse(s.date) : NaN;
+      if (isFinite(parsed) && parsed > 0) { s.date = parsed; repairs.push("date écrite en texte, convertie"); }
+      else problems.push("date absente ou illisible");
+    } else if (s.date <= 0) problems.push("date impossible");
+    if (s.id === undefined || s.id === null || s.id === "") {
+      if (isNum(s.date)) { s.id = s.date; repairs.push("identifiant manquant, recréé d'après la date"); }
+      else problems.push("identifiant manquant");
+    }
+    if (!Array.isArray(s.pilots)) problems.push("liste des pilotes absente");
+    else s.pilots.forEach(function (p, j) {
+      if (!p || typeof p !== "object" || Array.isArray(p)) { problems.push("pilote n° " + (j + 1) + " illisible"); return; }
+      if (typeof p.name !== "string" || !p.name) { p.name = "Pilote " + (j + 1); repairs.push("nom du pilote n° " + (j + 1) + " manquant"); }
+      if (!Array.isArray(p.laps)) { problems.push("pilote « " + p.name + " » sans liste de tours"); return; }
+      p.laps.forEach(function (l, k) {
+        if (typeof l !== "number" || !isFinite(l) || l <= 0 || l > MAX_LAP_S)
+          problems.push("pilote « " + p.name + " », tour n° " + (k + 1) + " : temps impossible (" + String(l) + ")");
+      });
+      if (p.total !== undefined && p.total !== null && !(isNum(p.total) && p.total >= 0)) problems.push("pilote « " + p.name + " » : temps total impossible");
+    });
+    return { ok: problems.length === 0, problems: problems, repairs: repairs, session: problems.length ? null : s };
+  }
+  // Contrôle d'une liste entière : valides (réparées comprises), invalides, doublons.
+  function checkSessions(v) {
+    var list = [], invalid = [], repaired = [], duplicates = [], seen = {};
+    v.forEach(function (s0, i) {
+      var r = validateSession(s0, i);
+      if (!r.ok) { invalid.push({ index: i, label: sessionLabel(s0, i), problems: r.problems, raw: s0 }); return; }
+      var s = r.session, key = typeof s.id + ":" + s.id;
+      if (seen[key] !== undefined) {
+        var first = list[seen[key]];
+        if (JSON.stringify(first) === JSON.stringify(s)) { duplicates.push({ index: i, label: sessionLabel(s, i), identical: true, raw: s0 }); return; }
+        var n = 2;
+        while (seen[typeof s.id + ":" + s.id + "-" + n] !== undefined) n++;
+        s.id = String(s.id) + "-" + n;
+        r.repairs.push("identifiant déjà utilisé par une autre session, renommé « " + s.id + " »");
+        duplicates.push({ index: i, label: sessionLabel(s, i), identical: false });
+        key = typeof s.id + ":" + s.id;
+      }
+      seen[key] = list.length;
+      list.push(s);
+      if (r.repairs.length) repaired.push({ index: i, label: sessionLabel(s, i), what: r.repairs });
+    });
+    return { list: list, invalid: invalid, repaired: repaired, duplicates: duplicates };
+  }
+  // Retourne { ok, list, dropped, invalid, repaired, duplicates, clean, error }. Une liste
+  // illisible n'est jamais remplacée par [] : l'appelant garde le texte d'origine.
   function parseHistory(raw) {
     if (raw === null || raw === undefined || raw === "") return { ok: true, list: [] };
     try {
       var v = JSON.parse(raw);
       if (!Array.isArray(v)) return { ok: false, list: [], error: "not-an-array" };
-      var list = v.filter(function (s) { return s && typeof s === "object" && Array.isArray(s.pilots) && isNum(s.date); });
-      return { ok: true, list: list, dropped: v.length - list.length };
+      var c = checkSessions(v);
+      var removed = c.invalid.length + c.duplicates.filter(function (d) { return d.identical; }).length;
+      return { ok: true, list: c.list, dropped: removed, invalid: c.invalid, repaired: c.repaired, duplicates: c.duplicates,
+               clean: !c.invalid.length && !c.repaired.length && !c.duplicates.length };
     } catch (e) {
       return { ok: false, list: [], error: "json" };
     }
@@ -277,7 +340,7 @@
   return {
     SCHEMA: SCHEMA, NEAR_PB: NEAR_PB, MIN_LAPS: MIN_LAPS,
     stats: stats, consec: consec, quantile: quantile, reliability: reliability,
-    parseHistory: parseHistory, upsert: upsert, newId: newId,
+    parseHistory: parseHistory, validateSession: validateSession, checkSessions: checkSessions, upsert: upsert, newId: newId,
     migrate: migrate, detachByName: detachByName, mergePilots: mergePilots,
     liveSnapshot: liveSnapshot, parseLive: parseLive, newerLive: newerLive, liveToHistory: liveToHistory, liveLapCount: liveLapCount, canResume: canResume,
     rows: rows, aggregate: aggregate, trend: trend, compare: compare,
