@@ -20,6 +20,7 @@
 <script src="c5-hud.js"></script>
 <script src="c5-tuto-content.js"></script>
 <script src="c5-tuto.js"></script>
+<script src="c5-voice.js"></script>
 <script src="c5-i18n.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111317">
@@ -1062,6 +1063,8 @@ class Session {
     this.timeUp = false;
     this.goT = null;   // race start, C5 clock
     this.clockResets = 0;   // Android app (1.1.1): C5 restarts during the session
+    this.paused = false;    // Android app (1.1.1): practice paused by voice (battery change)
+    this.pauses = 0;
     this.pilots = Array.from({ length: pilots }, () => ({ lastT: null, laps: [], best: null, finished: false, finishT: null }));
   }
 
@@ -1071,6 +1074,21 @@ class Session {
   clockReset() {
     this.clockResets++;
     this.pilots.forEach(p => { if (!p.finished && p.lastT !== null) p.resume = true; });
+  }
+
+  // Android app (1.1.1): practice pause (« Chrono pause », battery change). Passes are ignored; the lap
+  // in progress isn't counted (same rule as a C5 restart). « Chrono go »: each pilot starts again at
+  // their next pass ("resume"), laps so far kept. Practice only (a race isn't paused).
+  pause() {
+    if (this.raced || this.paused) return false;
+    this.paused = true; this.pauses++;
+    this.pilots.forEach(p => { if (!p.finished && p.lastT !== null) p.resume = true; });
+    return true;
+  }
+  unpause() {
+    if (!this.paused) return false;
+    this.paused = false;
+    return true;
   }
 
   go(tChip) { this.goT = tChip; }
@@ -1104,6 +1122,7 @@ class Session {
   // finished, totalS }.
   pass(i, t) {
     const p = this.pilots[i];
+    if (this.paused) return { kind: "ignored" };   // Android app (1.1.1): practice paused
     if (p.resume && !p.finished && !(this.raced && (this.goT === null || t < this.goT))) {   // Android app (1.1.1)
       p.resume = false;
       p.lastT = t;
@@ -2195,7 +2214,8 @@ function stop() {
       id: liveMeta ? liveMeta.id : Date.now(), status: "completed",
       date: liveMeta ? liveMeta.startedAt : Date.now(), mode: cfg.mode, lapsToWin: cfg.laps, timeMin: session.timed ? cfg.timeMin ?? 3 : undefined,
       order: session.raced ? session.standings() : undefined,
-      clockResets: session.clockResets || undefined,   // Android app (1.1.1): C5 restarts (laps across them not counted)
+      clockResets: session.clockResets || undefined,
+      pauses: session.pauses || undefined,   // Android app (1.1.1): voice pauses (practice)   // Android app (1.1.1): C5 restarts (laps across them not counted)
       rx: window.C5X?.rxEnd?.(),   // Android app: reception report
       pilots: cfg.pilots.map((p, i) => {
         const s = session.pilots[i];
@@ -2378,6 +2398,12 @@ window.C5X?.hooks?.({
     return true;
   },
   isRunning: () => running,
+  // Android app (1.1.1): voice commands (c5-voice.js). Practice pause / go, and stop.
+  c5Pause: () => { if (!running || !session || !session.pause()) return false; liveSave(true); return true; },
+  c5Unpause: () => { if (!running || !session || !session.unpause()) return false; liveSave(true); return true; },
+  c5Paused: () => !!(running && session && session.paused),
+  c5Raced: () => !!(session && session.raced),
+  c5Stop: () => { if (!running) return false; stop(); return true; },
   say: t => say(t),   // Android app: reception alerts (voice off if the user turned it off)
   // Settings summary (c5-extras.js): read-only.
   summary: () => ({ pilots: cfg.pilots.map(p => ({ id: p.id, name: p.name, ch: channelName(p.mhz), mhz: p.mhz, drone: p.drone || null })),

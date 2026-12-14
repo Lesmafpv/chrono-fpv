@@ -18,6 +18,31 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Commandes vocales hors ligne : « Chrono pause », « Chrono go » / « Chrono reprise », « Chrono stop »**
+  (demande de l'utilisateur ; mot d'appel « Chrono »). Option dans Réglages › Affichage et voix
+  (désactivée par défaut).
+  - Reconnaissance **Vosk** (`com.alphacephei:vosk-android:0.3.75`, Apache 2.0) sur le téléphone, sans
+    serveur, limitée à ces phrases (grammaire + `[unk]`). Modèle `vosk-model-small-fr-0.22` (Apache 2.0)
+    **téléchargé une fois** (42 233 323 octets, SHA-256 vérifié, décompression protégée), pas dans
+    l'APK ; supprimable. Bibliothèque native seulement ARM 64 / 32 bits, compressée : APK 3,9 -> 10,7 Mo.
+  - Décision côté page (`c5-voice.js`, testée) : il faut « chrono » juste avant le mot ; seule la commande
+    qui a un sens dans l'état actuel agit (en vol : pause ou stop ; en pause : go / reprise ou stop), donc
+    une confusion de la reconnaissance est sans effet ; « stop » à redire dans les 6 s ; chaque commande
+    acceptée est confirmée à voix haute (langue des annonces). La course ne se met pas en pause (dit).
+  - Pause = `Session.pause()` (timer.html, ajout) : passages ignorés, tour en cours non compté (même règle
+    qu'un redémarrage de la C5) ; go = le passage suivant relance (« resume »), tours déjà faits gardés.
+    L'historique note le nombre de pauses. Écran de course : bandeau PAUSE + bouton « Reprendre » au
+    doigt, témoin d'écoute.
+  - Micro (RECORD_AUDIO, demandé à l'activation) coupé pendant que l'appli parle (pas de déclenchement
+    par sa propre voix). Écoute seulement pendant une session (et pendant le test des réglages). Écran
+    éteint : le service d'arrière-plan déclare aussi le micro (FOREGROUND_SERVICE_MICROPHONE).
+  - Essais de reconnaissance réels (Vosk + modèle FR, voix de synthèse espeak-ng, 3 voix) : au calme,
+    12/12 commandes reconnues, 0 déclenchement sur 18 phrases pièges ; avec un bruit de moteurs
+    artificiel, nombreuses commandes ratées (à répéter) et confusions entre mots — d'où la décision selon
+    l'état et le double « stop ». *Pas encore essayé avec une vraie voix sur le terrain.*
+  - Fichiers : `VoiceCommands.kt` (nouveau), `MainActivity.kt`, `SessionService.kt`, `AndroidManifest.xml`,
+    `app/build.gradle.kts`, `c5-voice.js` (nouveau), `timer.html` (pause + crochets), `c5-extras.js`
+    (section des réglages), `c5-themes.css`. Tests : `voice.test.mjs` (9), `tests-ui/t65.py`.
 - **Après « firmware absent » : accueil puis tutoriel** (demande de l'utilisateur). Dès que le firmware
   répond (installé par l'installateur, ou carte sortie du mode téléchargement), après 1,2 s pour lire la
   version : installateur fermé, panneaux fermés, accueil, message « Firmware OK : la carte répond

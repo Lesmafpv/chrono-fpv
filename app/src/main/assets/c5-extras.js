@@ -2781,6 +2781,7 @@
           '<p style="margin:12px 0 6px;color:var(--soft)">' + L("Pendant une annonce, la musique des autres applis", "During an announcement, other apps' music") + "</p>" +
           seg("c5xDuck", { duck: L("Baisse", "Lowers"), pause: L("Se met en pause", "Pauses") }, prefs.voiceDuck === "pause" ? "pause" : "duck") +
           '<button id="c5xTest" style="width:100%;margin-top:8px">Tester la voix</button>') +
+        (window.C5Voice ? sec(L("Commandes vocales", "Voice commands"), C5Voice.settingsHtml()) : "") +
         sec("Pendant la session", '<label class="check"><input type="checkbox" id="c5xBigChk"' + (prefs.bigClock ? " checked" : "") +
           '>Grand chrono (temps du tour en cours et dernier tour en très gros)</label>' +
           '<p class="muted">Tu peux aussi basculer pendant la session avec le bouton « Grand chrono ».</p>' +
@@ -2845,6 +2846,7 @@
           "<li>" + L("Page du chronomètre et firmware FPVGate C5MK © Louis Hitchcock — ", "FPVGate C5MK timer page and firmware © Louis Hitchcock — ") + '<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. ' + L("Usage personnel, non commercial.", "Personal, non-commercial use.") + "</li>" +
           "<li>" + L("Cette adaptation Android est partagée sous la même licence.", "This Android adaptation is shared under the same licence.") + "</li>" +
           "<li>" + L("Pont XIAO ESP32-S3 (dérivé d'ELRS) : GPL-3.0, code source fourni.", "XIAO ESP32-S3 bridge (derived from ELRS): GPL-3.0, source code included.") + "</li>" +
+          "<li>" + L("Commandes vocales : Vosk © Alpha Cephei, et son modèle français vosk-model-small-fr-0.22 (téléchargé à l'activation) : Apache 2.0.", "Voice commands: Vosk © Alpha Cephei, and its French model vosk-model-small-fr-0.22 (downloaded when turned on): Apache 2.0.") + "</li>" +
           "<li>" + L("Polices : SIL Open Font License 1.1.", "Fonts: SIL Open Font License 1.1.") + "</li></ul>" +
           '<button id="c5xSrcXiao" style="width:100%;margin-top:10px">' + L("Enregistrer le code source du pont XIAO", "Save the XIAO bridge source code") + "</button>") +
         sec(L("Liens et documentation", "Links and documentation"),
@@ -2968,6 +2970,7 @@
       $("c5xLang").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.voiceLang = b.dataset.v; savePrefs(); renderPrefs(); };
       $("c5xRate").oninput = function () { prefs.voiceRate = Number(this.value); $("c5xRateOut").textContent = nb1(prefs.voiceRate); savePrefs(); };
       $("c5xTest").onclick = testVoice;
+      if (window.C5Voice) C5Voice.bind();
       $("c5xVol").oninput = function () { prefs.voiceVol = Number(this.value); $("c5xVolOut").textContent = voiceVol() + " %"; savePrefs(); voiceAudio(); };
       $("c5xVol").onchange = function () { testVoice(); };
       $("c5xDuck").onclick = function (e) {

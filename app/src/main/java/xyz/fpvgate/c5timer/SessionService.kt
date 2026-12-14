@@ -24,10 +24,12 @@ class SessionService : Service() {
         private const val CHANNEL = "session"
         private const val NOTIF_ID = 4401
         const val EXTRA_TITLE = "title"
+        const val EXTRA_MIC = "mic"
         @Volatile var running = false; private set
 
-        fun start(ctx: Context, title: String): Boolean = try {
-            val i = Intent(ctx, SessionService::class.java).putExtra(EXTRA_TITLE, title)
+        /** [mic] : commandes vocales actives, le service déclare aussi le micro (Android 14 : écoute en arrière-plan). */
+        fun start(ctx: Context, title: String, mic: Boolean = false): Boolean = try {
+            val i = Intent(ctx, SessionService::class.java).putExtra(EXTRA_TITLE, title).putExtra(EXTRA_MIC, mic)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
             true
         } catch (e: Exception) { Diag.log("Arrière-plan : démarrage impossible ($e)"); false }
@@ -43,7 +45,10 @@ class SessionService : Service() {
         val title = intent?.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: "Session en cours"
         val n = notification(title)
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            val mic = intent?.getBooleanExtra(EXTRA_MIC, false) == true &&
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or (if (mic && Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, n, type)
             else startForeground(NOTIF_ID, n)
         } catch (e: Exception) {
             Diag.log("Arrière-plan : service refusé par Android ($e)")

@@ -455,3 +455,17 @@ header #connText { display: inline-block; max-width: 40vw; overflow: hidden; tex
 .c5x-hnofw p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--soft); }
 .c5x-hnofw button { width: 100%; }
 body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 8px color-mix(in srgb, var(--warn) 60%, transparent) !important; }
+
+/* ---------- 1.1.1 : commandes vocales (écran de course, réglages) ---------- */
+.c5v-run { display: grid; gap: 8px; margin: 0 0 10px; }
+.c5v-run[hidden] { display: none; }
+.c5v-pause { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 16px; border-radius: 16px;
+  background: color-mix(in srgb, var(--warn) 14%, var(--panel)); border: 2px solid var(--warn); }
+.c5v-pause b { font: 800 34px var(--mono, monospace); letter-spacing: .12em; color: var(--warn); }
+.c5v-pause span { color: var(--soft); font-size: 15px; }
+.c5v-pause button { min-width: 60%; }
+.c5v-mic { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.c5v-mic svg { width: 18px; height: 18px; flex: none; color: var(--accent); animation: c5vMic 2s ease-in-out infinite; }
+@keyframes c5vMic { 50% { opacity: .45; } }
+.c5v-bar { height: 8px; border-radius: 4px; background: var(--panel2); overflow: hidden; margin-top: 10px; }
+.c5v-bar i { display: block; height: 100%; background: var(--accent); transition: width .2s; }

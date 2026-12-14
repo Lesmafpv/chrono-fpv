@@ -8,6 +8,9 @@ Le détail technique est dans `CHANGELOG.md`.
 ## Chrono FPV – Version 1.1.1 bêta (en préparation, pas encore publiée)
 
 **Nouveau**
+- Commandes vocales hors ligne (option) : « Chrono pause » pour changer de batterie en entraînement,
+  « Chrono go » pour repartir, « Chrono stop » deux fois pour arrêter. Le modèle de reconnaissance (42 Mo)
+  se télécharge une fois à l'activation.
 - Tutoriel guidé avec la voix : 9 étapes sur les vrais écrans pour découvrir l'appli, proposé au premier
   lancement et disponible dans Réglages › À propos et support. Icônes ⓘ pour réentendre l'explication
   d'une fonction à tout moment.
@@ -47,7 +50,7 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ---
 
-*English*: Guided voice tour (9 steps on the real screens) and ⓘ help icons. New compact home screen and a "Competition" theme (your theme and colour are kept). Timing keeps running in the background during a session (music, YouTube, screen off), and voice
+*English*: Offline voice commands (option): “Chrono pause”, “Chrono go”, “Chrono stop” (twice). Guided voice tour (9 steps on the real screens) and ⓘ help icons. New compact home screen and a "Competition" theme (your theme and colour are kept). Timing keeps running in the background during a session (music, YouTube, screen off), and voice
 announcements lower the other apps' sound. Bluetooth mode for the 2-board box (beta, not yet tried on hardware). More reliable timing when the
 receiver restarts or the link drops (no invented lap times), safer gate calibration with clear reasons when it
 fails (first measurement now 2 m from the gate instead of 10 m, for small tracks), and a protected session history (damaged sessions are set aside, never deleted).

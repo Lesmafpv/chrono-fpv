@@ -75,6 +75,9 @@ class MainActivity : Activity() {
     private var lastBack = 0L
     /** Session en cours (1.1.1) : la page reste active en arrière-plan, service « Chrono en cours ». */
     @Volatile private var sessionOn = false
+    private var sessionTitle = ""
+    /** Commandes vocales hors ligne (Vosk) : « Chrono pause / go / stop » (1.1.1). */
+    private val voice by lazy { VoiceCommands(this) { runJs(it) } }
     private var resumed = false
     private var askedNotif = false
 
@@ -148,6 +151,7 @@ class MainActivity : Activity() {
     }
     private fun takeFocus() {
         ui.removeCallbacks(releaseFocus)
+        voice.mute(true)   // l'appli parle : le micro n'écoute pas
         if (focusHeld) return
         val req = if (duckPause) focusReqPause else focusReq
         focusHeld = try { audioMgr.requestAudioFocus(req) != AudioManager.AUDIOFOCUS_REQUEST_FAILED } catch (_: Exception) { false }
@@ -156,6 +160,7 @@ class MainActivity : Activity() {
     private fun scheduleFocusRelease() { ui.removeCallbacks(releaseFocus); ui.postDelayed(releaseFocus, 350) }
     private fun abandonFocus() {
         ui.removeCallbacks(releaseFocus)
+        voice.mute(false)
         if (!focusHeld) return
         focusHeld = false
         try { audioMgr.abandonAudioFocusRequest(heldReq ?: focusReq) } catch (_: Exception) {}
@@ -170,7 +175,8 @@ class MainActivity : Activity() {
             web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on)
         } catch (_: Exception) {}
         if (on) {
-            SessionService.start(this, title)
+            sessionTitle = title
+            SessionService.start(this, title, voice.listening && voice.micGranted())
             if (Build.VERSION.SDK_INT >= 33 && !askedNotif &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 askedNotif = true
@@ -295,9 +301,11 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == BleBridge.REQ_PERMS) ble.onPermissionsResult()
+        if (requestCode == VoiceCommands.REQ_MIC) voice.onMicResult()
     }
 
     override fun onDestroy() {
+        voice.shutdown()
         flasher.shutdown()
         usb.shutdown()
         ble.close()
@@ -471,6 +479,21 @@ class MainActivity : Activity() {
             t.speak(text, TextToSpeech.QUEUE_ADD, params, "u" + ttsIds.incrementAndGet())
         }
         @JavascriptInterface fun ttsInfo(lang: String): String = this@MainActivity.ttsInfo(lang)
+        // Commandes vocales (c5-voice.js)
+        @JavascriptInterface fun voiceStatus(): String = voice.status()
+        @JavascriptInterface fun voiceDownload() = voice.download()
+        @JavascriptInterface fun voiceCancel() = voice.cancelDownload()
+        @JavascriptInterface fun voiceDelete() = voice.deleteModel()
+        @JavascriptInterface fun voiceMic() = voice.requestMic()
+        @JavascriptInterface fun voiceStart() {
+            voice.start()
+            // Session en cours : le service d'arrière-plan déclare aussi le micro (écoute écran éteint).
+            ui.postDelayed({ if (sessionOn && voice.listening && voice.micGranted()) SessionService.start(this@MainActivity, sessionTitle, true) }, 2500)
+        }
+        @JavascriptInterface fun voiceStop() {
+            voice.stop()
+            if (sessionOn) ui.post { SessionService.start(this@MainActivity, sessionTitle, false) }
+        }
         @JavascriptInterface fun tutoSpeak(text: String, rate: Float, lang: String, id: String) = this@MainActivity.tutoSpeak(text, rate, lang, id)
         /** Arrête tout de suite la lecture (le moteur reste prêt pour les annonces de tours). */
         @JavascriptInterface fun tutoStop() { tts?.stop(); ui.post { scheduleFocusRelease() } }

@@ -24,7 +24,12 @@ android {
         }
         buildConfigField("String", "FPVGATE_API_KEY", "\"" + (apiProps.getProperty("key") ?: "") + "\"")
         buildConfigField("String", "FPVGATE_API_SRC", "\"chrono-fpv-android\"")
+        // Commandes vocales (Vosk, 1.1.1) : bibliothèque native seulement pour les processeurs ARM
+        // des téléphones (64 et 32 bits), pour ne pas alourdir l'APK de ~20 Mo de plus (x86).
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
+    // Bibliothèques natives compressées dans l'APK (Vosk : ~10 Mo par processeur sinon).
+    packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures { buildConfig = true }
 
     // Signature de publication : lue dans keystore.properties (à la racine, jamais publié,
@@ -66,6 +71,10 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("com.github.mik3y:usb-serial-for-android:3.8.1")
+    // Commandes vocales hors ligne (« Chrono pause / go / stop ») : reconnaissance Vosk, licence Apache 2.0.
+    // Le modèle français (~41 Mo) n'est pas dans l'APK : téléchargé à l'activation de l'option.
+    implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
     testImplementation("junit:junit:4.13.2")
 }
 
