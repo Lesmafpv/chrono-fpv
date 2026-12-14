@@ -16,6 +16,8 @@ Le détail technique est dans `CHANGELOG.md`.
   et un tour qui ne peut pas être mesuré n'est jamais inventé.
 - Calibration de la gate plus sûre : elle n'est validée que si les réglages détectent vraiment les passages,
   et elle explique précisément pourquoi elle échoue (signal trop faible, trop bruité, saturé, point incohérent…).
+- Calibration adaptée aux petits circuits : la première mesure se fait à 2 m de la gate (au lieu de 10 m),
+  ce qui donne des seuils proches du niveau réel en vol.
 - Historique des sessions mieux protégé : une session abîmée n'est plus jamais effacée, elle est mise de côté
   et signalée ; une copie de sécurité est gardée en permanence sur le téléphone.
 
@@ -33,4 +35,4 @@ Le détail technique est dans `CHANGELOG.md`.
 
 *English*: Bluetooth mode for the 2-board box (beta, not yet tried on hardware). More reliable timing when the
 receiver restarts or the link drops (no invented lap times), safer gate calibration with clear reasons when it
-fails, and a protected session history (damaged sessions are set aside, never deleted).
+fails (first measurement now 2 m from the gate instead of 10 m, for small tracks), and a protected session history (damaged sessions are set aside, never deleted).

@@ -45,6 +45,14 @@ Audit préalable : 3 problèmes reproduits par des tests avant toute correction 
   modéré, saturation dans la gate, coin incohérent (> 12 dB sous les autres), mesure un peu instable.
   Saturation lue sur chaque lecture (drapeau CLIP / compteur clips). Les réglages déjà enregistrés ne
   sont pas modifiés.
+- **Calibration : mesure de référence à 2 m au lieu de 10 m** (retour d'essai sur le terrain, petit
+  circuit type RaceGOW). Constat de l'utilisateur : le préréglage « Basse » (16 / 8 dB) détectait mieux
+  que la calibration. Cause : les seuils sont comptés au-dessus du niveau de fond, et pendant le vol ce
+  fond se cale sur le point le plus éloigné du tour (quelques mètres seulement sur un petit circuit).
+  Une référence prise à 10 m était bien plus basse que ce fond réel, donc l'entrée calculée était trop
+  haute et des passages étaient manqués. Maintenant le premier point se mesure à 2 m devant la gate,
+  dans l'axe d'arrivée (textes, consigne vocale, aide et traductions mis à jour). Formules inchangées.
+  *Pas encore réessayé sur le terrain.*
 - **Historique** (`c5-data.js`, `c5-extras.js`, `c5-backup.js`). Avant : reproduit, une session avec une
   date illisible était **supprimée en silence** (résultat « ok ») puis effacée à la sauvegarde
   suivante ; une session avec un temps au tour non numérique était gardée, et l'appli **exportait** cette

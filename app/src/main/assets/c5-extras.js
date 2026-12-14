@@ -2593,8 +2593,8 @@
       case "timing": return sec(L("Sensibilité de détection", "Detection sensitivity"), '<div id="c5xSlotSens"></div>') +
         sec(L("Temps de tour minimum", "Minimum lap time"), '<div id="c5xSlotMinLap"></div>') +
         sec(L("Calibration de la gate", "Gate calibration"),
-          muted(L("L'assistant mesure le signal de ton drone loin de la gate, dans les 4 coins, au centre et à côté, puis règle l'entrée et la sortie. Branche le récepteur et allume le drone avant.",
-            "The assistant measures your quad's signal far from the gate, in the 4 corners, in the centre and beside it, then sets entry and exit. Plug in the receiver and power the quad first."), 0) +
+          muted(L("L'assistant mesure le signal de ton drone à 2 m de la gate, dans les 4 coins, au centre et à côté, puis règle l'entrée et la sortie. Branche le récepteur et allume le drone avant.",
+            "The assistant measures your quad's signal 2 m from the gate, in the 4 corners, in the centre and beside it, then sets entry and exit. Plug in the receiver and power the quad first."), 0) +
           '<div id="c5xSlotCalib" style="margin-top:10px"></div>' +
           '<p style="margin:16px 0 6px;color:var(--soft);font-weight:700">' + L("Modèles de gate enregistrés", "Saved gate models") + "</p>" + gatesHtml()) +
         sec(L("Pistes", "Tracks"), tracksHtml(), "c5xTracks") +

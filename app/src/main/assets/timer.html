@@ -1512,8 +1512,9 @@ function autoHint() {
 }
 
 // ---- Android app: gate calibration ------------------------------------------------------
-// With the quad's VTX on at race power, the pilot measures the level far from
-// the gate (the floor during a lap), then holds the quad in each corner of the
+// With the quad's VTX on at race power, the pilot measures the level 2 m from
+// the gate (the floor during a lap: on a small track the quad is never far from the
+// gate, and a 10 m reference set Entry too high, so passes were missed), then holds the quad in each corner of the
 // gate and in the middle, then just outside the gate, where false laps happen.
 // Entry goes halfway between that outside level and the weakest spot inside the
 // gate. With a shielded receiver the corners can be barely above the outside
@@ -1521,7 +1522,7 @@ function autoHint() {
 // no longer counts.
 let calib = null;
 const CAL_POINTS = [
-  { key: "far", label: "Loin de la gate", say: "Éloigne le drone de la gate, à 10 mètres ou plus.", en: "Move the quad at least 10 metres from the gate.", hint: "Là où le drone vole quand il n'est pas à la gate : 10 m ou plus, ou ton point de décollage. VTX allumé à la puissance de course (pas de pit mode).", ms: 4000 },
+  { key: "far", label: "À 2 m de la gate", say: "Recule le drone à 2 mètres de la gate, face à elle.", en: "Move the quad back 2 metres from the gate, facing it.", hint: "À 2 m devant la gate, dans l'axe d'arrivée, à hauteur de vol. C'est le niveau de fond du vol sur un petit circuit. VTX allumé à la puissance de course (pas de pit mode).", ms: 4000 },
   { key: "tl", label: "Coin haut gauche", say: "Coin haut gauche.", en: "Top left corner.", ms: 3000, x: 0, y: 0 },
   { key: "tr", label: "Coin haut droit", say: "Coin haut droit.", en: "Top right corner.", ms: 3000, x: 1, y: 0 },
   { key: "br", label: "Coin bas droit", say: "Coin bas droit.", en: "Bottom right corner.", ms: 3000, x: 1, y: 1 },
@@ -1583,7 +1584,7 @@ function calIntro() {
   const who = cfg.pilots.length > 1
     ? `<h2>Quel pilote ?</h2><div class="seg" id="calPilot">${cfg.pilots.map((p, i) => `<button data-i="${i}" class="${i === calib.pilot ? "on" : ""}">${escapeHtml(p.name)}</button>`).join("")}</div>` : "";
   $("calibBody").innerHTML = `<div class="card">${gateSvg(null)}
-    <p style="margin-top:12px">L'appli mesure le signal de ton drone loin de la gate, dans chacun des 4 coins, au centre, puis juste à côté de la gate. Elle règle ensuite l'entrée et la sortie pour détecter les passages dans la gate sans compter ceux d'à côté.</p>
+    <p style="margin-top:12px">L'appli mesure le signal de ton drone à 2 m de la gate, dans chacun des 4 coins, au centre, puis juste à côté de la gate. Elle règle ensuite l'entrée et la sortie pour détecter les passages dans la gate sans compter ceux d'à côté.</p>
     <ul class="muted" style="margin:10px 0 0;padding-left:20px;display:grid;gap:4px">
       <li>Allume le drone, VTX sur le canal du pilote, à la puissance de course (pas de pit mode).</li>
       <li>Tiens-le comme en vol, antenne vers le récepteur, dans l'ouverture de la gate.</li>
@@ -1630,7 +1631,7 @@ function calLive() {
   if (!Number.isFinite(v)) { $("calLevel").firstChild.textContent = "–"; $("calLevelSub").textContent = "aucune lecture : vérifie le canal du pilote"; return; }
   const rel = Number.isFinite(base) ? v - base : null;
   $("calLevel").firstChild.textContent = rel === null ? `${calF1(v)} dB` : `${rel >= 0 ? "+" : ""}${calF1(rel)} dB`;
-  $("calLevelSub").textContent = rel === null ? "signal en direct" : "au-dessus du niveau loin de la gate";
+  $("calLevelSub").textContent = rel === null ? "signal en direct" : "au-dessus du niveau à 2 m de la gate";
   $("calBar").style.width = `${Math.max(2, Math.min(100, rel === null ? (v + 90) * 1.6 : rel * 3.3))}%`;
 }
 function calMeasure() {
@@ -1692,7 +1693,7 @@ function calResults() {
       <table class="calib-res" style="margin-top:10px"><tr><th>Position</th><th class="num">écart</th></tr>
       ${rel.map(x => `<tr><td>${x.p.label}${x === weakest ? " <span class=\"calib-warn\">(le plus faible)</span>" : ""}</td><td class="num">${sgn(x.d)} dB</td></tr>`).join("")}
       ${Number.isFinite(r.out) ? `<tr><td>À côté de la gate <span class="calib-warn">(hors gate)</span></td><td class="num">${sgn(r.out - base)} dB</td></tr>` : ""}
-      </table><p class="muted" style="margin-top:8px">Niveau loin de la gate : ${calF1(base)} dB · bruit ±${calF1(spread)} dB</p></div>
+      </table><p class="muted" style="margin-top:8px">Niveau à 2 m de la gate : ${calF1(base)} dB · bruit ±${calF1(spread)} dB</p></div>
     ${ok ? `<div class="card"><h2>Réglage proposé${cfg.pilots.length > 1 ? " pour " + escapeHtml(p.name) : ""}</h2>
       <div class="calib-level">${calF1(enter)} / ${calF1(exit)} dB<small>entrée / sortie, au-dessus du niveau de fond</small></div>
       <p class="muted" style="margin-top:8px">Appliqué comme valeurs personnalisées (Avancé : valeurs personnalisées). Tu pourras les ajuster sur le graphique RSSI.${cfg.sens === "auto" ? " La sensibilité Auto sera remplacée par ces valeurs fixes." : ""}</p>

@@ -2,7 +2,7 @@
  * calibration de la gate (assistant « Calibrer la gate » de timer.html).
  *
  * Le calcul des seuils est celui de la version 1.0 (inchangé pour les calibrations valides) :
- *   O   = niveau juste à côté de la gate (90e centile) au-dessus du niveau loin de la gate, + 1 dB,
+ *   O   = niveau juste à côté de la gate (90e centile) au-dessus du niveau à 2 m de la gate, + 1 dB,
  *         jamais sous le bruit ;
  *   ref = le coin le plus faible s'il dépasse O d'au moins 6 dB, sinon le milieu de la gate ;
  *   entrée = O + max(4, 60 % de (ref - O)) ; sortie = entrée - max(2, 40 % de (entrée - O)).
@@ -24,7 +24,7 @@
     exitOverNoiseDb: 0.5, // la sortie doit rester au-dessus du bruit de fond
     unstableInDb: 15,     // dispersion (90e - 10e centile) d'un point dans la gate : refus au-delà
     warnInDb: 8,          // … avertissement au-delà
-    unstableFarDb: 10,    // bruit loin de la gate (90e centile - médiane) : refus au-delà
+    unstableFarDb: 10,    // bruit à 2 m de la gate (90e centile - médiane) : refus au-delà
     warnFarDb: 5,
     satFrac: 0.2,         // part des lectures saturées qui rend un point douteux
     cornerOddDb: 12,      // coin plus faible que la médiane des autres de plus de 12 dB : incohérent
@@ -75,7 +75,7 @@
     if (exit > enter - 0.5) exit = enter - 0.5;
 
     // ---- règles de la 1.0 (conservées) ----
-    if (D < 2) R("weak-inside", "Le signal dans la gate est à peine plus fort que loin de la gate (" + f1(D) + " dB au point le plus faible) : la détection ne peut pas marcher comme ça. Vérifie le canal, la puissance du VTX, l'antenne du récepteur, et rapproche le récepteur de la gate.");
+    if (D < 2) R("weak-inside", "Le signal dans la gate est à peine plus fort qu'à 2 m de la gate (" + f1(D) + " dB au point le plus faible) : la détection ne peut pas marcher comme ça. Vérifie le canal, la puissance du VTX, l'antenne du récepteur, et rapproche le récepteur de la gate.");
     else if (mid - O < 3) R("outside-strong", "À côté de la gate, le signal est presque aussi fort que dans la gate (écart " + f1(mid - (pts.out && isFinite(pts.out.med) ? pts.out.med - base : 0)) + " dB) : la gate ne se distingue pas. Place le récepteur au plus près du passage (au sol sous la gate) et blinde-le sur les côtés.");
 
     // ---- nouvelles vérifications (1.1.1) ----
@@ -85,13 +85,13 @@
     if (enter + LIMITS.headroomDb > pts.c.med - base && !reasons.some(function (r) { return r.code === "enter-above-signal" || r.code === "weak-inside"; }))
       R("centre-below-enter", "Au centre de la gate, le signal (" + f1(pts.c.med - base) + " dB) n'atteint pas l'entrée calculée (" + f1(enter) + " dB).", "c");
     if (enter - exit < LIMITS.hysteresisDb)
-      R("hysteresis", "Écart entre entrée et sortie trop faible (" + f1(enter - exit) + " dB) : le bruit ferait compter plusieurs passages. Le signal loin de la gate est trop bruité (±" + f1(spread) + " dB).");
+      R("hysteresis", "Écart entre entrée et sortie trop faible (" + f1(enter - exit) + " dB) : le bruit ferait compter plusieurs passages. Le signal à 2 m de la gate est trop bruité (±" + f1(spread) + " dB).");
     if (exit < spread + LIMITS.exitOverNoiseDb)
       R("exit-in-noise", "La sortie (" + f1(exit) + " dB) tombe dans le bruit de fond (±" + f1(spread) + " dB) : un passage ne se terminerait pas.");
     if (O > 40 || enter <= O)
       R("outside-too-high", "Le signal à côté de la gate est trop fort (" + f1(O) + " dB) : aucun seuil ne le sépare de la gate.");
-    if (spread > LIMITS.unstableFarDb) R("far-unstable", "Signal loin de la gate trop instable (±" + f1(spread) + " dB) : vérifie qu'aucun autre émetteur n'est sur le canal, puis recommence.", "far");
-    else if (spread > LIMITS.warnFarDb) W("far-noisy", "Signal loin de la gate assez bruité (±" + f1(spread) + " dB).", "far");
+    if (spread > LIMITS.unstableFarDb) R("far-unstable", "Signal à 2 m de la gate trop instable (±" + f1(spread) + " dB) : vérifie qu'aucun autre émetteur n'est sur le canal, puis recommence.", "far");
+    else if (spread > LIMITS.warnFarDb) W("far-noisy", "Signal à 2 m de la gate assez bruité (±" + f1(spread) + " dB).", "far");
     INSIDE.concat(["out"]).forEach(function (k) {
       var p = pts[k]; if (!p || !isFinite(p.p90)) return;
       var sp = p.p90 - p.p10;
