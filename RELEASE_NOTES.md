@@ -20,7 +20,9 @@ Le détail technique est dans `CHANGELOG.md`.
 **Améliorations**
 - Le chrono continue pendant une session même si tu passes sur une autre appli (musique, YouTube) ou si tu
   éteins l'écran : une notification « Chrono en cours » s'affiche jusqu'à la fin de la session.
-- Les annonces vocales passent devant la musique : le son des autres applis baisse le temps de chaque phrase.
+- Les annonces vocales passent devant la musique : le son des autres applis baisse le temps de chaque phrase
+  (ou se met en pause, au choix).
+- Volume de la voix réglable jusqu'à 300 % pour l'entendre par-dessus la musique.
 - Chronométrage plus fiable si le récepteur redémarre ou si la liaison est coupée : les temps restent justes,
   et un tour qui ne peut pas être mesuré n'est jamais inventé.
 - Calibration de la gate plus sûre : elle n'est validée que si les réglages détectent vraiment les passages,

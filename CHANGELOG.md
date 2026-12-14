@@ -18,6 +18,14 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Volume de la voix réglable** (demande de l'utilisateur : voix trop faible face à YouTube). Réglages ›
+  Affichage et voix : curseur 50 à 300 % (100 % = normal). Sous 100 % : paramètre volume du moteur de
+  synthèse ; au-dessus : amplification par l'effet `LoudnessEnhancer` d'Android sur une session audio
+  réservée aux annonces (`KEY_PARAM_SESSION_ID`), jusqu'à +9,5 dB. Nouveau choix « Pendant une annonce,
+  la musique des autres applis : Baisse / Se met en pause » (focus audio transitoire avec ou sans
+  baisse). Réglages gardés (`c5x.prefs` : `voiceVol`, `voiceDuck`) et renvoyés à Android au démarrage.
+  Test : `tests-ui/t57.py`. *Amplification et pause pas encore essayées sur un téléphone ; le moteur
+  de synthèse doit accepter la session audio (cas du moteur Google).*
 - **Accueil compact et thème « Compétition »** (demande de l'utilisateur, concept graphique « C — Compact »).
   Audit puis proposition validés avant le code. Refonte visuelle uniquement : chaque commande de
   l'accueil actionne la commande d'origine du chrono (`segMode`, `segSens`, `minLapIn`, `lapsPlus`,

@@ -244,6 +244,13 @@
     var L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
     return (L + 0.05) / 0.05 >= 1.05 / (L + 0.05) ? "#0b0b0b" : "#ffffff";
   }
+  // Volume des annonces et comportement de la musique (1.1.1), appliqués côté Android.
+  function voiceVol() { var v = Number(prefs.voiceVol); return isFinite(v) ? Math.max(50, Math.min(300, Math.round(v / 10) * 10)) : 100; }
+  function voiceAudio() {
+    try { if (N && N.setVoiceVolume) N.setVoiceVolume(voiceVol()); } catch (e) {}
+    try { if (N && N.setVoiceDuck) N.setVoiceDuck(prefs.voiceDuck === "pause" ? "pause" : "duck"); } catch (e) {}
+  }
+  voiceAudio();
   function pilotOneColor() { return accentColor() || "#3987e5"; }
   // Couleur secondaire : celle du thème (accent Auto), sinon l'accent décalé de 55° sur le cercle des
   // couleurs (bleu -> violet, vert -> cyan, orange -> rose…) : elle suit donc aussi la couleur perso.
@@ -2694,6 +2701,12 @@
           '<p style="margin:12px 0 6px;color:var(--soft)">' + L("Langue de la voix", "Voice language") + "</p>" + seg("c5xLang", { fr: "Français", en: "English" }, prefs.voiceLang) +
           '<label style="display:block;margin-top:12px;color:var(--soft)">Vitesse : <b id="c5xRateOut">' + nb1(prefs.voiceRate) +
           '</b><input type="range" id="c5xRate" min="0.7" max="1.8" step="0.1" value="' + prefs.voiceRate + '"></label>' +
+          '<label style="display:block;margin-top:12px;color:var(--soft)">' + L("Volume de la voix : ", "Voice volume: ") + '<b id="c5xVolOut">' + voiceVol() + ' %</b>' +
+          '<input type="range" id="c5xVol" min="50" max="300" step="10" value="' + voiceVol() + '"></label>' +
+          muted(L("100 % = volume normal du téléphone. Au-delà, la voix est amplifiée pour passer au-dessus de la musique (au maximum, le son peut saturer un peu).",
+            "100 % = the phone's normal volume. Above that, the voice is boosted to stand out over music (at the top it may distort a little)."), 4) +
+          '<p style="margin:12px 0 6px;color:var(--soft)">' + L("Pendant une annonce, la musique des autres applis", "During an announcement, other apps' music") + "</p>" +
+          seg("c5xDuck", { duck: L("Baisse", "Lowers"), pause: L("Se met en pause", "Pauses") }, prefs.voiceDuck === "pause" ? "pause" : "duck") +
           '<button id="c5xTest" style="width:100%;margin-top:8px">Tester la voix</button>') +
         sec("Pendant la session", '<label class="check"><input type="checkbox" id="c5xBigChk"' + (prefs.bigClock ? " checked" : "") +
           '>Grand chrono (temps du tour en cours et dernier tour en très gros)</label>' +
@@ -2881,6 +2894,13 @@
       $("c5xLang").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.voiceLang = b.dataset.v; savePrefs(); renderPrefs(); };
       $("c5xRate").oninput = function () { prefs.voiceRate = Number(this.value); $("c5xRateOut").textContent = nb1(prefs.voiceRate); savePrefs(); };
       $("c5xTest").onclick = testVoice;
+      $("c5xVol").oninput = function () { prefs.voiceVol = Number(this.value); $("c5xVolOut").textContent = voiceVol() + " %"; savePrefs(); voiceAudio(); };
+      $("c5xVol").onchange = function () { testVoice(); };
+      $("c5xDuck").onclick = function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        prefs.voiceDuck = b.dataset.v; savePrefs(); voiceAudio();
+        [].forEach.call(this.children, function (x) { x.classList.toggle("on", x === b); });
+      };
       $("c5xUi").onclick = function (e) {
         var b = e.target.closest("button"); if (!b || b.dataset.v === (prefs.uiLang === "en" ? "en" : "fr")) return;
         prefs.uiLang = b.dataset.v; prefs.voiceLang = b.dataset.v; prefs.reopenCat = "display"; savePrefs();

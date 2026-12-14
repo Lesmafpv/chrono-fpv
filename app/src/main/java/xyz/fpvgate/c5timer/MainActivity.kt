@@ -15,6 +15,7 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.audiofx.LoudnessEnhancer
 import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Build
@@ -109,6 +110,38 @@ class MainActivity : Activity() {
             .setOnAudioFocusChangeListener { }
             .build()
     }
+    // Mode « pause » : les autres applis se mettent en pause pendant l'annonce au lieu de baisser le son.
+    private val focusReqPause by lazy {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(speechAttrs)
+            .setOnAudioFocusChangeListener { }
+            .build()
+    }
+    @Volatile private var duckPause = false
+    private var heldReq: AudioFocusRequest? = null
+
+    // ---- volume de la voix (1.1.1) -------------------------------------------------------------
+    // 50 à 99 % : volume de la synthèse (paramètre « volume » du moteur, 1.0 = normal).
+    // 101 à 300 % : amplification au-delà du maximum avec l'effet LoudnessEnhancer d'Android, posé sur
+    // une session audio réservée aux annonces (jusqu'à +9,5 dB).
+    @Volatile private var voicePct = 100
+    private var voiceSession = 0
+    private var enhancer: LoudnessEnhancer? = null
+    private fun applyVoiceGain() {
+        val gainMb = if (voicePct > 100) (2000.0 * Math.log10(voicePct / 100.0)).toInt() else 0
+        try {
+            if (gainMb > 0) {
+                if (voiceSession == 0) voiceSession = audioMgr.generateAudioSessionId()
+                if (enhancer == null && voiceSession > 0) enhancer = LoudnessEnhancer(voiceSession)
+                enhancer?.setTargetGain(gainMb)
+                enhancer?.enabled = true
+            } else enhancer?.enabled = false
+        } catch (e: Exception) {
+            Diag.log("Volume de la voix : amplification indisponible ($e)")
+            try { enhancer?.release() } catch (_: Exception) {}
+            enhancer = null
+        }
+    }
     @Volatile private var focusHeld = false
     private val releaseFocus = Runnable {
         if (ttsQueued.get() == 0 && tts?.isSpeaking != true) abandonFocus() else scheduleFocusRelease()
@@ -116,14 +149,17 @@ class MainActivity : Activity() {
     private fun takeFocus() {
         ui.removeCallbacks(releaseFocus)
         if (focusHeld) return
-        focusHeld = try { audioMgr.requestAudioFocus(focusReq) != AudioManager.AUDIOFOCUS_REQUEST_FAILED } catch (_: Exception) { false }
+        val req = if (duckPause) focusReqPause else focusReq
+        focusHeld = try { audioMgr.requestAudioFocus(req) != AudioManager.AUDIOFOCUS_REQUEST_FAILED } catch (_: Exception) { false }
+        heldReq = if (focusHeld) req else null
     }
     private fun scheduleFocusRelease() { ui.removeCallbacks(releaseFocus); ui.postDelayed(releaseFocus, 350) }
     private fun abandonFocus() {
         ui.removeCallbacks(releaseFocus)
         if (!focusHeld) return
         focusHeld = false
-        try { audioMgr.abandonAudioFocusRequest(focusReq) } catch (_: Exception) {}
+        try { audioMgr.abandonAudioFocusRequest(heldReq ?: focusReq) } catch (_: Exception) {}
+        heldReq = null
     }
 
     private fun setSession(on: Boolean, title: String) = ui.post {
@@ -267,6 +303,7 @@ class MainActivity : Activity() {
         ble.close()
         SessionService.stop(this)
         abandonFocus()
+        try { enhancer?.release() } catch (_: Exception) {}
         tts?.shutdown()
         web.destroy()
         super.onDestroy()
@@ -388,8 +425,17 @@ class MainActivity : Activity() {
             t.setPitch(pitch.coerceIn(0.1f, 4f))
             ttsQueued.incrementAndGet()
             ui.post { takeFocus() }
-            t.speak(text, TextToSpeech.QUEUE_ADD, null, "u" + ttsIds.incrementAndGet())
+            val params = Bundle().apply {
+                putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, (voicePct.coerceAtMost(100) / 100f).coerceIn(0.1f, 1f))
+                val e = enhancer
+                if (voicePct > 100 && e != null && voiceSession > 0) putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID, voiceSession)
+            }
+            t.speak(text, TextToSpeech.QUEUE_ADD, params, "u" + ttsIds.incrementAndGet())
         }
+        /** Volume des annonces en % (50 à 300 ; au-delà de 100 : amplification). */
+        @JavascriptInterface fun setVoiceVolume(pct: Int) { voicePct = pct.coerceIn(50, 300); ui.post { applyVoiceGain() } }
+        /** Pendant une annonce, la musique des autres applis : "duck" (baisse) ou "pause". */
+        @JavascriptInterface fun setVoiceDuck(mode: String) { duckPause = mode == "pause" }
         @JavascriptInterface fun ttsCancel() { tts?.stop(); ttsQueued.set(0); ui.post { scheduleFocusRelease() } }
         @JavascriptInterface fun ttsPending(): Boolean = ttsQueued.get() > 0
         @JavascriptInterface fun ttsSpeaking(): Boolean = tts?.isSpeaking == true
