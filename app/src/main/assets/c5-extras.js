@@ -2758,7 +2758,8 @@
           '<details class="c5x-more"><summary>' + L("Voir les boîtiers (2)", "Show the cases (2)") + "</summary>" +
           boxCard("boitier-waveshare-seule") + boxCard("boitier-2-cartes") + boxHelp() + "</details>");
       case "data": return '<div id="c5xBk"></div>';
-      case "about": return sec(L("Mises à jour", "Updates"), '<div id="c5xUpd">' + updSectionHtml() + "</div>") +
+      case "about": return (window.C5Tuto ? sec(L("Tutoriel guidé", "Guided tour"), '<div id="c5xTutSec">' + C5Tuto.settingsHtml() + "</div>") : "") +
+        sec(L("Mises à jour", "Updates"), '<div id="c5xUpd">' + updSectionHtml() + "</div>") +
         sec(L("L'application", "The app"), '<div class="c5x-kvs">' +
           '<div class="c5x-kv"><span>' + L("Application", "App") + "</span><b>Chrono FPV</b></div>" +
           '<div class="c5x-kv"><span>Version</span><b>' + esc(versionLabel() || "–") + "</b></div>" +
@@ -2955,6 +2956,7 @@
     } else if (id === "data") {
       bkRender();
     } else if (id === "about") {
+      if (window.C5Tuto) C5Tuto.bindSettings();
       $("c5xSrcXiao").onclick = function () { if (N && N.flashSaveSource) N.flashSaveSource(); };
       $("c5xGoNotice").onclick = function () { osdView = "notice"; openCat("osd"); };
       updBind();
@@ -3460,6 +3462,7 @@
     syncQuick: function () { syncQuick(); renderSetupSum(); thrRender(); syncRegistry(); homeRender(); },
     // Bouton Retour d'Android : ferme d'abord nos écrans. Renvoie true si traité.
     back: function () {
+      if (window.C5Tuto && C5Tuto.back()) return true;   // tutoriel / aide / proposition
       if (closeSheet()) return true;
       if (window.C5Flash && C5Flash.isOpen()) { C5Flash.close(); return true; }
       var c = document.getElementById("calib");
@@ -3481,5 +3484,21 @@
     keyChanged: function () { keyRender(); },
     hooksRef: function () { return hooks; },
     antState: function () { return ant.state; },
+    // Tutoriel guidé (c5-tuto.js) : états réels de l'appli, en lecture seule.
+    tutoCtx: function () {
+      var s = summary() || { pilots: [], thresholds: [] }, q = null;
+      try { q = hooks.quick ? hooks.quick() : null; } catch (e) {}
+      var th = s.thresholds && s.thresholds[0], gateTh = !!(s.custom && s.sens !== "auto" && th);
+      var dflt = function (p) { return /^(pilote|pilot)\s*\d*$/i.test(String(p.name || "").trim()); };
+      return {
+        con: homeCon(), ble: linkKind() === "ble",
+        pilots: s.pilots.map(function (p) { return { name: p.name, ch: p.ch }; }),
+        defaultPilots: s.pilots.length === 1 && dflt(s.pilots[0]), allDefault: s.pilots.length > 0 && s.pilots.every(dflt),
+        gateTh: gateTh, gateName: gateTh && q && q.gate ? gateName(q.gate) : "", enter: th ? th.enterDb : null, exit: th ? th.exitDb : null,
+        sens: s.sens, sensLabel: (window.C5LANG === "en" ? SENS_EN : SENS_FR)[s.sens] || s.sens || "",
+        mode: s.mode || "practice", fmtVisible: !!($("c5xHmFmtBox") && !$("c5xHmFmtBox").hidden),
+        sessions: history().length, running: !!(hooks.isRunning && hooks.isRunning()),
+      };
+    },
   };
 })();

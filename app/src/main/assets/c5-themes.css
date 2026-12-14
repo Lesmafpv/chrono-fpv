@@ -387,3 +387,65 @@ body.c5x-home #scrSetup .c5x-hcard, body.c5x-home #scrSetup .c5x-hcompact { marg
 .c5x-hgate b { font-size: 16px; color: var(--text); }
 .c5x-hgate span { font: 600 15px var(--mono, monospace); color: var(--accent); }
 #c5xHsUsePreset { width: 100%; }
+
+/* ---------- 1.1.1 : tutoriel guidé et aides contextuelles ----------
+   Couleurs du thème actif uniquement (--accent, --accent-2, --panel, --line, --text…). */
+.c5x-tuto, .c5x-thelpbox { position: fixed; inset: 0; z-index: 9500; }
+.c5x-tuto[hidden] { display: none; }
+.c5x-tshade { position: absolute; inset: 0; background: transparent; }
+.c5x-tuto.nospot .c5x-tshade, .c5x-thelpbox .c5x-tshade { background: rgba(0, 0, 0, .62); }
+.c5x-tspot { position: fixed; border-radius: 18px; pointer-events: none; transition: top .25s, left .25s, width .25s, height .25s;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .62), 0 0 0 2px var(--accent), 0 0 22px 4px color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: c5xTGlow 1.8s ease-in-out infinite; }
+.c5x-tspot[hidden] { display: none; }
+@keyframes c5xTGlow { 50% { box-shadow: 0 0 0 9999px rgba(0, 0, 0, .62), 0 0 0 2px var(--accent-2, var(--accent)), 0 0 30px 6px color-mix(in srgb, var(--accent-2, var(--accent)) 45%, transparent); } }
+.c5x-tbub { position: fixed; left: 10px; right: 10px; max-width: 560px; margin: 0 auto; max-height: 56vh; overflow: hidden; display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 14px 12px; border-radius: 18px; color: var(--text); background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line2)); box-shadow: 0 12px 40px rgba(0, 0, 0, .5), 0 0 18px color-mix(in srgb, var(--accent) 18%, transparent);
+  animation: c5xScreenIn .18s var(--c5x-ease, ease-out); }
+.c5x-tbub.low { bottom: calc(10px + env(safe-area-inset-bottom)); }
+.c5x-tbub.high { top: calc(10px + env(safe-area-inset-top)); }
+.c5x-tbub.mid { top: 50%; transform: translateY(-50%); animation: none; }
+.c5x-tbtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.c5x-tstep { font: 700 13px var(--mono, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.c5x-tx { width: 44px; height: 44px; min-height: 44px; padding: 0 !important; display: grid; place-items: center; background: transparent !important; border: 1px solid var(--line2) !important; color: var(--soft); }
+.c5x-tx svg { width: 20px; height: 20px; }
+.c5x-tprog { height: 4px; border-radius: 2px; background: var(--panel2); overflow: hidden; }
+.c5x-tprog i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2, var(--accent))); transition: width .25s; }
+.c5x-tbub h2 { margin: 0; font-size: 19px; line-height: 1.25; text-transform: none; letter-spacing: 0; }
+.c5x-ttext { margin: 0; font-size: 15px; line-height: 1.5; color: var(--soft); flex: 1 1 auto; min-height: 3em; overflow-y: auto; overscroll-behavior: contain; }
+.c5x-tbub > * { flex: none; }
+.c5x-tbub > .c5x-ttext { flex: 1 1 auto; }
+.c5x-tbub.mid { max-height: 80vh; }
+.c5x-ttext span { border-radius: 4px; transition: background .2s, color .2s; }
+.c5x-ttext span.on { color: var(--text); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.c5x-tnote { margin: 0; font-size: 13px; color: var(--warn); }
+.c5x-tnote[hidden] { display: none; }
+.c5x-tctl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.c5x-tctl button, .c5x-tnav button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 4px 6px; font-size: 14px; }
+.c5x-tctl button svg, .c5x-tnav button svg { width: 18px; height: 18px; flex: none; }
+.c5x-tctl button[aria-pressed="false"] { color: var(--muted); }
+.c5x-tnav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.c5x-tprop .c5x-tbub { text-align: center; }
+.c5x-tpropic { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel2)); box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 30%, transparent); }
+.c5x-tpropic svg { width: 30px; height: 30px; }
+body.c5x-tuto-open { overflow: hidden; }
+/* icône ⓘ */
+.c5x-thelp { flex: none; width: 40px !important; height: 40px !important; min-height: 40px !important; padding: 0 !important; margin-left: auto;
+  display: inline-grid !important; place-items: center; border-radius: 50% !important; background: transparent !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line2)) !important; color: var(--accent) !important; box-shadow: none !important; }
+.c5x-thelp svg { width: 20px; height: 20px; }
+.c5x-thelp.c5x-thc { position: absolute; top: 18px; right: 40px; z-index: 1; }
+.c5x-hcard .c5x-hhead .c5x-htx { margin-right: 44px; }
+.c5x-hbox > h2 .c5x-thelp, h2.c5x-thas .c5x-thelp { margin-left: auto; }
+h2.c5x-thas { display: flex; align-items: center; gap: 8px; }
+#c5xHistory > .c5x-top { flex-wrap: nowrap; }
+#c5xHistory > .c5x-top h1 { min-width: 0; }
+#c5xHistory > .c5x-top h1 { display: flex; align-items: center; gap: 10px; }
+/* téléphone à l'horizontale (écran bas) : la bulle passe sur le côté droit, sur toute la hauteur */
+@media (orientation: landscape) and (max-height: 520px) {
+  .c5x-tbub.low, .c5x-tbub.high, .c5x-tbub.mid { top: 8px; bottom: 8px; left: auto; right: 8px; width: min(48vw, 440px); max-height: none; transform: none; margin: 0; }
+}
+/* en-tête : texte de connexion long (ex. « Not connected (USB beta) ») tronqué au lieu de déborder sur petit écran */
+header #connText { display: inline-block; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }

@@ -384,15 +384,53 @@ class MainActivity : Activity() {
             try { t.setAudioAttributes(speechAttrs) } catch (_: Exception) {}
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) { ttsQueued.updateAndGet { maxOf(0, it - 1) } }
-                override fun onDone(id: String?) { ui.post { scheduleFocusRelease() } }
-                @Deprecated("Deprecated in Java") override fun onError(id: String?) { ui.post { scheduleFocusRelease() } }
-                override fun onStop(id: String?, interrupted: Boolean) { ui.post { scheduleFocusRelease() } }
+                override fun onDone(id: String?) { ui.post { scheduleFocusRelease() }; tutoEvent(id, "done") }
+                @Deprecated("Deprecated in Java") override fun onError(id: String?) { ui.post { scheduleFocusRelease() }; tutoEvent(id, "error") }
+                override fun onStop(id: String?, interrupted: Boolean) { ui.post { scheduleFocusRelease() }; tutoEvent(id, "stop") }
             })
             ttsLang = if (lang == "anglais") "en-US" else ""
             ttsReady = true
             Diag.tts = "prête ($lang)"
             Diag.log("TTS prête : $lang")
         }
+    }
+
+    // ---- tutoriel guidé (1.1.1) : lecture phrase par phrase, avec un signal de fin vers la page --------
+    // Même moteur TTS que les annonces (pas de fichier audio, hors ligne si la voix est installée).
+    // Le tutoriel est fermé dès qu'une session démarre : il ne parle jamais en même temps que le chrono.
+    private fun tutoEvent(id: String?, type: String) {
+        if (id == null || !id.startsWith("tuto:")) return
+        runJs("window.C5Tuto&&C5Tuto.ttsEvent(" + JSONObject.quote(id.removePrefix("tuto:")) + "," + JSONObject.quote(type) + ")")
+    }
+    /** Moteur prêt ? voix de la langue installée ? besoin d'Internet ? (lu sur le vrai moteur, rien de supposé) */
+    private fun ttsInfo(lang: String): String {
+        val o = JSONObject().put("ready", ttsReady)
+        val t = tts
+        if (t == null || !ttsReady) return o.toString()
+        try {
+            val loc = Locale.forLanguageTag(lang)
+            val r = t.isLanguageAvailable(loc)
+            o.put("lang", if (r >= TextToSpeech.LANG_AVAILABLE) "ok" else if (r == TextToSpeech.LANG_MISSING_DATA) "missing" else "unsupported")
+            val vs = try { t.voices } catch (_: Exception) { null }
+            val mine = vs?.filter { it.locale.language == loc.language } ?: emptyList()
+            if (mine.isNotEmpty()) o.put("offline", mine.any { !it.isNetworkConnectionRequired &&
+                !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) })
+            o.put("engine", t.defaultEngine ?: "")
+        } catch (e: Exception) { o.put("lang", "unknown") }
+        return o.toString()
+    }
+    private fun tutoSpeak(text: String, rate: Float, lang: String, id: String) {
+        val t = tts ?: return tutoEvent("tuto:$id", "error")
+        if (!ttsReady) return tutoEvent("tuto:$id", "error")
+        if (lang.isNotEmpty() && lang != ttsLang) setVoiceLanguage(t, lang)
+        t.setSpeechRate(rate.coerceIn(0.5f, 2f))
+        t.setPitch(1f)
+        ui.post { takeFocus() }
+        val params = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, (voicePct.coerceAtMost(100) / 100f).coerceIn(0.1f, 1f))
+            if (voicePct > 100 && enhancer != null && voiceSession > 0) putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID, voiceSession)
+        }
+        if (t.speak(text, TextToSpeech.QUEUE_FLUSH, params, "tuto:$id") != TextToSpeech.SUCCESS) tutoEvent("tuto:$id", "error")
     }
 
     // ---- objet JS « C5Native » -----------------------------------------------------------------
@@ -432,6 +470,10 @@ class MainActivity : Activity() {
             }
             t.speak(text, TextToSpeech.QUEUE_ADD, params, "u" + ttsIds.incrementAndGet())
         }
+        @JavascriptInterface fun ttsInfo(lang: String): String = this@MainActivity.ttsInfo(lang)
+        @JavascriptInterface fun tutoSpeak(text: String, rate: Float, lang: String, id: String) = this@MainActivity.tutoSpeak(text, rate, lang, id)
+        /** Arrête tout de suite la lecture (le moteur reste prêt pour les annonces de tours). */
+        @JavascriptInterface fun tutoStop() { tts?.stop(); ui.post { scheduleFocusRelease() } }
         /** Volume des annonces en % (50 à 300 ; au-delà de 100 : amplification). */
         @JavascriptInterface fun setVoiceVolume(pct: Int) { voicePct = pct.coerceIn(50, 300); ui.post { applyVoiceGain() } }
         /** Pendant une annonce, la musique des autres applis : "duck" (baisse) ou "pause". */

@@ -35,6 +35,11 @@
     bleForget(){ log.push('bleforget'); window.__bleAddr=''; },
     sessionActive(on,t){ log.push('session:'+on+':'+t); window.__bg=on; }, sessionBackground(){ return !!window.__bg; },
     setVoiceVolume(v){ log.push('vol:'+v); window.__vol=v; }, setVoiceDuck(m){ log.push('duck:'+m); window.__duck=m; },
+    ttsInfo(l){ return JSON.stringify(window.__ttsInfo||{ready:true,lang:'ok',offline:true}); },
+    tutoSpeak(t,r,l,id){ log.push('tuto:'+t); window.__tutoSpoken=(window.__tutoSpoken||0)+1; window.__tutoLang=l; window.__tutoRate=r; window.__tutoCur=id; window.__tutoActive=true;
+      if(window.__tutoFail){ setTimeout(()=>window.C5Tuto&&C5Tuto.ttsEvent(id,'error'),20); return; }
+      setTimeout(()=>{ if(window.__tutoCur===id && window.__tutoActive){ window.__tutoActive=false; window.C5Tuto&&C5Tuto.ttsEvent(id,'done'); } }, window.__ttsMs||200); },
+    tutoStop(){ log.push('tutostop'); window.__tutoActive=false; },
     bleProbe(){ log.push('bleprobe'); setTimeout(()=>window.__c5bleProbe&&window.__c5bleProbe(JSON.stringify(window.__probe||{ok:true,name:'ChronoFPV-A1B2',addr:'AA:BB:CC:DD:A1:B2'})), window.__probeMs||300); },
     appVersion(){ return window.__appv || '1.0-beta2'; },
     updateCheck(){ log.push('updcheck'); setTimeout(()=>C5X.updateEvent(window.__updFail?{t:'check',ok:false,msg:'HTTP 0'}:{t:'check',ok:true,releases:window.__updReleases||[]}),40); },

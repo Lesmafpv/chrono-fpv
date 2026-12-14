@@ -18,6 +18,46 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Tutoriel guidé vocal et aides contextuelles** (demande de l'utilisateur ; audit et plan validés avant
+  le code, correction demandée : ne jamais dire « Pilote 1 »).
+  - 9 étapes sur les vrais écrans : Bienvenue, Récepteur C5, Pilotes, Calibration, Entraînement /
+    Course, Formats de course, Réglages de course, Historique et statistiques, Fin. La zone concernée
+    est mise en évidence (contour lumineux, couleurs du thème actif et de la couleur perso), avec une
+    bulle « Étape n / 9 », Précédent, Suivant / Terminer, Réécouter, Pause / Reprendre, Voix, Quitter.
+    L'étape 8 ouvre l'Historique (navigation seulement) puis revient à l'accueil.
+  - Textes adaptés aux états réels (C5X.tutoCtx, lecture seule) : récepteur connecté (USB / Bluetooth)
+    ou non, pilote par défaut / pilotes nommés, gate calibrée (nom, entrée, sortie) ou préréglage, mode,
+    formats visibles, nombre de sessions. Rien n'est inventé.
+  - Aucune action : une couche transparente bloque les appuis sur l'appli pendant le tutoriel ; aucune
+    calibration, aucun changement de mode ou de réglage, aucune donnée modifiée (vérifié par test).
+    Le tutoriel se ferme (progression gardée) si une session démarre ; il ne s'ouvre pas pendant une
+    session.
+  - Voix : moteur TTS d'Android (pas de fichier audio, pas de serveur), lecture phrase par phrase
+    (`C5Native.tutoSpeak`, signal de fin `C5Tuto.ttsEvent`), asynchrone ; pause / reprise à la phrase
+    près ; arrêt immédiat à la fermeture (`tutoStop`). Le moteur n'est pas libéré : il sert aussi aux
+    annonces de tours. `ttsInfo` lit le vrai moteur : prêt, voix de la langue installée, besoin
+    d'Internet. Sans moteur, sans voix française ou en cas d'échec : texte seul, tout reste utilisable.
+    Voix en français (anglais si l'appli est en anglais). Volume et ducking : ceux des annonces.
+  - Proposé au premier lancement, et une fois aux utilisateurs actuels après la mise à jour : Commencer,
+    Plus tard (reproposé au lancement suivant après 20 h), Ne plus proposer. Jamais relancé tout seul.
+    Mémorisation `c5x.tuto` (état, étape, voix, vitesse) ; fermeture de l'appli pendant le tutoriel =
+    interrompu, reprise possible.
+  - Réglages › À propos et support › Tutoriel guidé : état, Lancer / Reprendre à l'étape n,
+    Recommencer, voix du tutoriel et des aides, vitesse.
+  - Aides ⓘ : cartes Récepteur, Pilotes, Calibrer la gate ; Mode, Format, Tours / Durée, Sensibilité,
+    Seuils de la gate, Tour minimum sur l'accueil ; Sensibilité, Tour minimum, Calibration dans
+    Réglages › Chronométrage ; Historique. Explication écrite + voix, sans déclencher la fonction.
+  - Fichiers : nouveaux `c5-tuto-content.js` (textes FR / EN séparés du code), `c5-tuto.js`
+    (gestionnaire, mise en évidence, aides) ; `MainActivity.kt` (`ttsInfo`, `tutoSpeak`, `tutoStop`,
+    événement de fin de phrase) ; `timer.html` (2 balises script) ; `c5-extras.js` (`tutoCtx`, section
+    des réglages, bouton Retour) ; `c5-themes.css` (styles, variables du thème uniquement).
+    APK : +42 Ko.
+  - Tests : `app/src/test/js/tuto.test.mjs` (6), `tests-ui/t59.py` (les 15 points demandés, récepteur
+    connecté et déconnecté). Voix simulée : la vraie voix Android et le hors-ligne réel restent à
+    vérifier sur le téléphone. Les tests d'interface existants passent un tutoriel « déjà vu »
+    (`base.py`).
+  - Correction trouvée par les tests de tailles d'écran (défaut existant, hors tutoriel) : en anglais
+    sur 360 px, « Not connected (USB beta) » débordait de l'en-tête ; texte maintenant tronqué.
 - **Accueil : seuils de la gate à la place de la sensibilité** (retour de l'utilisateur). Quand une gate
   calibrée est appliquée (valeurs perso, sensibilité autre qu'Auto — même règle que `thresholds()`), le
   sélecteur de sensibilité, qui ne servait plus, est remplacé par « Détection : seuils de la gate »
