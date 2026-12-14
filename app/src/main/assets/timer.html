@@ -14,6 +14,7 @@
 <script src="c5-coach.js"></script>
 <script src="c5-update.js"></script>
 <script src="c5-clock.js"></script>
+<script src="c5-calib.js"></script>
 <script src="c5-extras.js"></script>
 <script src="c5-flash.js"></script>
 <script src="c5-hud.js"></script>
@@ -1560,11 +1561,14 @@ function openCalib() {
   beep(1, 1, 0);   // unlock audio on this tap
   calIntro();
 }
-function calFeed(i, db) {
+function calFeed(i, db, x) {
   if (!Number.isFinite(db) || i !== calib.pilot) return;
   calib.live.push(db);
   if (calib.live.length > 200) calib.live.shift();
-  if (calib.measuring) calib.samples.push(db);
+  if (calib.measuring) {
+    calib.samples.push(db);
+    if (x && ((x.flags & FLAG.CLIP) || x.clips > 0)) calib.sat = (calib.sat || 0) + 1;   // Android app (1.1.1): saturation
+  }
 }
 function closeCalib() {
   if (calib?.timer) clearInterval(calib.timer);
@@ -1634,6 +1638,7 @@ function calMeasure() {
   $("calMeasure").disabled = true;
   $("calBack").disabled = true;
   calib.samples = [];
+  calib.sat = 0;
   calib.measuring = true;
   beep(880, 120);
   const t0 = performance.now(), cd = $("calCd");
@@ -1658,6 +1663,7 @@ function calMeasure() {
     calib.p90 = calib.p90 || {};
     calib.p90[P.key] = calPct(calib.samples, 0.9);   // the strongest moments (reflections, a tilt of the quad)
     if (P.key === "far") calib.spread = calPct(calib.samples, 0.9) - calMedian(calib.samples);
+    if (window.C5Calib) { calib.pts = calib.pts || {}; calib.pts[P.key] = C5Calib.stats(calib.samples, calib.sat); }   // Android app (1.1.1)
     calNext();
   }, 100);
 }
@@ -1667,31 +1673,18 @@ function calResults() {
   const r = calib.results, base = r.far, spread = Math.max(0, calib.spread || 0);
   const pts = CAL_POINTS.slice(1).filter(p => p.key !== "out");
   const rel = pts.map(p => ({ p, d: r[p.key] - base }));
-  const weakest = rel.reduce((a, b) => (b.d < a.d ? b : a));
-  const D = weakest.d;
-  // Level just outside the gate (where false laps came from), never below the noise.
-  // Its strongest moments count, not its median: in flight the quad tilts and the walls reflect.
-  const outP = calib.p90 && Number.isFinite(calib.p90.out) ? calib.p90.out : r.out;
-  const O = Math.max(spread, Number.isFinite(outP) ? outP - base : spread) + 1;   // + flight margin
-  const inside = rel.map(x => x.d).sort((a, b) => a - b);
-  const mid = Math.max(r.c - base, inside[Math.floor(inside.length / 2)]);   // centre or median spot
-  // Target the weakest spot if it stands clear of the outside level, else the middle of the gate.
-  const corners = D - O >= 6;
-  const ref = corners ? D : mid;
-  const margin = ref - O;
-  // Entry sits 60 % of the way from the outside level to the reference, at least 4 dB above outside.
-  let enter = O + Math.max(4, 0.6 * margin);
-  enter = Math.min(40, Math.max(4, spread + 3, enter));
-  let exit = enter - Math.max(2, 0.4 * (enter - O));
-  exit = Math.max(1, spread + 1, Math.min(exit, enter - 1));
-  enter = Math.round(enter * 2) / 2; exit = Math.round(exit * 2) / 2;
-  if (exit > enter - 0.5) exit = enter - 0.5;
-  const ok = D >= 2 && mid - O >= 3;
-  const warn = !ok ? (mid - O < 3 && D >= 2
-      ? `À côté de la gate, le signal est presque aussi fort que dans la gate (écart ${calF1(mid - (Number.isFinite(r.out) ? r.out - base : 0))} dB) : la gate ne se distingue pas. Place le récepteur au plus près du passage (au sol sous la gate) et blinde-le sur les côtés.`
-      : "Le signal dans la gate est à peine plus fort que loin de la gate : la détection ne peut pas marcher comme ça. Vérifie le canal, la puissance du VTX, l'antenne du récepteur, et rapproche le récepteur de la gate.")
-    : !corners ? `Les coins sont presque aussi faibles qu'à côté de la gate : le réglage vise le milieu de la gate. Un passage collé à un bord pourra être manqué.`
-    : D < 6 ? `Écart faible (${calF1(D)} dB) : la détection risque d'être fragile. Rapproche le récepteur de la gate ou augmente la puissance du VTX si tu peux.` : "";
+  // Android app (1.1.1): calculation and validation in c5-calib.js (same thresholds as before when
+  // the calibration is valid; refused with a precise reason when the thresholds don't fit the readings).
+  const labels = Object.fromEntries(CAL_POINTS.map(p => [p.key, p.label]));
+  const cr = C5Calib.compute(calib.pts || {}, labels);
+  const weakest = rel.find(x => x.p.key === cr.weakest) || rel[0];
+  const ok = cr.ok, enter = cr.enter, exit = cr.exit;
+  const warn = [...cr.reasons, ...cr.warnings].map(x => escapeHtml(x.text)).join("<br>");
+  try {   // the last 10 calibrations, to understand a failed one later
+    const log = JSON.parse(localStorage.getItem("c5x.calLog") || "[]");
+    log.push(C5Calib.diag(calib.pts || {}, cr, { pilot: cfg.pilots[calib.pilot]?.name, mhz: cfg.pilots[calib.pilot]?.mhz }));
+    localStorage.setItem("c5x.calLog", JSON.stringify(log.slice(-10)));
+  } catch (e) {}
   const sgn = v => (v >= 0 ? "+" : "") + calF1(v);
   const p = cfg.pilots[calib.pilot];
   calSay(ok ? "Calibration terminée." : "Calibration impossible.", ok ? "Calibration done." : "Calibration failed.");
@@ -1720,7 +1713,7 @@ function calResults() {
     notice(`Gate calibrée${cfg.pilots.length > 1 ? " pour " + p.name : ""} : entrée ${calF1(enter)} dB, sortie ${calF1(exit)} dB.` +
       (cfg.gateProfile ? ` Modèle « ${gateName} » enregistré.` : ""));
   };
-  $("calRedo").onclick = () => { calib.results = {}; calib.step = -1; calNext(); };
+  $("calRedo").onclick = () => { calib.results = {}; calib.pts = {}; calib.step = -1; calNext(); };
   $("calCancel").onclick = closeCalib;
 }
 
@@ -1867,7 +1860,7 @@ link.addEventListener("record", e => {
     const i = byMhz.get(x.mhz);
     if (i === undefined) continue;
     if (chipNow.t === null || x.t > chipNow.t) { chipNow.t = x.t; chipNow.perf = performance.now(); }
-    if (calib) { calib.feed(i, x.filt); continue; }   // Android app: no detection while calibrating
+    if (calib) { calib.feed(i, x.filt, x); continue; }   // Android app: no detection while calibrating
     const pass = detectors[i].push(x.t, x.filt);
     if (rxa) { rxa.reading(i, x, detectors[i].floor, detectors[i].above()); if (pass) rxa.pass(i, pass, detectors[i].enterDb, detectors[i].exitDb); }
     if (Number.isFinite(x.filt) && tuners[i] && tuners[i].push(x.t, x.filt, detectors[i], cfg.sens === "auto")) autoHint();
