@@ -18,6 +18,12 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Après « firmware absent » : accueil puis tutoriel** (demande de l'utilisateur). Dès que le firmware
+  répond (installé par l'installateur, ou carte sortie du mode téléchargement), après 1,2 s pour lire la
+  version : installateur fermé, panneaux fermés, accueil, message « Firmware OK : la carte répond
+  (version) », puis le tutoriel de l'appli démarre (étape 1, ou reprise s'il était interrompu plus loin).
+  Pas de tutoriel si l'utilisateur a choisi « Ne plus proposer », ni pendant une session ; rien de tout
+  ça avec une carte qui a déjà son firmware. Test : `t64.py`.
 - **Conseil « firmware custom »** (demande de l'utilisateur) : l'installateur de firmware affiche en tête du
   choix « Conseil : vérifiez s'il existe un firmware modifié (« custom ») pour votre carte. Il comporte
   souvent des ajouts absents de la version officielle. », et cite le firmware modifié inclus dans l'appli

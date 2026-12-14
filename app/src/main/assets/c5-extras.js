@@ -2186,13 +2186,32 @@
       rx.autoAt = Date.now(); fwReboot(false); return;
     }
     if (dt > 7000 && !rx.nofw) {
-      rx.nofw = true;
+      rx.nofw = true; rx.fwFlow = true;
       if (window.C5Diag) try { C5Diag.log("Récepteur : la carte est vue mais le firmware ne répond pas"); } catch (e) {}
       homeRender();
       if (!rx.guided && window.C5Tuto && C5Tuto.fwGuide) { rx.guided = true; C5Tuto.fwGuide(true); }
     }
   }
   function fwInstall() { if (window.C5Flash) C5Flash.open({ board: rx.board || "c5zero" }); }
+  // Carte prête après un « firmware absent » : installateur fermé, accueil, et tutoriel de l'appli
+  // (sauf « Ne plus proposer » ; pendant une session : rien).
+  function fwReady() {
+    if (hooks.isRunning && hooks.isRunning()) return;
+    try { if (window.C5Flash && C5Flash.isOpen()) C5Flash.close(); } catch (e) {}
+    if (window.C5Flash && C5Flash.isOpen()) { rx.fwFlow = true; return; }   // écriture encore en cours : on attendra
+    closeSheet(); closePanels(true); syncTabs();
+    try { var setup = $("scrSetup"); if (setup && setup.hidden && hooks.showSetup) hooks.showSetup(); } catch (e) {}
+    window.scrollTo(0, 0);
+    homeRender();
+    toast(L("Firmware OK : la carte répond", "Firmware OK: the board is answering") + (rx.fw ? " (" + rx.fw + ")" : "") + ".", 3000);
+    if (window.C5Diag) try { C5Diag.log("Récepteur : firmware qui répond après installation / redémarrage ; tutoriel lancé"); } catch (e) {}
+    setTimeout(function () {
+      if (!window.C5Tuto || C5Tuto.isOpen() || (hooks.isRunning && hooks.isRunning())) return;
+      var t = C5Tuto.state();
+      if (t.state === "skipped") return;
+      C5Tuto.start(t.state === "paused" && t.step > 1 ? t.step : 0);
+    }, 1800);
+  }
   function fwReboot(manual) {
     if (rx.rebooting || !N || !N.flashReboot) return;
     rx.rebooting = true; rx.manual = !!manual; homeRender();
@@ -2543,13 +2562,19 @@
   }
 
   // Récepteur : version du firmware lue dans les réponses texte de la C5 (« … firmware 1.3.0 … »).
-  var rx = { hooked: false, fw: null, line: null, resp: false, conAt: 0, asked2: false, nofw: false, guided: false, rebooting: false, autoAt: 0, manual: false };
+  var rx = { hooked: false, fw: null, line: null, resp: false, conAt: 0, asked2: false, nofw: false, guided: false, rebooting: false, autoAt: 0, manual: false, fwFlow: false };
   function rxHook() {
     if (rx.hooked || !hooks.c5OnText) return;
     rx.hooked = true;
     hooks.c5OnText(function (s) {
       // Une réponse du firmware de la C5 (pas une ligne du pont Bluetooth « bridge … ») : il est là.
-      if (!/^\s*bridge\b/.test(s)) { rx.resp = true; if (rx.nofw) { rx.nofw = false; homeRender(); } }
+      if (!/^\s*bridge\b/.test(s)) {
+        rx.resp = true;
+        if (rx.nofw) { rx.nofw = false; homeRender(); }
+        // Le firmware répond enfin (installé, ou carte sortie du mode téléchargement) après un « firmware
+        // absent » : retour à l'accueil, puis tutoriel de l'appli (1.1.1).
+        if (rx.fwFlow) { rx.fwFlow = false; setTimeout(fwReady, 1200); }
+      }
       var m = /firmware (\S+)/.exec(s);
       if (m) {
         rx.fw = m[1].split("+")[0]; rx.board = (m[1].split("+")[1] || "").replace(/[^a-z0-9_-]/gi, "") || null;
