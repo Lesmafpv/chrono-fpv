@@ -25,7 +25,7 @@ async def main():
         await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(2500)
         s=await E("document.getElementById('c5xRxState').innerText")
         check("Connecté" in s or "Firmware" not in s,"premières secondes : on attend la réponse ("+s.strip()+")")
-        await pg.wait_for_timeout(6000)
+        await pg.wait_for_timeout(11000)
         check(await E("__mocklog.filter(x=>x.startsWith('write:status')).length")==2,"« status » redemandé une fois (carte qui redémarre)")
         s=await E("document.getElementById('c5xRxState').innerText").strip() if False else (await E("document.getElementById('c5xRxState').innerText")).strip()
         check(s=="Firmware absent","carte Récepteur : « Firmware absent » (plus de « Connecté » vert)")
@@ -73,12 +73,12 @@ async def main():
         await ctx.close()
         # pendant une session ou un tutoriel : pas d'ouverture automatique par-dessus
         ctx,pg=await page0(b,init="window.__noFw=true;",store={"c5x.tuto":{"state":"skipped"}}); E=pg.evaluate
-        await E("C5Tuto.start(0)"); await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(8500)
+        await E("C5Tuto.start(0)"); await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(11000)
         check("Étape" in (await E("document.getElementById('c5xTStep').textContent")),"tutoriel en cours : le guide firmware ne s'impose pas par-dessus")
         await ctx.close()
         # anglais, petit écran
         ctx,pg=await page0(b,{"uiLang":"en","voiceLang":"en"},init="window.__noFw=true;",store={"c5x.tuto":{"state":"skipped"}},w=320,h=640); E=pg.evaluate
-        await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(8500)
+        await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(11000)
         t=await E("document.getElementById('c5xTTitle').textContent")
         r=await E("(()=>{const n=document.getElementById('c5xTNext').getBoundingClientRect(); return n.bottom<=innerHeight && document.documentElement.scrollWidth<=innerWidth})()")
         check(t=="Your board needs the firmware" and r and not pg.errs,"anglais 320 px : guide lisible, boutons visibles")

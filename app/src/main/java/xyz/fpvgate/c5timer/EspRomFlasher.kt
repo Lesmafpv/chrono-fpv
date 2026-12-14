@@ -29,6 +29,7 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
     companion object {
         const val SYNC = 0x08
         const val READ_REG = 0x0A
+        const val WRITE_REG = 0x09
         const val SPI_SET_PARAMS = 0x0B
         const val SPI_ATTACH = 0x0D
         const val FLASH_BEGIN = 0x02
@@ -188,6 +189,27 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
     fun hardReset(usb: Boolean) {
         port.setRts(true); port.sleep(if (usb) 200 else 100)
         port.setRts(false); if (usb) port.sleep(200)
+    }
+
+    /**
+     * Full chip reset through the low-power watchdog, as esptool's « watchdog-reset » (re-enabled for the
+     * ESP32-C5 in esptool 5.x). On chips reached through their own USB-Serial/JTAG, the RTS pulse can
+     * leave the chip in download mode (it then only starts again once unplugged); the watchdog reset
+     * restarts it on its firmware. Values from esptool 5.7 (targets/esp32c6.py, used by the C5):
+     * LP_WDT at 0x600B1C00, write-protect key 0x50D83AA1. Only for the ESP32-C5 (chip id 23).
+     */
+    fun watchdogResetC5() {
+        val base = 0x600B1C00
+        val cfg0 = base; val cfg1 = base + 0x4; val wprotect = base + 0x18
+        writeReg(wprotect, 0x50D83AA1)                                   // unlock
+        writeReg(cfg1, 2000)                                             // timeout
+        writeReg(cfg0, (1 shl 31) or (5 shl 28) or (1 shl 8) or 2)       // enable: stage 0 -> system reset
+        try { writeReg(wprotect, 0) } catch (_: FlashError) { }          // lock (the reset may come first)
+        port.sleep(500)
+    }
+
+    fun writeReg(addr: Int, value: Int) {
+        check("écriture d'un registre", WRITE_REG, le32(addr) + le32(value) + le32(-1) + le32(0))
     }
 
     /** SYNC, a few attempts. True once the ROM answers. */

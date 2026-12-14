@@ -183,8 +183,8 @@
       title: { fr: "Votre carte a besoin du firmware", en: "Your board needs the firmware" },
       text: function (c, l) {
         return l === "en"
-          ? "Your receiver is plugged in: the phone sees the board. But no FPVGate firmware answers it. That's normal with a new board, like a Waveshare ESP32-C5 you've just received: the timer firmware has to be installed first. Don't worry, it's done right from the app, with the same cable, in about a minute."
-          : "Votre récepteur est bien branché : le téléphone voit la carte. Mais aucun firmware FPVGate ne lui répond. C'est normal avec une carte neuve, comme une Waveshare ESP32-C5 tout juste reçue : il faut d'abord y installer le firmware du chronomètre. Rassurez-vous, ça se fait directement depuis l'appli, avec le même câble, en une minute environ.";
+          ? "Your receiver is plugged in: the phone sees the board. But no FPVGate firmware answers it. That's normal with a new board, like a Waveshare ESP32-C5 you've just received: the timer firmware has to be installed first. Don't worry, it's done right from the app, with the same cable, in about a minute. And if you've just held the BOOT button or installed the firmware, the board may simply still be in install mode: tap “Restart the board”."
+          : "Votre récepteur est bien branché : le téléphone voit la carte. Mais aucun firmware FPVGate ne lui répond. C'est normal avec une carte neuve, comme une Waveshare ESP32-C5 tout juste reçue : il faut d'abord y installer le firmware du chronomètre. Rassurez-vous, ça se fait directement depuis l'appli, avec le même câble, en une minute environ. Et si vous venez de maintenir le bouton BOOT ou d'installer le firmware, la carte est peut-être juste restée en mode installation : touchez « Redémarrer la carte ».";
       } },
     { id: "fw-how", screen: "home", target: function () { return ["#c5xNoFwInstall"]; },
       title: { fr: "L'installateur intégré", en: "The built-in installer" },

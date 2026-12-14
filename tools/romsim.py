@@ -10,6 +10,7 @@ garbage = "--garbage" in sys.argv
 drop_after = int(sys.argv[sys.argv.index("--drop-after") + 1]) if "--drop-after" in sys.argv else None
 flash = bytearray((b"\xaa" if "--prefill" in sys.argv else b"\xff") * (flash_mb << 20))
 log = []
+regs = []   # WRITE_REG reçus : (adresse, valeur, masque, délai), écrits dans OUT_FILE.regs
 
 def slip(b):
     return b"\xc0" + b.replace(b"\xdb", b"\xdb\xdd").replace(b"\xc0", b"\xdb\xdc") + b"\xc0"
@@ -33,7 +34,8 @@ class Session:
         if op == 0x0A:   # READ_REG
             (addr,) = struct.unpack("<I", data)
             return reply(op, 0x00F01D83 if (addr == 0x40001000 and chip_id == 0) else 0)
-        if op == 0x09:   # WRITE_REG (esptool)
+        if op == 0x09:   # WRITE_REG (esptool) : adresse, valeur, masque, délai
+            regs.append(struct.unpack("<IIII", data[:16]))
             return reply(op)
         if op == 0x14:   # GET_SECURITY_INFO
             if chip_id == 0: return reply(op, 0, b"", 1, 5)
@@ -121,4 +123,5 @@ except ConnectionAbortedError as e:
 finally:
     conn.close()
     open(out, "wb").write(flash)
+    open(out + ".regs", "w").write("\n".join("%08x %08x %08x %d" % r for r in regs))
     print("ops", ",".join("%02x" % o for o in log), "params", ses.params, flush=True)

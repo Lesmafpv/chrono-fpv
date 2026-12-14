@@ -2178,6 +2178,13 @@
     if (rx.resp || recs > 0) { if (rx.nofw) { rx.nofw = false; homeRender(); } return; }
     var dt = Date.now() - rx.conAt;
     if (dt > 3500 && !rx.asked2) { rx.asked2 = true; try { hooks.c5Send && hooks.c5Send("status"); } catch (e) {} }
+    if (rx.rebooting) return;
+    // Carte peut-être restée en mode téléchargement (BOOT maintenu, ou après une installation) : on la
+    // redémarre d'abord sur son firmware, sans la débrancher (rien n'est écrit). Au plus une tentative
+    // automatique toutes les 2 minutes : une carte vraiment vide ne tourne pas en boucle.
+    if (dt > 7000 && !rx.nofw && N && N.flashReboot && Date.now() - rx.autoAt > 120000) {
+      rx.autoAt = Date.now(); fwReboot(false); return;
+    }
     if (dt > 7000 && !rx.nofw) {
       rx.nofw = true;
       if (window.C5Diag) try { C5Diag.log("Récepteur : la carte est vue mais le firmware ne répond pas"); } catch (e) {}
@@ -2186,6 +2193,25 @@
     }
   }
   function fwInstall() { if (window.C5Flash) C5Flash.open({ board: rx.board || "c5zero" }); }
+  function fwReboot(manual) {
+    if (rx.rebooting || !N || !N.flashReboot) return;
+    rx.rebooting = true; rx.manual = !!manual; homeRender();
+    if (window.C5Diag) try { C5Diag.log("Récepteur : redémarrage de la carte (mode téléchargement ?)"); } catch (e) {}
+    try { N.flashReboot(); } catch (e) { rebootDone(JSON.stringify({ ok: false, why: "error" })); }
+  }
+  function rebootDone(j) {
+    var r = {}; try { r = JSON.parse(j) || {}; } catch (e) {}
+    rx.rebooting = false;
+    if (r.ok) {
+      toast(L("Carte redémarrée sur son firmware…", "Board restarted on its firmware…"), 2500);
+      rx.conAt = Date.now(); rx.asked2 = false; rx.nofw = false;   // nouvelle chance au firmware
+    } else if (rx.manual) {
+      toast(r.why === "no-rom" ? L("La carte n'est pas en mode installation. Si elle ne répond toujours pas : débranchez-la puis rebranchez-la.", "The board isn't in install mode. If it still doesn't answer: unplug it and plug it back in.")
+        : L("Redémarrage impossible : débranchez la carte puis rebranchez-la.", "Couldn't restart it: unplug the board and plug it back in."), 4500);
+    }
+    rx.manual = false;
+    homeRender();
+  }
 
   // ---- Connexion au récepteur : câble USB ou boîtier 2 cartes en Bluetooth (1.1) ----------------
   // Le natif route les mêmes appels (requestDevice, open, read, write) vers l'USB ou le Bluetooth :
@@ -2517,7 +2543,7 @@
   }
 
   // Récepteur : version du firmware lue dans les réponses texte de la C5 (« … firmware 1.3.0 … »).
-  var rx = { hooked: false, fw: null, line: null, resp: false, conAt: 0, asked2: false, nofw: false, guided: false };
+  var rx = { hooked: false, fw: null, line: null, resp: false, conAt: 0, asked2: false, nofw: false, guided: false, rebooting: false, autoAt: 0, manual: false };
   function rxHook() {
     if (rx.hooked || !hooks.c5OnText) return;
     rx.hooked = true;
@@ -3412,13 +3438,14 @@
     document.body.classList.toggle("c5x-con", con);
     var st = $("c5xRxState"), sub = $("c5xRxSub"), body = $("c5xRxBody");
     if (!st) return;
-    var recv = con && Date.now() - home.sigAt < 2500, nofw = con && rx.nofw;
+    var recv = con && Date.now() - home.sigAt < 2500, nofw = con && rx.nofw && !rx.rebooting;
     document.body.classList.toggle("c5x-nofw", nofw);
     var ttl = nofw ? L("Firmware absent", "No firmware") : con ? L("Connecté", "Connected") : L("Non connecté", "Not connected");
     var hs = '<i class="c5x-hdot' + (nofw ? " idle" : con ? (recv ? " ok" : " idle") : " off") + '"></i>' + ttl;
     if (st.innerHTML !== hs) st.innerHTML = hs;
     var parts = [L("Récepteur C5", "C5 receiver"), ble ? "Bluetooth" : L("câble USB", "USB cable")];
-    if (nofw) parts.push(L("carte détectée, le firmware ne répond pas", "board found, the firmware isn't answering"));
+    if (rx.rebooting) parts.push(L("redémarrage de la carte…", "restarting the board…"));
+    else if (nofw) parts.push(L("carte détectée, le firmware ne répond pas", "board found, the firmware isn't answering"));
     else if (con) parts.push(recv ? L("réception en cours", "receiving") : L("en attente de mesures", "waiting for readings"));
     var t = parts.join(" · ");
     if (sub.textContent !== t) sub.textContent = t;
@@ -3426,7 +3453,11 @@
     if (nofw) {
       h = '<div class="c5x-hnofw"><p>' + L("Le téléphone voit la carte, mais aucun firmware FPVGate ne lui répond. C'est normal avec une carte neuve : installez le firmware depuis l'appli, avec le même câble.",
           "The phone sees the board, but no FPVGate firmware answers. That's normal with a new board: install the firmware from the app, with the same cable.") + "</p>" +
-        '<button class="primary" id="c5xNoFwInstall">' + L("Installer le firmware", "Install the firmware") + '</button><button class="ghost" id="c5xNoFwHow">' + L("Comment faire ?", "How?") + "</button></div>";
+        '<button class="primary" id="c5xNoFwInstall">' + L("Installer le firmware", "Install the firmware") + "</button>" +
+        '<button id="c5xNoFwReboot">' + L("Redémarrer la carte", "Restart the board") + "</button>" +
+        '<p class="muted" style="font-size:13px">' + L("Vous venez d'installer le firmware ou de maintenir BOOT ? La carte est peut-être restée en mode installation : redémarrez-la.",
+          "Just installed the firmware or held BOOT? The board may still be in install mode: restart it.") + "</p>" +
+        '<button class="ghost" id="c5xNoFwHow">' + L("Comment faire ?", "How?") + "</button></div>";
     } else if (con) {
       var f = fwStatus(), a = ant.state;
       var chips = [];
@@ -3438,6 +3469,7 @@
       body.innerHTML = h;
       if ($("c5xNoFwInstall")) {
         $("c5xNoFwInstall").onclick = fwInstall;
+        $("c5xNoFwReboot").onclick = function () { fwReboot(true); };
         $("c5xNoFwHow").onclick = function () { if (window.C5Tuto && C5Tuto.fwGuide) C5Tuto.fwGuide(false); };
       }
     }
@@ -3520,6 +3552,7 @@
     antState: function () { return ant.state; },
     fwMissing: function () { return !!(homeCon() && rx.nofw); },
     fwInstall: function () { fwInstall(); },
+    rebootDone: function (j) { rebootDone(j); },
     // Tutoriel guidé (c5-tuto.js) : états réels de l'appli, en lecture seule.
     tutoCtx: function () {
       var s = summary() || { pilots: [], thresholds: [] }, q = null;

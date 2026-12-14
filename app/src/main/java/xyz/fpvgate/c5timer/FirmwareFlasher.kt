@@ -354,6 +354,74 @@ class FirmwareFlasher(
     // ---- flashage ------------------------------------------------------------------------------------
     fun cancel() { current?.cancelled = true }
 
+    /**
+     * Restart on the firmware. ESP32-C5 on its own USB: watchdog reset (a plain RTS pulse can leave it
+     * in download mode until it's unplugged), then the RTS pulse as a fallback.
+     */
+    private fun restart(f: EspRomFlasher, esp: Boolean, chip: Int?) {
+        if (esp && chip == 23) {
+            try { f.watchdogResetC5(); log("Redémarrage complet (chien de garde)"); return }
+            catch (e: Exception) { log("Redémarrage par chien de garde impossible (${e.message}), impulsion RTS") }
+        }
+        f.hardReset(esp)
+    }
+
+    /**
+     * La carte est restée en mode téléchargement (bouton BOOT, ou après une installation) : la redémarre
+     * sur son firmware, sans la débrancher. N'écrit rien dans la mémoire flash. Si la puce ne répond pas
+     * en mode téléchargement (firmware qui tourne, ou carte muette), rien n'est fait.
+     * Réponse : window.C5X.rebootDone({ok, why}).
+     */
+    fun reboot() {
+        fun done(ok: Boolean, why: String) =
+            js("window.C5X&&C5X.rebootDone(" + JSONObject.quote(JSONObject().put("ok", ok).put("why", why).toString()) + ")")
+        if (busy) { done(false, "busy"); return }
+        busy = true
+        worker.execute {
+            var port: UsbSerialPort? = null
+            var ok = false
+            var why = "none"
+            var suspended = false
+            try {
+                val d = usb.deviceList.values.firstOrNull { it.vendorId == UsbBridge.VID && it.productId == UsbBridge.PID }
+                    ?: throw EspRomFlasher.FlashError("no-board")
+                if (!usb.hasPermission(d)) throw EspRomFlasher.FlashError("no-permission")
+                usbBridge.suspendForFlash(); suspended = true
+                Thread.sleep(300)
+                val drv: UsbSerialDriver = prober.probeDevice(d) ?: CdcAcmSerialDriver(d)
+                val conn = usb.openDevice(d) ?: throw EspRomFlasher.FlashError("open")
+                val p = drv.ports[0]
+                p.open(conn)
+                p.setParameters(115200, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+                port = p
+                val io = object : EspRomFlasher.Port {
+                    override fun write(data: ByteArray) {
+                        try { p.write(data, 1000) } catch (e: IOException) { throw EspRomFlasher.FlashError("écriture USB : ${e.message}") }
+                    }
+                    override fun read(buf: ByteArray, timeoutMs: Int): Int =
+                        try { maxOf(0, p.read(buf, maxOf(1, timeoutMs))) } catch (e: IOException) { throw EspRomFlasher.FlashError("lecture USB : ${e.message}") }
+                    override fun setDtr(on: Boolean) { try { p.dtr = on } catch (_: Exception) {} }
+                    override fun setRts(on: Boolean) { try { p.rts = on } catch (_: Exception) {} }
+                }
+                val f = EspRomFlasher(io) { m -> Diag.log("Redémarrage carte : $m") }
+                if (!f.sync(4)) throw EspRomFlasher.FlashError("no-rom")
+                val chip = f.readChipId()
+                Diag.log("Redémarrage carte : ${EspRomFlasher.chipName(chip)} en mode téléchargement, redémarrage")
+                restart(f, true, chip)
+                ok = true
+            } catch (e: Exception) {
+                why = (e as? EspRomFlasher.FlashError)?.message ?: e.javaClass.simpleName
+                Diag.log("Redémarrage carte : $why")
+            } finally {
+                try { port?.close() } catch (_: Exception) {}
+                if (suspended) Thread.sleep(1500)
+                busy = false
+                if (suspended) usbBridge.resumeAfterFlash()
+                done(ok, why)
+            }
+        }
+    }
+
     fun start(deviceId: Int, offset: Int, force: Boolean) {
         if (busy) return
         val img = image ?: run { ev(JSONObject().put("t", "error").put("m", "Choisis d'abord un fichier .bin")); return }
@@ -439,7 +507,7 @@ class FirmwareFlasher(
                     log("MD5 vérifié : $md5")
                 }
                 log("Redémarrage de la carte…")
-                f.hardReset(esp)
+                restart(f, esp, chip)
                 val s = (System.currentTimeMillis() - t0) / 1000
                 ev(JSONObject().put("t", "done").put("chipName", EspRomFlasher.chipName(chip)).put("secs", s).put("md5", md5))
                 track("api_flash_complete")

@@ -487,6 +487,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun sessionActive(on: Boolean, title: String) = setSession(on, title)
         @JavascriptInterface fun sessionBackground(): Boolean = SessionService.running
         @JavascriptInterface fun flashDevices(): String = flasher.devicesJson()
+        /** Carte restée en mode téléchargement : redémarrage sur son firmware (rien n'est écrit). */
+        @JavascriptInterface fun flashReboot() = flasher.reboot()
         @JavascriptInterface fun flashBundled(): String = flasher.bundledJson()
         @JavascriptInterface fun flashLoadBundled(file: String) = flasher.loadBundled(file)
         // API firmware FPVGate : liste des versions, téléchargement vérifié + cache, clé de l'appli.

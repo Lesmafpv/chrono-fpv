@@ -119,6 +119,26 @@ class EspRomFlasherTest {
         sm.finish()
     }
 
+    /**
+     * Redémarrage complet de l'ESP32-C5 par le chien de garde (1.1.1) : les 4 écritures de registre
+     * exactes d'esptool 5.7 (watchdog_reset, LP_WDT de l'ESP32-C6 repris par le C5), dans l'ordre.
+     */
+    @Test fun c5WatchdogReset() {
+        needSim()
+        val sm = Sim(sim, 5705, 23, 4)
+        val f = EspRomFlasher(sm.port0)
+        assertTrue(f.sync()); assertEquals(23, f.readChipId())
+        f.watchdogResetC5()
+        sm.finish()
+        val regs = File(sm.out.path + ".regs").readText().trim().lines()
+        assertEquals(listOf(
+            "600b1c18 50d83aa1 ffffffff 0",   // déverrouillage (clé LP_WDT)
+            "600b1c04 000007d0 ffffffff 0",   // délai 2000
+            "600b1c00 d0000102 ffffffff 0",   // (1<<31)|(5<<28)|(1<<8)|2 : étape 0 -> reset système
+            "600b1c18 00000000 ffffffff 0",   // reverrouillage
+        ), regs)
+    }
+
     /** Pas de réponse du tout (mauvais port, puce pas en mode téléchargement). */
     @Test fun noAnswer() {
         val silent = object : EspRomFlasher.Port {

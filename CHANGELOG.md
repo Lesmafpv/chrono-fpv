@@ -18,6 +18,23 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Carte restée en mode téléchargement : redémarrée sans la débrancher** (retour d'essai de
+  l'utilisateur : après le test BOOT, il fallait débrancher / rebrancher, sinon le guide d'installation
+  revenait). Cause : sur l'ESP32-C5 branchée par son propre USB (USB-Serial/JTAG), l'impulsion RTS
+  peut laisser la puce en mode téléchargement.
+  - Fin d'installation (ESP32-C5) : redémarrage complet par le chien de garde LP_WDT, comme le mode
+    « watchdog-reset » d'esptool 5.7 (réactivé pour le C5) : mêmes registres et valeurs (0x600B1C00,
+    clé 0x50D83AA1, délai 2000, (1<<31)|(5<<28)|(1<<8)|2) ; impulsion RTS en secours
+    (`EspRomFlasher.watchdogResetC5`, `writeReg`).
+  - Nouveau `FirmwareFlasher.reboot()` / `C5Native.flashReboot()` : si la puce répond en mode
+    téléchargement, elle est redémarrée sur son firmware ; rien n'est écrit dans la flash ; sinon rien
+    n'est fait. Réponse `C5X.rebootDone`.
+  - Firmware muet après 7 s : une tentative automatique de redémarrage avant d'annoncer « Firmware
+    absent » (au plus une toutes les 2 minutes : pas de boucle avec une carte vraiment vide). Carte
+    Récepteur : « redémarrage de la carte… » pendant ce temps ; bouton « Redémarrer la carte » avec
+    une explication ; le guide le mentionne.
+  - Tests : `EspRomFlasherTest.c5WatchdogReset` (simulateur ROM : les 4 écritures exactes),
+    `tools/romsim.py` (enregistre les WRITE_REG), `tests-ui/t62.py`. *À confirmer sur la vraie carte.*
 - **Carte neuve sans firmware : détectée et guidée vers l'installation** (demande de l'utilisateur).
   Avant : une ESP32-C5 vide se présente sur l'USB comme une carte FPVGate ; l'appli affichait
   « Connecté » en vert, sans firmware ni mesure, et la calibration parlait du canal du pilote.
