@@ -18,6 +18,9 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Voix du tutoriel et des aides plus rapide : ×1,3 par défaut** (demande de l'utilisateur, au lieu de ×1,0).
+  Une vitesse 1,0 enregistrée avant ce changement (ancien défaut) passe à 1,3 ; une vitesse choisie ensuite
+  est gardée (`c5x.tuto.v = 2`). Réglable de 0,7 à 1,5 dans Réglages › À propos et support. Test : `t60.py`.
 - **Tutoriel guidé vocal et aides contextuelles** (demande de l'utilisateur ; audit et plan validés avant
   le code, correction demandée : ne jamais dire « Pilote 1 »).
   - 9 étapes sur les vrais écrans : Bienvenue, Récepteur C5, Pilotes, Calibration, Entraînement /

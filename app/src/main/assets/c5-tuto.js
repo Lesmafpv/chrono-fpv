@@ -19,8 +19,11 @@
   function lang() { return window.C5LANG === "en" ? "en" : "fr"; }
   function L(fr, en) { return lang() === "en" ? en : fr; }
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
-  var st = Object.assign({ state: "new", step: 0, voice: true, rate: 1 }, load());
+  var st = Object.assign({ state: "new", step: 0, voice: true, rate: 1.3 }, load());
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  // Vitesse par défaut passée de 1,0 à 1,3 (demande de l'utilisateur) : une vitesse 1,0 enregistrée
+  // avant ce changement était l'ancien défaut, pas un choix ; une vitesse choisie ensuite est gardée.
+  if (!st.v) { if (Number(st.rate) === 1) st.rate = 1.3; st.v = 2; save(); }
   if (st.state === "running") { st.state = "paused"; save(); }   // appli fermée pendant le tutoriel
   var STEPS = C.STEPS, NSTEP = STEPS.length;
 
@@ -54,7 +57,7 @@
     if (this.paused) return;
     if (this.idx >= this.parts.length) { this.done = true; this.tok = -1; this.onSentence(-1); return; }
     this.tok = ++seq; this.onSentence(this.idx);
-    try { N.tutoSpeak(this.parts[this.idx], Number(st.rate) || 1, langTag(), String(this.tok)); }
+    try { N.tutoSpeak(this.parts[this.idx], Number(st.rate) || 1.3, langTag(), String(this.tok)); }
     catch (e) { this.fail(); }
   };
   Reader.prototype.stop = function () { this.tok = -1; try { if (N && N.tutoStop) N.tutoStop(); } catch (e) {} this.onSentence(-1); };
@@ -338,16 +341,16 @@
       ((resume || st.state === "done") ? '<button id="c5xTutRestart" style="width:100%;margin-top:8px">' + L("Recommencer depuis le début", "Restart from the beginning") + "</button>" : "") +
       '<label class="check" style="margin-top:8px"><input type="checkbox" id="c5xTutVoice"' + (st.voice ? " checked" : "") + ">" + L("Voix du tutoriel et des aides", "Voice for the tour and help") + "</label>" +
       '<label style="display:block;margin-top:6px;color:var(--soft)">' + L("Vitesse de la voix : ", "Voice speed: ") + '<b id="c5xTutRateOut">' + fmtRate() + "</b>" +
-      '<input type="range" id="c5xTutRate" min="0.7" max="1.5" step="0.1" value="' + (Number(st.rate) || 1) + '"></label>' +
+      '<input type="range" id="c5xTutRate" min="0.7" max="1.5" step="0.1" value="' + (Number(st.rate) || 1.3) + '"></label>' +
       '<p class="muted" style="margin-top:8px">' + L("Les icônes ⓘ de l'accueil et des réglages expliquent chaque fonction à tout moment.", "The ⓘ icons on the home screen and in settings explain each feature at any time.") + "</p>";
   }
-  function fmtRate() { var r = (Number(st.rate) || 1).toFixed(1); return (lang() === "en" ? r : r.replace(".", ",")) + " ×"; }
+  function fmtRate() { var r = (Number(st.rate) || 1.3).toFixed(1); return (lang() === "en" ? r : r.replace(".", ",")) + " ×"; }
   function bindSettings() {
     if (!$("c5xTutGo")) return;
     $("c5xTutGo").onclick = function () { start(st.state === "paused" ? st.step : 0); };
     if ($("c5xTutRestart")) $("c5xTutRestart").onclick = function () { st.step = 0; save(); start(0); };
     $("c5xTutVoice").onchange = function () { st.voice = this.checked; save(); };
-    $("c5xTutRate").oninput = function () { st.rate = Number(this.value); save(); $("c5xTutRateOut").textContent = fmtRate(); };
+    $("c5xTutRate").oninput = function () { st.rate = Number(this.value); st.v = 2; save(); $("c5xTutRateOut").textContent = fmtRate(); };
   }
 
   // ---- branchements ------------------------------------------------------------------------------
