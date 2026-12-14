@@ -10,6 +10,8 @@ Le détail technique est dans `CHANGELOG.md`.
 **Nouveau**
 - Mode Bluetooth pour le boîtier 2 cartes (C5-Zero + XIAO ESP32-S3) : plus besoin de câble entre le
   récepteur et le téléphone. *Version bêta : pas encore essayée sur le matériel.*
+  Le mode Bluetooth ne s'active que si la carte XIAO ESP32-S3 du boîtier répond ; sinon l'appli reste en USB
+  et explique quoi vérifier.
 
 **Améliorations**
 - Chronométrage plus fiable si le récepteur redémarre ou si la liaison est coupée : les temps restent justes,

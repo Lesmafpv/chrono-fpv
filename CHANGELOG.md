@@ -18,6 +18,14 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Mode Bluetooth refusé si la carte XIAO ESP32-S3 ne répond pas** (demande de l'utilisateur). Avant :
+  le choix « Bluetooth » (écran Connecter et Réglages › Matériel) était accepté sans vérification. Maintenant :
+  une courte recherche Bluetooth (5 s, service du pont, `BleBridge.probe()` / `bleProbe` côté page) ;
+  pendant la recherche, « Recherche de la carte XIAO ESP32-S3 du boîtier… » ; si aucune XIAO n'est
+  entendue, ou si le Bluetooth est désactivé / l'autorisation refusée, le mode reste en câble USB et un
+  message explique pourquoi et quoi vérifier (boîtier allumé, à portée, firmware du pont). Une 2e touche
+  pendant la recherche est ignorée. Test : `tests-ui/t54.py` (FR / EN, 3 thèmes, 320 px). *Recherche
+  Bluetooth réelle pas encore essayée sur le matériel.*
 - Journal permanent des évolutions : `CHANGELOG.md`, `RELEASE_NOTES.md`, `VERSION_HISTORY.md`.
 - Journal de diagnostic des 10 dernières calibrations de la gate (`c5x.calLog`, compris dans la sauvegarde complète).
 - Historique : carte « Contrôle de l'historique » (sessions mises de côté, réparées, récupérées, archivées).

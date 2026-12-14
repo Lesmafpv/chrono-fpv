@@ -15,7 +15,7 @@ async def main():
         con=await E("!document.getElementById('scrConnect').hidden")
         if con:
             check(await E("!!document.getElementById('c5xLinkC')"),"choix USB / Bluetooth sur l'écran Connecter")
-            await E("document.querySelector('#c5xLinkC [data-v=ble]').click()"); await pg.wait_for_timeout(200)
+            await E("document.querySelector('#c5xLinkC [data-v=ble]').click()"); await pg.wait_for_timeout(800)
             check(await E("__mocklog.includes('transport:ble')"),"Bluetooth choisi -> natif")
             check("Bluetooth" in await E("document.getElementById('btnConnect').textContent"),"bouton : Connecter le boîtier Bluetooth")
             await pg.screenshot(path="shots/ble_connect.png")

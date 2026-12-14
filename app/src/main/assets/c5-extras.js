@@ -2136,15 +2136,50 @@
   // ---- Connexion au récepteur : câble USB ou boîtier 2 cartes en Bluetooth (1.1) ----------------
   // Le natif route les mêmes appels (requestDevice, open, read, write) vers l'USB ou le Bluetooth :
   // la page du chrono ne voit pas la différence. Le pont XIAO répond lui-même aux lignes « ! ».
-  var lk = { info: null, asked: 0, hooked: false, wasCon: false };
+  var lk = { info: null, asked: 0, hooked: false, wasCon: false, probing: false, msg: null };
   function linkKind() {
     try { if (N && N.getTransport) return N.getTransport() === "ble" ? "ble" : "usb"; } catch (e) {}
     return prefs.link === "ble" ? "ble" : "usb";
   }
   function linkBox() { try { return N && N.bleBox ? JSON.parse(N.bleBox()) : null; } catch (e) { return null; } }
+  // 1.1.1 : le mode Bluetooth n'est accepté que si la carte XIAO ESP32-S3 du boîtier répond (courte
+  // recherche Bluetooth, ~5 s). Sinon la connexion reste en USB et la raison est affichée.
+  function linkProbeMsg(r) {
+    if (r && r.why === "error") return L("Mode Bluetooth impossible : " + (r.msg || "Bluetooth indisponible") + ". La carte XIAO ESP32-S3 ne peut pas être recherchée. La connexion reste en câble USB.",
+      "Bluetooth mode unavailable: " + (r.msg || "Bluetooth unavailable") + ". The XIAO ESP32-S3 board can't be searched for. The connection stays on the USB cable.");
+    return L("Mode Bluetooth impossible : la carte XIAO ESP32-S3 n'est pas disponible. Allume le boîtier 2 cartes (batterie), garde-le près du téléphone et vérifie que la XIAO a le firmware « Pont XIAO S3 (OSD + Bluetooth) ». La connexion reste en câble USB.",
+      "Bluetooth mode unavailable: the XIAO ESP32-S3 board isn't available. Switch on the 2-board box (battery), keep it near the phone and check that the XIAO has the “XIAO S3 bridge (OSD + Bluetooth)” firmware. The connection stays on the USB cable.");
+  }
+  function linkRefresh() {
+    linkConnectUi();
+    var sg = $("c5xLink");
+    if (sg) [].forEach.call(sg.children, function (x) { x.classList.toggle("on", x.dataset.v === linkKind()); });
+    linkRender();
+  }
   function setLink(v) {
     v = v === "ble" ? "ble" : "usb";
-    if (v === linkKind()) return;
+    if (v === linkKind() || lk.probing) return;
+    lk.msg = null;
+    if (v === "ble" && N && N.bleProbe) {
+      lk.probing = true;
+      var done = false, guard = null;
+      var finish = function (r) {
+        if (done) return;
+        done = true; lk.probing = false; clearTimeout(guard);
+        window.__c5bleProbe = null;
+        if (r && r.ok) applyLink("ble");
+        else lk.msg = linkProbeMsg(r);
+        linkRefresh();
+      };
+      window.__c5bleProbe = function (j) { var r = null; try { r = JSON.parse(j); } catch (e) {} finish(r); };
+      guard = setTimeout(function () { finish({ ok: false, why: "none" }); }, 60000);   // (autorisation Bluetooth laissée sans réponse)
+      linkRefresh();
+      try { N.bleProbe(); } catch (e) { finish({ ok: false, why: "error", msg: String(e && e.message || e) }); }
+      return;
+    }
+    applyLink(v);
+  }
+  function applyLink(v) {
     var con = !!(hooks.c5Connected && hooks.c5Connected());
     if (con && hooks.c5Disconnect) hooks.c5Disconnect();
     if (N && N.setTransport) N.setTransport(v);
@@ -2152,6 +2187,11 @@
     lk.info = null;
     linkConnectUi();
     toast(v === "ble" ? L("Connexion : Bluetooth (boîtier 2 cartes)", "Connection: Bluetooth (2-board box)") : L("Connexion : câble USB", "Connection: USB cable"), 2200);
+  }
+  function linkStateHtml() {   // recherche en cours ou refus du mode Bluetooth
+    if (lk.probing) return '<p class="c5x-linkprobe" style="margin:8px 0 0;color:var(--soft)">' + L("Recherche de la carte XIAO ESP32-S3 du boîtier…", "Looking for the box's XIAO ESP32-S3 board…") + "</p>";
+    if (lk.msg) return '<div class="notice err c5x-linkmsg" style="margin-top:8px">' + esc(lk.msg) + "</div>";
+    return "";
   }
   function linkHook() {
     if (lk.hooked || !hooks.c5OnText) return;
@@ -2174,7 +2214,7 @@
     var el = $("c5xLinkInfo"); if (!el) return;
     var ble = linkKind() === "ble", con = !!(hooks.c5Connected && hooks.c5Connected()), h = "";
     if (!ble) {
-      h = muted(L("La C5 est branchée au téléphone avec un câble ou un adaptateur USB-C OTG.", "The C5 is plugged into the phone with a USB-C OTG cable or adapter."), 8);
+      h = linkStateHtml() + muted(L("La C5 est branchée au téléphone avec un câble ou un adaptateur USB-C OTG.", "The C5 is plugged into the phone with a USB-C OTG cable or adapter."), 8);
     } else {
       var box = linkBox(), i = lk.info;
       h = '<div class="c5x-kvs" style="margin-top:8px">' +
@@ -2207,7 +2247,7 @@
       host = document.createElement("div"); host.id = "c5xLinkPick"; host.style.marginTop = "14px";
       btn.parentNode.insertBefore(host, btn.nextSibling);
     }
-    host.innerHTML = seg("c5xLinkC", { usb: L("Câble USB", "USB cable"), ble: "Bluetooth" }, ble ? "ble" : "usb") +
+    host.innerHTML = seg("c5xLinkC", { usb: L("Câble USB", "USB cable"), ble: "Bluetooth" }, ble ? "ble" : "usb") + linkStateHtml() +
       '<p class="muted" style="margin:8px 0 0">' + (ble ? L("Boîtier 2 cartes allumé, à portée du téléphone. La première fois, choisis-le dans la liste.", "2-board box switched on, in range of the phone. The first time, pick it from the list.")
         : L("Récepteur branché au téléphone (USB-C OTG).", "Receiver plugged into the phone (USB-C OTG).")) + "</p>";
     btn.textContent = ble ? L("Connecter le boîtier Bluetooth", "Connect the Bluetooth box") : L("Connecter le récepteur", "Connect receiver");

@@ -295,6 +295,7 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun bleBox(): String = JSONObject().put("addr", ble.remembered() ?: "").put("name", ble.rememberedName()).put("perms", ble.hasPerms()).toString()
         @JavascriptInterface fun bleForget() { ble.forget() }
+        @JavascriptInterface fun bleProbe() { ble.probe() }
 
         @JavascriptInterface fun speak(text: String, rate: Float, pitch: Float, lang: String) {
             val t = tts

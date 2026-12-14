@@ -55,6 +55,7 @@ class BleBridge(
         private const val KEY_ADDR = "addr"
         private const val KEY_NAME = "name"
         private const val SCAN_MS = 5000L
+        private const val PROBE_MS = 5000L
         private const val CONNECT_MS = 12000L
         private const val RX_CAP = 1 shl 20
     }
@@ -166,6 +167,45 @@ class BleBridge(
                 try { sc.stopScan(cb) } catch (_: Exception) {}
                 if (!done && dlg.isShowing) dlg.setTitle(if (found.isEmpty()) "Aucun boîtier trouvé : allumé ? firmware Bluetooth sur la XIAO ?" else "Choisis ton boîtier")
             }, SCAN_MS)
+        }
+    }
+
+    /**
+     * Is a box (XIAO ESP32-S3 with the Bluetooth bridge) switched on and in range? Short scan for the
+     * bridge's service, without a list. Answers once through window.__c5bleProbe(json):
+     * {"ok":true,"name":…} on the first box heard, {"ok":false,"why":"none"} after [PROBE_MS],
+     * or {"ok":false,"why":"error","msg":…} (no Bluetooth, permission refused, Bluetooth off).
+     * Used before switching to Bluetooth mode (1.1.1).
+     */
+    private var probeCb: ScanCallback? = null
+    fun probe() = main.post {
+        var answered = false
+        fun answer(o: JSONObject) {
+            if (answered) return
+            answered = true
+            probeCb?.let { c -> try { adapter?.bluetoothLeScanner?.stopScan(c) } catch (_: Exception) {} }
+            probeCb = null
+            js("window.__c5bleProbe&&__c5bleProbe(" + JSONObject.quote(o.toString()) + ")")
+        }
+        withReady({ msg -> answer(JSONObject().put("ok", false).put("why", "error").put("msg", msg)) }) {
+            val sc = adapter?.bluetoothLeScanner
+            if (sc == null) { answer(JSONObject().put("ok", false).put("why", "error").put("msg", "Bluetooth indisponible")); return@withReady }
+            probeCb?.let { c -> try { sc.stopScan(c) } catch (_: Exception) {} }
+            val cb = object : ScanCallback() {
+                override fun onScanResult(type: Int, r: ScanResult) {
+                    val n = r.scanRecord?.deviceName ?: try { r.device.name } catch (_: SecurityException) { null } ?: "Chrono FPV"
+                    main.post { answer(JSONObject().put("ok", true).put("name", n).put("addr", r.device.address)) }
+                }
+                override fun onScanFailed(errorCode: Int) {
+                    main.post { answer(JSONObject().put("ok", false).put("why", "error").put("msg", "Recherche Bluetooth impossible ($errorCode)")) }
+                }
+            }
+            probeCb = cb
+            val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(NUS)).build()
+            val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+            try { sc.startScan(listOf(filter), settings, cb) }
+            catch (e: Exception) { answer(JSONObject().put("ok", false).put("why", "error").put("msg", "Recherche Bluetooth impossible")); return@withReady }
+            main.postDelayed({ answer(JSONObject().put("ok", false).put("why", "none")) }, PROBE_MS)
         }
     }
 

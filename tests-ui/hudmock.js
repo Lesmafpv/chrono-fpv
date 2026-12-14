@@ -33,6 +33,7 @@
     setTransport(v){ log.push('transport:'+v); window.__transport=v; },
     bleBox(){ return JSON.stringify({addr:window.__bleAddr||'',name:window.__bleAddr?'ChronoFPV-A1B2':'',perms:true}); },
     bleForget(){ log.push('bleforget'); window.__bleAddr=''; },
+    bleProbe(){ log.push('bleprobe'); setTimeout(()=>window.__c5bleProbe&&window.__c5bleProbe(JSON.stringify(window.__probe||{ok:true,name:'ChronoFPV-A1B2',addr:'AA:BB:CC:DD:A1:B2'})), window.__probeMs||300); },
     appVersion(){ return window.__appv || '1.0-beta2'; },
     updateCheck(){ log.push('updcheck'); setTimeout(()=>C5X.updateEvent(window.__updFail?{t:'check',ok:false,msg:'HTTP 0'}:{t:'check',ok:true,releases:window.__updReleases||[]}),40); },
     updateDownload(u){ log.push('upddl:'+u); let d=0; const T=3600000; const it=setInterval(()=>{ if(window.__updCancel){ clearInterval(it); window.__updCancel=false; C5X.updateEvent({t:'error',code:'cancel'}); return; } d+=900000; if(d<T){ C5X.updateEvent({t:'progress',done:d,total:T}); } else { clearInterval(it); C5X.updateEvent(window.__updBadSig?{t:'error',code:'signature'}:{t:'ready',version:'1.0-beta3'}); } },60); },
