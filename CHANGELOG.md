@@ -18,6 +18,12 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Accueil : seuils de la gate à la place de la sensibilité** (retour de l'utilisateur). Quand une gate
+  calibrée est appliquée (valeurs perso, sensibilité autre qu'Auto — même règle que `thresholds()`), le
+  sélecteur de sensibilité, qui ne servait plus, est remplacé par « Détection : seuils de la gate »
+  (nom de la gate, entrée / sortie, ou valeurs par pilote si elles diffèrent) et un bouton « Utiliser une
+  sensibilité à la place » (même effet que décocher « valeurs personnalisées »). Réglages ›
+  Chronométrage inchangé. Test : `tests-ui/t58.py`.
 - **Volume de la voix réglable** (demande de l'utilisateur : voix trop faible face à YouTube). Réglages ›
   Affichage et voix : curseur 50 à 300 % (100 % = normal). Sous 100 % : paramètre volume du moteur de
   synthèse ; au-dessus : amplification par l'effet `LoudnessEnhancer` d'Android sur une session audio

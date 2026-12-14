@@ -3327,10 +3327,21 @@
     $("lapsBox") && $("lapsBox").querySelector("h2") && ($("lapsBox").querySelector("h2").innerHTML = hicon("laps") + "<span>" + L("Tours pour gagner", "Laps to win") + "</span>");
     $("timeBox") && $("timeBox").querySelector("h2") && ($("timeBox").querySelector("h2").innerHTML = hicon("time") + "<span>" + L("Durée de course", "Race time") + "</span>");
     var hs = mk("c5xHomeSensBox", "c5x-hsec",
-      '<div class="c5x-hlbl">' + hicon("sens") + L("Sensibilité", "Sensitivity") + '</div><div id="c5xHomeSens"></div>' +
+      '<div id="c5xHsPreset" class="c5x-hsec"><div class="c5x-hlbl">' + hicon("sens") + L("Sensibilité", "Sensitivity") + '</div><div id="c5xHomeSens"></div></div>' +
+      // Gate calibrée appliquée : ses seuils remplacent la sensibilité (le préréglage ne sert plus).
+      '<div id="c5xHsGate" class="c5x-hsec" hidden><div class="c5x-hlbl">' + hicon("calib") + L("Détection : seuils de la gate", "Detection: gate thresholds") + "</div>" +
+        '<div class="c5x-hgate"><b id="c5xHsGateName"></b><span id="c5xHsGateVal"></span></div>' +
+        '<p class="muted" style="margin:0;font-size:13px">' + L("La sensibilité ne s'applique pas : ce sont les seuils mesurés pour cette gate qui détectent les passages.",
+          "Sensitivity doesn't apply: the thresholds measured for this gate detect the passes.") + "</p>" +
+        '<button class="ghost" id="c5xHsUsePreset">' + L("Utiliser une sensibilité à la place", "Use a sensitivity instead") + "</button></div>" +
       '<div class="c5x-hrow"><div class="c5x-hlbl">' + hicon("minlap") + L("Tour minimum (s)", "Minimum lap (s)") + '</div><div id="c5xHomeMinLap"></div></div>' +
       '<div id="c5xHomeVoice"></div>');
     lt.insertAdjacentElement("afterend", hs);
+    $("c5xHsUsePreset").onclick = function () {   // même effet que décocher « valeurs personnalisées »
+      var c = $("chkThresholds"); if (!c || !c.checked) return;
+      c.checked = false; c.dispatchEvent(new Event("change"));
+      toast(L("Sensibilité utilisée. Pour revenir aux seuils de la gate : choisis-la dans « Session ».", "Sensitivity in use. To go back to the gate thresholds: pick it in “Session”."), 3500);
+    };
 
     // Session (drone, gate, piste) et record : gardés, plus bas et plus compacts.
     var stb = $("btnStart");
@@ -3415,6 +3426,17 @@
       (q && q.gate ? " · " + gateName(q.gate) : "");
     else ct = L("Non calibrée · préréglage ", "Not calibrated · preset ") + sens + (th ? " (" + nb1(th.enterDb) + " / " + nb1(th.exitDb) + " dB)" : "");
     if (!homeCon()) ct += L(" · récepteur requis", " · receiver needed");
+    // Sensibilité ou seuils de la gate (même règle que le chrono : seuils perso sauf en Auto).
+    var gateTh = !!(s.custom && s.sens !== "auto" && th);
+    $("c5xHsPreset").hidden = gateTh;
+    $("c5xHsGate").hidden = !gateTh;
+    if (gateTh) {
+      var same = s.thresholds.every(function (x) { return x.enterDb === th.enterDb && x.exitDb === th.exitDb; });
+      $("c5xHsGateName").textContent = q && q.gate ? L("Gate « ", "Gate “") + gateName(q.gate) + L(" »", "”") : L("Seuils perso (calibration)", "Custom thresholds (calibration)");
+      $("c5xHsGateVal").textContent = same
+        ? L("entrée ", "entry ") + nb1(th.enterDb) + " dB · " + L("sortie ", "exit ") + nb1(th.exitDb) + " dB"
+        : s.pilots.map(function (p, i) { var x = s.thresholds[i]; return p.name + " : " + nb1(x.enterDb) + " / " + nb1(x.exitDb) + " dB"; }).join(" · ");
+    }
     $("c5xHcSub").textContent = ct;
     // Mode et format
     var race = s.mode !== "practice";
