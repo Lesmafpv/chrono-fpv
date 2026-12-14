@@ -13,6 +13,7 @@
 <script src="c5-rx.js"></script>
 <script src="c5-coach.js"></script>
 <script src="c5-update.js"></script>
+<script src="c5-clock.js"></script>
 <script src="c5-extras.js"></script>
 <script src="c5-flash.js"></script>
 <script src="c5-hud.js"></script>
@@ -729,6 +730,9 @@ class C5Link extends EventTarget {
     this._settleUntil = 0;
     this._tOffset = 0;
     this._tPrevUs = -1;
+    // Android app (1.1.1): C5 clock with wrap / restart / reconnection handling (c5-clock.js).
+    this.clock = window.C5Clock ? new C5Clock.Clock() : null;
+    this._clockReset = null;
   }
 
   _state(text) {
@@ -796,6 +800,7 @@ class C5Link extends EventTarget {
     Object.assign(this.stats, { lost: 0, crc: 0, records: 0 });
     this._lastSeq = -1;
     this._dropsRaw = 0;
+    this.clock?.reopen();   // Android app: same C5 again, or a restarted / different one? (checked on the next reading)
     // Bytes left over from before the open (or a reset by it) aren't counted.
     this._settleUntil = performance.now() + 750;
     if (this.kind === "serial") this.writer = p.writable.getWriter();
@@ -883,6 +888,11 @@ class C5Link extends EventTarget {
   }
 
   _chipSeconds(us) {
+    if (this.clock) {   // Android app (1.1.1)
+      const r = this.clock.toSeconds(us, performance.now());
+      if (r.event === "restart") this._clockReset = { epoch: r.epoch, gapS: r.gapS };
+      return r.t;
+    }
     if (this._tPrevUs >= 0 && us < this._tPrevUs && this._tPrevUs - us > 2 ** 31) this._tOffset += 2 ** 32;
     this._tPrevUs = us;
     return (us + this._tOffset) / 1e6;
@@ -918,7 +928,9 @@ class C5Link extends EventTarget {
         flags,
       });
     }
-    this.dispatchEvent(new CustomEvent("record", { detail: { seq, cycleUs: dv.getUint32(8, true), entries } }));
+    const clockReset = this._clockReset;   // Android app: the C5 restarted (new clock reference)
+    this._clockReset = null;
+    this.dispatchEvent(new CustomEvent("record", { detail: { seq, cycleUs: dv.getUint32(8, true), entries, clockReset } }));
   }
 }
 // ---- laps.js ----
@@ -1046,7 +1058,16 @@ class Session {
     this.timeS = timeS;
     this.timeUp = false;
     this.goT = null;   // race start, C5 clock
+    this.clockResets = 0;   // Android app (1.1.1): C5 restarts during the session
     this.pilots = Array.from({ length: pilots }, () => ({ lastT: null, laps: [], best: null, finished: false, finishT: null }));
+  }
+
+  // Android app (1.1.1): the C5 restarted, its clock has a new reference. A lap begun before
+  // can't be timed (its start is on the old clock): it isn't counted, never estimated. Each pilot
+  // under way starts again at their next pass ("resume"), with their laps so far kept.
+  clockReset() {
+    this.clockResets++;
+    this.pilots.forEach(p => { if (!p.finished && p.lastT !== null) p.resume = true; });
   }
 
   go(tChip) { this.goT = tChip; }
@@ -1080,6 +1101,11 @@ class Session {
   // finished, totalS }.
   pass(i, t) {
     const p = this.pilots[i];
+    if (p.resume && !p.finished && !(this.raced && (this.goT === null || t < this.goT))) {   // Android app (1.1.1)
+      p.resume = false;
+      p.lastT = t;
+      return { kind: "resume", lap: p.laps.length };
+    }
     if (this.raced) {
       if (this.goT === null || t < this.goT || p.finished) return { kind: "ignored" };
       if (p.lastT === null) {
@@ -1819,8 +1845,21 @@ link.addEventListener("state", e => {
   }
 });
 
+// Android app (1.1.1): the C5 restarted (or another C5 answers). Detection starts again from the
+// new readings; the lap in progress of each pilot isn't counted (no reliable start time).
+function onClockReset(info) {
+  detectors.forEach(d => d.reset());
+  if (running && session) {
+    session.clockReset();
+    notice(window.C5LANG === "en" ? "The receiver restarted: the lap in progress isn't counted. Timing resumes at the next pass."
+      : "Le récepteur a redémarré : le tour en cours n'est pas compté. Le chrono reprend au prochain passage.", true);
+    liveSave(true);
+  }
+}
+
 link.addEventListener("record", e => {
   if (scanning) return;
+  if (e.detail.clockReset) onClockReset(e.detail.clockReset);
   // Android app: reception analysis, passive (reads what the detector already computed).
   const rxa = running && !calib ? window.C5X?.rxLive : null;
   rxa?.record(e.detail.cycleUs, link.stats?.lost);
@@ -2116,6 +2155,7 @@ function onPass(i, pass) {
   if (!hud?.pass) navigator.vibrate?.(60);
   if (r.kind === "lap") liveSave(true);   // Android app: every counted lap is saved at once
   if (r.kind === "start") { beep(990, 100); say(who + "go"); return; }
+  if (r.kind === "resume") { beep(990, 100); return; }   // Android app (1.1.1): after a C5 restart
   if (r.kind === "holeshot") { beep(990, 100); return; }
   beep(r.best ? 1320 : 990, 140);
   lane.last.textContent = formatLap(r.lapS);
@@ -2155,6 +2195,7 @@ function stop() {
       id: liveMeta ? liveMeta.id : Date.now(), status: "completed",
       date: liveMeta ? liveMeta.startedAt : Date.now(), mode: cfg.mode, lapsToWin: cfg.laps, timeMin: session.timed ? cfg.timeMin ?? 3 : undefined,
       order: session.raced ? session.standings() : undefined,
+      clockResets: session.clockResets || undefined,   // Android app (1.1.1): C5 restarts (laps across them not counted)
       rx: window.C5X?.rxEnd?.(),   // Android app: reception report
       pilots: cfg.pilots.map((p, i) => {
         const s = session.pilots[i];
