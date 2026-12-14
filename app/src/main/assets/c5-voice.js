@@ -19,10 +19,11 @@
   var STOP_CONFIRM_MS = 6000;
   // Texte reconnu -> commande. Il faut « chrono » juste avant le mot (ordre exact) : « c'est un bon
   // chrono », « stop » seul ou « stop chrono » ne sont jamais des commandes.
+  // Modèle anglais : « chrono » n'est pas dans son vocabulaire, il entend « chronos » (même son).
   function parse(text) {
-    var m = /(?:^|\s)chrono (pause|go|reprise|stop)(?=\s|$)/.exec(String(text || "").toLowerCase());
+    var m = /(?:^|\s)chronos? (pause|go|reprise|resume|stop)(?=\s|$)/.exec(String(text || "").toLowerCase());
     if (!m) return null;
-    return m[1] === "reprise" ? "go" : m[1];
+    return m[1] === "reprise" || m[1] === "resume" ? "go" : m[1];
   }
   // st : { running, paused, raced, stopArmedAt } ; now en ms.
   // Retour : { act: "pause" | "go" | "stop" | "arm" | "none", say: clé du texte à dire (ou null) }.
@@ -63,7 +64,8 @@
   function L(fr, en) { return root.C5LANG === "en" ? en : fr; }
   function hooks() { try { return root.C5X && C5X.hooksRef ? C5X.hooksRef() : {}; } catch (e) { return {}; } }
   function voiceLang() { try { return (JSON.parse(localStorage.getItem("c5x.prefs")) || {}).voiceLang === "en" ? "en" : "fr"; } catch (e) { return "fr"; } }
-  var st = { listening: false, downloading: false, progress: 0, installed: false, mic: false, stopArmedAt: 0, lastHeard: "", testing: false, msg: "" };
+  var st = { listening: false, downloading: false, progress: 0, installed: false, mic: false, stopArmedAt: 0, lastHeard: "", testing: false, msg: "",
+    lang: "fr", phoneLang: "fr", bytes: 42233323 };
   var seq = 0;
   function speak(key) {
     var t = SAY[key]; if (!t || !N) return;
@@ -71,7 +73,11 @@
     try { if (N.tutoSpeak) N.tutoSpeak(t[l], 1.15, l === "en" ? "en-US" : "fr-FR", "vc" + (++seq)); } catch (e) {}
   }
   function refresh() {
-    try { var s = JSON.parse(N && N.voiceStatus ? N.voiceStatus() : "{}"); st.installed = !!s.installed; st.mic = !!s.mic; st.downloading = !!s.downloading; st.listening = !!s.listening; } catch (e) {}
+    try {
+      var s = JSON.parse(N && N.voiceStatus ? N.voiceStatus() : "{}");
+      st.installed = !!s.installed; st.mic = !!s.mic; st.downloading = !!s.downloading; st.listening = !!s.listening;
+      if (s.lang) st.lang = s.lang; if (s.phoneLang) st.phoneLang = s.phoneLang; if (s.bytes) st.bytes = s.bytes;
+    } catch (e) {}
   }
   function running() { var h = hooks(); return !!(h.isRunning && h.isRunning()); }
 
@@ -116,11 +122,19 @@
   function mb(n) { return Math.round(n / 1e6) + " Mo"; }
   function settingsHtml() {
     refresh();
-    var model = st.downloading ? L("Téléchargement… ", "Downloading… ") + st.progress + " %" : st.installed ? L("installé", "installed") : L("à télécharger (", "to download (") + mb(42233323) + L(", une seule fois)", ", once)");
-    return '<p class="muted" style="margin:0 0 10px">' + L("Pendant une session, dites « Chrono pause » pour changer de batterie (entraînement), « Chrono go » ou « Chrono reprise » pour repartir, et « Chrono stop » deux fois pour arrêter. Reconnaissance sur le téléphone, sans Internet.",
-        "During a session, say “Chrono pause” to change batteries (practice), “Chrono go” or “Chrono reprise” to carry on, and “Chrono stop” twice to stop. Recognition runs on the phone, no internet.") + "</p>" +
+    var model = st.downloading ? L("Téléchargement… ", "Downloading… ") + st.progress + " %" : st.installed ? L("installé", "installed") : L("à télécharger (", "to download (") + mb(st.bytes) + L(", une seule fois)", ", once)");
+    var fr = st.lang === "fr";
+    return '<p class="muted" style="margin:0 0 10px">' + (fr
+        ? L("Pendant une session, dites « Chrono pause » pour changer de batterie (entraînement), « Chrono go » ou « Chrono reprise » pour repartir, et « Chrono stop » deux fois pour arrêter. Reconnaissance sur le téléphone, sans Internet.",
+          "During a session, say “Chrono pause” to change batteries (practice), “Chrono go” or “Chrono reprise” to carry on, and “Chrono stop” twice to stop. Recognition runs on the phone, no internet.")
+        : L("Pendant une session, dites « Chrono pause » pour changer de batterie (entraînement), « Chrono go » ou « Chrono resume » pour repartir, et « Chrono stop » deux fois pour arrêter, en anglais. Reconnaissance sur le téléphone, sans Internet.",
+          "During a session, say “Chrono pause” to change batteries (practice), “Chrono go” or “Chrono resume” to carry on, and “Chrono stop” twice to stop. Recognition runs on the phone, no internet.")) + "</p>" +
       '<label class="check"><input type="checkbox" id="c5vOn"' + (cfg.enabled ? " checked" : "") + ">" + L("Activer les commandes vocales", "Turn on voice commands") + "</label>" +
-      '<div class="c5x-kvs" style="margin-top:8px"><div class="c5x-kv"><span>' + L("Modèle de reconnaissance", "Recognition model") + "</span><b id=\"c5vModel\">" + model + "</b></div>" +
+      '<p style="margin:10px 0 6px;color:var(--soft)">' + L("Langue reconnue", "Recognised language") + "</p>" +
+      '<div class="seg" id="c5vLang"><button data-v="fr" class="' + (fr ? "on" : "") + '">Français</button><button data-v="en" class="' + (fr ? "" : "on") + '">English</button></div>' +
+      '<p class="muted" style="margin:6px 0 0;font-size:13px">' + (st.lang === st.phoneLang ? L("Choisie d'après la langue du téléphone : un seul modèle est téléchargé.", "Picked from the phone's language: only one model is downloaded.")
+        : L("Changer de langue remplace le modèle (l'autre est supprimé).", "Changing language replaces the model (the other one is deleted).")) + "</p>" +
+      '<div class="c5x-kvs" style="margin-top:8px"><div class="c5x-kv"><span>' + L("Modèle de reconnaissance", "Recognition model") + "</span><b id=\"c5vModel\">" + (fr ? "FR · " : "EN · ") + model + "</b></div>" +
       '<div class="c5x-kv"><span>' + L("Micro", "Microphone") + "</span><b>" + (st.mic ? L("autorisé", "allowed") : L("pas encore autorisé", "not allowed yet")) + "</b></div></div>" +
       (st.downloading ? '<div class="c5v-bar"><i style="width:' + st.progress + '%"></i></div><button id="c5vCancel" style="width:100%;margin-top:8px">' + L("Annuler", "Cancel") + "</button>" : "") +
       (cfg.enabled && st.installed && st.mic ? '<button id="c5vTest" style="width:100%;margin-top:10px">' + (st.testing ? L("Arrêter le test", "Stop the test") : L("Tester (dites « Chrono pause »)", "Test (say “Chrono pause”)")) + "</button>" : "") +
@@ -141,6 +155,10 @@
       cfg.enabled = this.checked; save(); st.msg = "";
       if (cfg.enabled) ensureReady(); else { stopListen(); }
       renderSettings();
+    };
+    if ($("c5vLang")) $("c5vLang").onclick = function (e) {
+      var b = e.target.closest("button"); if (!b || b.dataset.v === st.lang || st.downloading) return;
+      st.msg = ""; try { N.voiceSetLang(b.dataset.v); } catch (x) {}
     };
     if ($("c5vCancel")) $("c5vCancel").onclick = function () { try { N.voiceCancel(); } catch (e) {} };
     if ($("c5vDelete")) $("c5vDelete").onclick = function () { cfg.enabled = false; save(); try { N.voiceDelete(); } catch (e) {} };
@@ -175,6 +193,10 @@
       case "mic":
         if (e.ok) { st.mic = true; ensureReady(); }
         else { cfg.enabled = false; save(); st.msg = L("Micro refusé : les commandes vocales restent désactivées.", "Microphone refused: voice commands stay off."); }
+        renderSettings(); return;
+      case "lang":
+        st.lang = e.lang || st.lang; refresh();
+        if (cfg.enabled && !st.installed) ensureReady();
         renderSettings(); return;
       case "listening": st.listening = !!e.ok; renderRun(); if ($("c5vSec")) renderSettings(); return;
       case "error": st.msg = L("Erreur de l'écoute : ", "Listening error: ") + (e.m || ""); renderSettings(); return;

@@ -2846,7 +2846,7 @@
           "<li>" + L("Page du chronomètre et firmware FPVGate C5MK © Louis Hitchcock — ", "FPVGate C5MK timer page and firmware © Louis Hitchcock — ") + '<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. ' + L("Usage personnel, non commercial.", "Personal, non-commercial use.") + "</li>" +
           "<li>" + L("Cette adaptation Android est partagée sous la même licence.", "This Android adaptation is shared under the same licence.") + "</li>" +
           "<li>" + L("Pont XIAO ESP32-S3 (dérivé d'ELRS) : GPL-3.0, code source fourni.", "XIAO ESP32-S3 bridge (derived from ELRS): GPL-3.0, source code included.") + "</li>" +
-          "<li>" + L("Commandes vocales : Vosk © Alpha Cephei, et son modèle français vosk-model-small-fr-0.22 (téléchargé à l'activation) : Apache 2.0.", "Voice commands: Vosk © Alpha Cephei, and its French model vosk-model-small-fr-0.22 (downloaded when turned on): Apache 2.0.") + "</li>" +
+          "<li>" + L("Commandes vocales : Vosk © Alpha Cephei, et ses modèles vosk-model-small-fr-0.22 et vosk-model-small-en-us-0.15 (un seul, téléchargé à l'activation) : Apache 2.0.", "Voice commands: Vosk © Alpha Cephei, and its models vosk-model-small-fr-0.22 and vosk-model-small-en-us-0.15 (only one, downloaded when turned on): Apache 2.0.") + "</li>" +
           "<li>" + L("Polices : SIL Open Font License 1.1.", "Fonts: SIL Open Font License 1.1.") + "</li></ul>" +
           '<button id="c5xSrcXiao" style="width:100%;margin-top:10px">' + L("Enregistrer le code source du pont XIAO", "Save the XIAO bridge source code") + "</button>") +
         sec(L("Liens et documentation", "Links and documentation"),

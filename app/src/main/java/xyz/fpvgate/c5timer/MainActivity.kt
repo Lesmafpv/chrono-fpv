@@ -485,6 +485,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun voiceCancel() = voice.cancelDownload()
         @JavascriptInterface fun voiceDelete() = voice.deleteModel()
         @JavascriptInterface fun voiceMic() = voice.requestMic()
+        @JavascriptInterface fun voiceSetLang(lang: String) = voice.chooseLang(lang)
         @JavascriptInterface fun voiceStart() {
             voice.start()
             // Session en cours : le service d'arrière-plan déclare aussi le micro (écoute écran éteint).

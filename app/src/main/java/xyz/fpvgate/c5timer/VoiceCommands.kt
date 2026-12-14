@@ -15,14 +15,16 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.zip.ZipInputStream
 
 /**
- * Commandes vocales hors ligne (1.1.1) : « Chrono pause », « Chrono go » / « Chrono reprise »,
+ * Commandes vocales hors ligne (1.1.1) : « Chrono pause », « Chrono go » / « reprise » / « resume »,
  * « Chrono stop ». Reconnaissance Vosk (Apache 2.0) limitée à ces phrases, sur le téléphone, sans
- * serveur. Le modèle français (vosk-model-small-fr-0.22, ~41 Mo, Apache 2.0) est téléchargé une fois
- * depuis le site officiel de Vosk, vérifié (taille + SHA-256), puis gardé dans les fichiers de l'appli.
+ * serveur. Un seul modèle, selon la langue du téléphone (modifiable) : français
+ * (vosk-model-small-fr-0.22) ou anglais (vosk-model-small-en-us-0.15), ~41 Mo, Apache 2.0, téléchargé
+ * une fois depuis le site officiel de Vosk, vérifié (taille + SHA-256), gardé dans les fichiers de l'appli.
  *
  * Ce module ne fait qu'écouter et transmettre le texte reconnu à la page
  * (window.C5Voice._ev({t:"heard", text})). C'est la page (c5-voice.js) qui décide si c'est une
@@ -30,20 +32,39 @@ import java.util.zip.ZipInputStream
  * L'écoute est mise en sourdine pendant que l'appli parle (sinon le micro capterait sa propre voix).
  */
 class VoiceCommands(private val act: Activity, private val js: (String) -> Unit) {
+    /** Un modèle Vosk officiel (Apache 2.0), vérifié après téléchargement (taille + SHA-256). */
+    class Spec(val lang: String, val name: String, val bytes: Long, val sha256: String, val grammar: String) {
+        val url get() = "https://alphacephei.com/vosk/models/$name.zip"
+    }
     companion object {
-        const val MODEL_NAME = "vosk-model-small-fr-0.22"
-        const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-fr-0.22.zip"
-        const val MODEL_SHA256 = "cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad"
-        const val MODEL_BYTES = 42233323L
-        /** Phrases écoutées. « [unk] » absorbe tout le reste (paroles, bruit). */
-        const val GRAMMAR = "[\"chrono pause\", \"chrono go\", \"chrono reprise\", \"chrono stop\", \"[unk]\"]"
+        /**
+         * Phrases écoutées ; « [unk] » absorbe tout le reste (paroles, bruit).
+         * Anglais : « chrono » n'existe pas dans le vocabulaire du modèle anglais, « chronos » (même son,
+         * vérifié avec le modèle) le remplace : on dit toujours « Chrono pause ».
+         */
+        val SPECS = mapOf(
+            "fr" to Spec("fr", "vosk-model-small-fr-0.22", 42233323L, "cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad",
+                "[\"chrono pause\", \"chrono go\", \"chrono reprise\", \"chrono stop\", \"[unk]\"]"),
+            "en" to Spec("en", "vosk-model-small-en-us-0.15", 41205931L, "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
+                "[\"chronos pause\", \"chronos go\", \"chronos resume\", \"chronos stop\", \"[unk]\"]"),
+        )
+        /** Langue du téléphone : français -> modèle français, toute autre langue -> anglais. */
+        fun phoneLang(): String = if (Locale.getDefault().language == "fr") "fr" else "en"
         const val REQ_MIC = 4204
     }
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private val root get() = File(act.filesDir, "vosk")
-    private val modelDir get() = File(root, MODEL_NAME)
+    private val prefs get() = act.getSharedPreferences("voice", Activity.MODE_PRIVATE)
+    /** Langue du modèle : choisie dans les réglages, sinon celle du téléphone. Un seul modèle gardé. */
+    var lang: String
+        get() = prefs.getString("lang", null)?.takeIf { it in SPECS } ?: phoneLang()
+        set(v) { if (v in SPECS) prefs.edit().putString("lang", v).apply() }
+    private val spec get() = SPECS.getValue(lang)
+    private fun dirOf(sp: Spec) = File(root, sp.name)
+    private val modelDir get() = dirOf(spec)
+    private var loadedLang: String? = null
     @Volatile private var downloading = false
     @Volatile private var cancelDl = false
     private var model: Model? = null
@@ -61,7 +82,21 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
 
     fun status(): String = JSONObject()
         .put("installed", installed()).put("downloading", downloading).put("listening", listening)
-        .put("mic", micGranted()).put("bytes", MODEL_BYTES).toString()
+        .put("mic", micGranted()).put("bytes", spec.bytes).put("lang", lang).put("phoneLang", phoneLang())
+        .put("chosen", prefs.contains("lang")).toString()
+
+    /** Changer la langue du modèle (réglages) : l'autre modèle est supprimé (un seul fichier gardé). */
+    fun chooseLang(v: String) {
+        if (v !in SPECS || v == lang && prefs.contains("lang")) { ev(JSONObject().put("t", "lang").put("lang", lang)); return }
+        stop()
+        lang = v
+        worker.execute {
+            try { model?.close() } catch (_: Exception) {}
+            model = null; loadedLang = null
+            SPECS.values.filter { it.lang != v }.forEach { dirOf(it).deleteRecursively() }
+            ev(JSONObject().put("t", "lang").put("lang", v).put("installed", installed()))
+        }
+    }
 
     fun requestMic() {
         if (micGranted()) { ev(JSONObject().put("t", "mic").put("ok", true)); return }
@@ -73,11 +108,12 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
     fun download() {
         if (downloading || installed()) { ev(JSONObject().put("t", "model").put("ok", installed())); return }
         downloading = true; cancelDl = false
+        val sp = spec
         worker.execute {
-            val tmp = File(act.cacheDir, "$MODEL_NAME.zip.part")
+            val tmp = File(act.cacheDir, "${sp.name}.zip.part")
             try {
                 log("téléchargement du modèle")
-                val c = URL(MODEL_URL).openConnection() as HttpURLConnection
+                val c = URL(sp.url).openConnection() as HttpURLConnection
                 c.connectTimeout = 15000; c.readTimeout = 30000
                 c.instanceFollowRedirects = true
                 if (c.responseCode !in 200..299) throw Exception("serveur : HTTP ${c.responseCode}")
@@ -89,17 +125,18 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
                         if (cancelDl) throw Exception("annulé")
                         val n = inp.read(buf); if (n < 0) break
                         out.write(buf, 0, n); md.update(buf, 0, n); got += n
-                        val pct = (got * 100 / MODEL_BYTES).toInt()
+                        val pct = (got * 100 / sp.bytes).toInt()
                         if (pct != lastPct) { lastPct = pct; ev(JSONObject().put("t", "progress").put("p", pct.coerceIn(0, 100))) }
                     }
                 } }
                 val sha = md.digest().joinToString("") { "%02x".format(it) }
-                if (got != MODEL_BYTES || sha != MODEL_SHA256) throw Exception("fichier différent de celui attendu (vérification échouée)")
+                if (got != sp.bytes || sha != sp.sha256) throw Exception("fichier différent de celui attendu (vérification échouée)")
                 ev(JSONObject().put("t", "unzip"))
-                unzip(tmp)
+                unzip(tmp, sp)
+                SPECS.values.filter { it.lang != sp.lang }.forEach { dirOf(it).deleteRecursively() }   // un seul modèle gardé
                 if (!installed()) throw Exception("modèle incomplet après décompression")
                 log("modèle installé")
-                ev(JSONObject().put("t", "model").put("ok", true))
+                ev(JSONObject().put("t", "model").put("ok", true).put("lang", sp.lang))
             } catch (e: Exception) {
                 log("échec du téléchargement : ${e.message}")
                 ev(JSONObject().put("t", "model").put("ok", false).put("m", e.message ?: "erreur"))
@@ -110,7 +147,7 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
     }
     fun cancelDownload() { cancelDl = true }
 
-    private fun unzip(zip: File) {
+    private fun unzip(zip: File, sp: Spec) {
         val stage = File(root, ".stage"); stage.deleteRecursively(); stage.mkdirs()
         val base = stage.canonicalPath + File.separator
         ZipInputStream(zip.inputStream().buffered()).use { z ->
@@ -121,10 +158,10 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
                 if (e.isDirectory) out.mkdirs() else { out.parentFile?.mkdirs(); FileOutputStream(out).use { z.copyTo(it) } }
             }
         }
-        val got = File(stage, MODEL_NAME)
+        val got = File(stage, sp.name)
         if (!got.isDirectory) throw Exception("archive inattendue")
-        modelDir.deleteRecursively()
-        if (!got.renameTo(modelDir)) throw Exception("installation impossible")
+        dirOf(sp).deleteRecursively()
+        if (!got.renameTo(dirOf(sp))) throw Exception("installation impossible")
         stage.deleteRecursively()
     }
 
@@ -132,8 +169,8 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
         stop()
         worker.execute {
             try { model?.close() } catch (_: Exception) {}
-            model = null
-            modelDir.deleteRecursively()
+            model = null; loadedLang = null
+            SPECS.values.forEach { dirOf(it).deleteRecursively() }
             ev(JSONObject().put("t", "model").put("ok", false).put("deleted", true))
         }
     }
@@ -161,9 +198,13 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
         if (!installed()) { ev(JSONObject().put("t", "listening").put("ok", false).put("m", "model")); return }
         worker.execute {
             try {
-                if (model == null) model = Model(modelDir.absolutePath)
+                val sp = spec
+                if (model == null || loadedLang != sp.lang) {
+                    try { model?.close() } catch (_: Exception) {}
+                    model = Model(dirOf(sp).absolutePath); loadedLang = sp.lang
+                }
                 if (!wanted) return@execute
-                val r = Recognizer(model, 16000f, GRAMMAR)
+                val r = Recognizer(model, 16000f, sp.grammar)
                 val s = SpeechService(r, 16000f)
                 main.post {
                     if (!wanted) { try { s.shutdown(); r.close() } catch (_: Exception) {}; return@post }

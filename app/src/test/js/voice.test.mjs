@@ -10,7 +10,11 @@ test("seul « chrono » + commande, dans cet ordre, est une commande", () => {
   assert.equal(V.parse("[unk] chrono go"), "go");
   assert.equal(V.parse("chrono reprise"), "go");
   assert.equal(V.parse("chrono stop"), "stop");
-  for (const t of ["stop", "pause", "go go", "stop chrono", "go chrono", "chrono", "[unk]", "", "chronostop", "chrono stopper", "le chrono s'est arrêté"])
+  // modèle anglais : il entend « chronos » (« chrono » n'est pas dans son vocabulaire)
+  assert.equal(V.parse("chronos pause"), "pause");
+  assert.equal(V.parse("chronos resume"), "go");
+  assert.equal(V.parse("[unk] chronos stop"), "stop");
+  for (const t of ["stop", "pause", "go go", "stop chrono", "go chrono", "chrono", "[unk]", "", "chronostop", "chrono stopper", "le chrono s'est arrêté", "chronoss pause", "resume", "stop chronos"])
     assert.equal(V.parse(t), null, t);
 });
 

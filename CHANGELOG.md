@@ -18,6 +18,14 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Commandes vocales en anglais** (demande de l'utilisateur) : modèle `vosk-model-small-en-us-0.15`
+  (Apache 2.0, 41 205 931 octets, SHA-256 vérifié). **Un seul modèle téléchargé**, choisi d'après la langue
+  du téléphone (français -> français, autre -> anglais), modifiable dans les réglages (« Langue reconnue ») ;
+  changer de langue supprime l'autre modèle. « chrono » n'existe pas dans le vocabulaire du modèle anglais
+  (vérifié : Vosk l'ignore) : la grammaire anglaise utilise « chronos », même son, et on dit toujours
+  « Chrono pause / go / resume / stop ». Essais réels (modèle anglais, voix espeak-ng, 4 voix dont un accent
+  français) : 13/15 commandes reconnues au calme ; sur 24 phrases pièges, seule « the chrono stopped »
+  donne « chronos stop » (qui ne fait que demander confirmation). Tests : `voice.test.mjs`, `t66.py`.
 - **Commandes vocales hors ligne : « Chrono pause », « Chrono go » / « Chrono reprise », « Chrono stop »**
   (demande de l'utilisateur ; mot d'appel « Chrono »). Option dans Réglages › Affichage et voix
   (désactivée par défaut).
