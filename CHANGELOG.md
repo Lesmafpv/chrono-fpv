@@ -18,6 +18,37 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Accueil compact et thème « Compétition »** (demande de l'utilisateur, concept graphique « C — Compact »).
+  Audit puis proposition validés avant le code. Refonte visuelle uniquement : chaque commande de
+  l'accueil actionne la commande d'origine du chrono (`segMode`, `segSens`, `minLapIn`, `lapsPlus`,
+  `timePlus`, `btnAddPilot`, `btnCalib` via `hooks.calibrate`, `btnConnect`, `chkVoice`), déplacée ou
+  pilotée, jamais dupliquée ; horloge, réception, détection, calibration, historique, statistiques,
+  sauvegardes et paramètres de chronométrage inchangés.
+  - Cartes : Récepteur (état réel : connecté / non connecté, USB ou Bluetooth, « réception en cours »
+    seulement si le niveau mesuré bouge, firmware, antenne ; bouton Connecter, choix USB / Bluetooth et
+    aide de branchement quand il n'est pas connecté), Pilotes (pastilles nom · canal, ajouter, gérer),
+    Calibrer la gate (état réel : préréglage, seuils perso avec valeurs et modèle de gate, ou Auto ;
+    aucune « calibration nécessaire » inventée), Mode de session (Entraînement / Course), Format de
+    course (Premier à N tours, Max de tours, Meilleur tour, 3 consécutifs : les 4 formats existants, le
+    dernier choisi est retenu), Tours / Durée, Sensibilité, Tour minimum, Voix. Session (drone, gate,
+    piste) et record perso gardés, en plus compact. Graphique RSSI inchangé.
+  - **Sans récepteur, l'accueil complet s'affiche** (l'écran Connecter d'origine reste dans la page,
+    masqué). Démarrer ou Calibrer sans récepteur : rien ne démarre, la carte Récepteur est montrée
+    (même règle qu'avant : `start()` refusait déjà sans récepteur).
+  - Sensibilité, tour minimum et voix reviennent sur l'accueil (même élément prêté aux Réglages quand
+    on les ouvre, puis rendu : `park()`). La carte Pilotes / Détection / Firmware d'avant
+    (`c5xSetupSum`) est masquée, pas supprimée.
+  - **Thème « Compétition »** (bleu nuit, accent bleu électrique `#2f7bff`, secondaire violet `#8a5cff`),
+    thème par défaut **d'une nouvelle installation seulement** : un thème déjà enregistré est gardé, et
+    des préférences existantes sans thème gardent Néon (ancien défaut). Migrations des anciens thèmes
+    conservées.
+  - **Couleur secondaire** `--accent-2` (tous les thèmes) : celle du thème quand l'accent est « Auto »,
+    sinon l'accent décalé de 55° (suit les 12 couleurs et la couleur perso). Tous les nouveaux éléments
+    n'utilisent que les variables du thème.
+  - Tablette en paysage : accueil sur une colonne centrée. Sélecteur de thème sur 3 colonnes.
+  - Fichiers : `c5-extras.js` (thème, `buildHome`, `homeRender`, `park`), `c5-themes.css` (thème +
+    composants `.c5x-h*`), `c5-i18n.js` (2 textes), `c5-hud.js` (polices du thème pour l'image partagée).
+    Test : `tests-ui/t56.py`.
 - **Chrono en arrière-plan pendant une session** (demande de l'utilisateur : écouter de la musique ou
   YouTube en même temps). Avant : en passant sur une autre appli ou en éteignant l'écran, Android mettait
   la page en veille et les passages n'étaient plus comptés. Maintenant, pendant une session :

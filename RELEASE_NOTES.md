@@ -8,6 +8,10 @@ Le détail technique est dans `CHANGELOG.md`.
 ## Chrono FPV – Version 1.1.1 bêta (en préparation, pas encore publiée)
 
 **Nouveau**
+- Nouvel accueil plus compact : récepteur, pilotes, calibration, mode et format de course, réglages, tout
+  tient sur un écran de cartes claires, même avant de brancher le récepteur.
+- Nouveau thème « Compétition » (bleu nuit, bleu électrique et violet). Ton thème et ta couleur actuels sont
+  gardés ; la couleur perso colore aussi tout le nouvel accueil.
 - Mode Bluetooth pour le boîtier 2 cartes (C5-Zero + XIAO ESP32-S3) : plus besoin de câble entre le
   récepteur et le téléphone. *Version bêta : pas encore essayée sur le matériel.*
   Le mode Bluetooth ne s'active que si la carte XIAO ESP32-S3 du boîtier répond ; sinon l'appli reste en USB
@@ -38,7 +42,7 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ---
 
-*English*: Timing keeps running in the background during a session (music, YouTube, screen off), and voice
+*English*: New compact home screen and a "Competition" theme (your theme and colour are kept). Timing keeps running in the background during a session (music, YouTube, screen off), and voice
 announcements lower the other apps' sound. Bluetooth mode for the 2-board box (beta, not yet tried on hardware). More reliable timing when the
 receiver restarts or the link drops (no invented lap times), safer gate calibration with clear reasons when it
 fails (first measurement now 2 m from the gate instead of 10 m, for small tracks), and a protected session history (damaged sessions are set aside, never deleted).

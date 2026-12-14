@@ -22,4 +22,8 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
   `c5-backup.js`, `MainActivity.kt`, `build.gradle.kts`, nouveaux `c5-clock.js`, `c5-calib.js`, 3 fichiers de tests JS.
 - Tests : JS 142/142 (état initial 99/99) ; Android 10/10 (10/10) ; interface t24, t28, t29, t31, t34, t37, t38, t39,
   t40, t42-t46, t48-t53 : tous OK ; t47 (5 thèmes × 5 tailles × 20 pages) : aucun débordement, aucune erreur, aucun bouton trop petit.
+- Ajouts après le premier checkpoint (même version, non publiée) : calibration à 2 m (`0fe7330`), Bluetooth refusé sans
+  XIAO (`ecfa33b`), chrono en arrière-plan + voix prioritaire (`29c4764`), accueil compact + thème Compétition (voir git log).
+  Tests de l'accueil : `tests-ui/t56.py` 46/46 ; t47 sur 6 thèmes × 5 tailles : aucun débordement, aucun bouton trop petit ;
+  anciens tests d'interface relancés et comparés à la version précédente : seules différences attendues.
 - APK : `Chrono-FPV-1.1.1-beta.apk`, signé (SHA-256 du certificat `36:31:5D:…:FF:A2`), versionCode 41.

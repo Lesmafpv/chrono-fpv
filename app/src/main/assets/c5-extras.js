@@ -21,21 +21,27 @@
     ambre:     { label: "Ambre",     c: "#ffb000" },
     jaune:     { label: "Jaune",     c: "#ffd21f" },
   };
-  var THEMES = { neon: "Néon", oled: "OLED", osd: "OSD", soleil: "Plein soleil", classique: "Classique" };
+  var THEMES = { competition: "Compétition", neon: "Néon", oled: "OLED", osd: "OSD", soleil: "Plein soleil", classique: "Classique" };
   var THEME_HINT = {
+    competition: "Bleu nuit, bleu électrique et violet : le look chrono de compétition (1.1.1).",
     neon: "Noir profond, accent néon, chiffres façon tableau de bord.",
     osd: "Inspiré de l'OSD des lunettes : police monospace, crochets d'angle, cyan.",
     soleil: "Fond blanc, noir épais, très gros chiffres : pour lire l'écran dehors.",
     classique: "Le look d'origine de la page FPVGate.",
     oled: "Noir pur pour les écrans OLED : très lisible la nuit et plus économe en batterie. Chiffres façon chrono de course.",
   };
-  var THEME_ACCENT = { neon: "#3dff8f", oled: "#2f8bff", osd: "#46d9ff", soleil: "#ff6a1f" };
-  var BAR = { neon: "#07080a", oled: "#000000", osd: "#0a0f14", soleil: "#ffffff", classique: "#14161a" };
+  var THEME_ACCENT = { competition: "#2f7bff", neon: "#3dff8f", oled: "#2f8bff", osd: "#46d9ff", soleil: "#ff6a1f" };
+  // Couleur secondaire (1.1.1) : imposée par le thème quand l'accent est « Auto », sinon dérivée de l'accent.
+  var THEME_ACCENT2 = { competition: "#8a5cff" };
+  var BAR = { competition: "#060a16", neon: "#07080a", oled: "#000000", osd: "#0a0f14", soleil: "#ffffff", classique: "#14161a" };
 
   function loadJson(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function saveJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var prefs = Object.assign({ theme: "neon", accent: "auto", voiceLang: "fr", voiceRate: 1.1, bigClock: false }, loadJson(PREF_KEY, {}));
+  // 1.1.1 : thème « Compétition » par défaut pour une nouvelle installation seulement ; un thème déjà
+  // enregistré (y compris Néon, l'ancien défaut) est gardé.
+  var savedPrefs = loadJson(PREF_KEY, null);
+  var prefs = Object.assign({ theme: savedPrefs ? "neon" : "competition", accent: "auto", voiceLang: "fr", voiceRate: 1.1, bigClock: false }, savedPrefs || {});
   function savePrefs() { saveJson(PREF_KEY, prefs); }
   // Réglages des versions 1.1 à 1.3.
   if (prefs.theme === "sombre") prefs.theme = "classique";
@@ -224,6 +230,8 @@
     } else {
       ["--accent", "--accent-fill", "--accent-fill-hover", "--accent-dim", "--accent-ink"].forEach(function (k) { st.removeProperty(k); });
     }
+    var c2 = accent2Color();
+    st.setProperty("--accent-2", c2); st.setProperty("--accent-2-ink", inkFor(c2));
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", BAR[prefs.theme]);
     if (N && N.setBars) try { N.setBars(BAR[prefs.theme], prefs.theme === "soleil"); } catch (e) {}
@@ -237,6 +245,25 @@
     return (L + 0.05) / 0.05 >= 1.05 / (L + 0.05) ? "#0b0b0b" : "#ffffff";
   }
   function pilotOneColor() { return accentColor() || "#3987e5"; }
+  // Couleur secondaire : celle du thème (accent Auto), sinon l'accent décalé de 55° sur le cercle des
+  // couleurs (bleu -> violet, vert -> cyan, orange -> rose…) : elle suit donc aussi la couleur perso.
+  function accent2Color() {
+    if (prefs.accent === "auto" && THEME_ACCENT2[prefs.theme]) return THEME_ACCENT2[prefs.theme];
+    return hueShift(accentColor() || "#3987e5", 55);
+  }
+  function hueShift(hex, deg) {
+    var n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, h = 0, sat = 0;
+    if (d) {
+      sat = d / (1 - Math.abs(2 * l - 1));
+      h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60;
+    }
+    h = (h + deg + 360) % 360;
+    var c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, rgb;
+    rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return "#" + rgb.map(function (v) { return ("0" + Math.round((v + m) * 255).toString(16)).slice(-2); }).join("");
+  }
 
   var themeLink = document.createElement("link");
   themeLink.rel = "stylesheet"; themeLink.href = "c5-themes.css";
@@ -2070,7 +2097,7 @@
     open.forEach(function (s) { $(s).hidden = true; });
     if (open.length && returnTo && !silent) {
       // Récepteur branché pendant qu'un de nos écrans était ouvert : aller à la préparation.
-      if (returnTo.screens.join() === "scrConnect" && hooks.c5Connected && hooks.c5Connected() && hooks.showSetup) {
+      if (returnTo.screens.indexOf("scrConnect") >= 0 && hooks.c5Connected && hooks.c5Connected() && hooks.showSetup) {
         try { hooks.showSetup(); } catch (e) {}
       } else {
         returnTo.screens.forEach(function (s) { $(s).hidden = false; });
@@ -2323,7 +2350,7 @@
     }
     return "";
   }
-  function THEMES_L() { return window.C5LANG === "en" ? { neon: "Neon", oled: "OLED", osd: "OSD", soleil: "Sunlight", classique: "Classic" } : THEMES; }
+  function THEMES_L() { return window.C5LANG === "en" ? { competition: "Competition", neon: "Neon", oled: "OLED", osd: "OSD", soleil: "Sunlight", classique: "Classic" } : THEMES; }
   function appVersion() { try { return (N && N.appVersion && N.appVersion()) || ""; } catch (e) { return ""; } }
   // « 1.0-beta2 » s'affiche « 1.0 bêta 2 » (ou « 1.0 beta 2 » en anglais).
   function versionLabel() {
@@ -2570,6 +2597,9 @@
     initHosts();
     var pk = $("c5xPark");
     Object.keys(hosts).forEach(function (k) { if (hosts[k] && hosts[k].parentNode !== pk) pk.appendChild(hosts[k]); });
+    // 1.1.1 : sur l'accueil compact, sensibilité, tour minimum et voix reviennent à l'accueil
+    // (le même élément est prêté aux Réglages quand on les ouvre, puis rendu ici).
+    if ($("c5xHomeSens")) { place("c5xHomeSens", "sens"); place("c5xHomeMinLap", "minlap"); place("c5xHomeVoice", "voice"); }
     signalBack();
   }
   function place(slot, key) {
@@ -3158,6 +3188,7 @@
       ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { stopB.addEventListener(ev, cancel); });
       stopB.addEventListener("contextmenu", function (e) { e.preventDefault(); });
     }
+    buildHome();   // 1.1.1 : accueil compact
     syncTabs();
     osdConfigure();
     // Repère « session en cours » (pour masquer le pied de page en grand chrono).
@@ -3166,6 +3197,214 @@
       .observe(run, { attributes: true, attributeFilter: ["hidden"] });
     applyBig();
   });
+
+  // ==== Accueil compact (1.1.1, inspiré du concept « C — Compact ») ==============================
+  // Mise en page seulement : chaque commande de l'accueil actionne le bouton ou le champ d'origine
+  // du chronomètre (segMode, btnAddPilot, btnCalib, btnConnect…), déplacé ou piloté, jamais dupliqué.
+  // Le calcul, la détection et l'enregistrement ne changent pas. Couleurs : variables du thème
+  // (--accent, --accent-2, --panel, --line…) uniquement.
+  var HICON = {
+    rx: '<path d="M12 13v8"/><circle cx="12" cy="11" r="2"/><path d="M8.5 7.5a5 5 0 0 0 0 7M15.5 7.5a5 5 0 0 1 0 7M5.6 4.6a9 9 0 0 0 0 12.8M18.4 4.6a9 9 0 0 1 0 12.8"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    calib: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+    practice: '<path d="M7 5.5v13l11-6.5z"/>',
+    race: '<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>',
+    fmt_race: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/>',
+    fmt_timed: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
+    fmt_bestlap: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',
+    fmt_consec3: '<path d="M4 18h4V9H4zM10 18h4V5h-4zM16 18h4v-6h-4z"/>',
+    laps: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',
+    time: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    sens: '<path d="M5 19v-3M9.5 19v-6M14 19v-9M18.5 19V6"/>',
+    minlap: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4M9 2h6M19 5l1.5-1.5"/>',
+    voice: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
+    chev: '<path d="M9 5l7 7-7 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+  };
+  function hicon(k, cls) {
+    return '<svg class="' + (cls || "c5x-hi") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + HICON[k] + "</svg>";
+  }
+  var RACE_FMTS = ["race", "timed", "bestlap", "consec3"];
+  var home = { built: false, sig: null, sigAt: 0, pend: false };
+  function homeCon() { return !!(hooks.c5Connected && hooks.c5Connected()); }
+
+  function buildHome() {
+    var setup = $("scrSetup"), opts = $("setupOptions"), sets = $("setupSettings");
+    if (home.built || !setup || !opts || !sets || !$("segMode")) return;
+    home.built = true;
+    document.body.classList.add("c5x-home");
+    var first = setup.firstChild;
+    var mk = function (id, cls, html) { var d = document.createElement("div"); d.id = id; d.className = cls; d.innerHTML = html || ""; return d; };
+
+    // A/B. Récepteur : état réel + connexion (bouton, choix USB / Bluetooth et aide de l'écran Connecter).
+    var rxc = mk("c5xRxCard", "card c5x-hcard c5x-rxcard",
+      '<button class="c5x-hhead" id="c5xRxHead"><span class="c5x-hring">' + hicon("rx") + '</span><span class="c5x-htx"><b id="c5xRxState"></b><span id="c5xRxSub"></span></span>' + hicon("chev", "c5x-hchev") + "</button>" +
+      '<div id="c5xRxBody"></div><div id="c5xRxConnect"></div>');
+    setup.insertBefore(rxc, first);
+    var bc = $("btnConnect"), host = $("c5xRxConnect");
+    if (bc) {
+      host.appendChild(bc);
+      bc.classList.add("c5x-hconnect");
+      linkConnectUi();
+      if ($("c5xLinkPick")) host.appendChild($("c5xLinkPick"));   // choix USB / Bluetooth juste sous le bouton
+      if ($("noUsb")) host.appendChild($("noUsb"));
+      var steps = document.querySelector("#scrConnect ol.steps");
+      if (steps) {
+        var det = document.createElement("details"); det.className = "c5x-hhelp";
+        det.innerHTML = "<summary>" + L("Comment brancher le récepteur ?", "How do I plug in the receiver?") + "</summary>";
+        det.appendChild(steps); host.appendChild(det);
+      }
+    }
+    $("c5xRxHead").onclick = function () { openCat("hw"); };
+
+    // C. Pilotes
+    var pc = mk("c5xHomePilots", "card c5x-hcard",
+      '<button class="c5x-hhead" id="c5xHpHead"><span class="c5x-hring">' + icon("pilots") + '</span><span class="c5x-htx"><b>' + L("Pilotes", "Pilots") + '</b><span id="c5xHpSub"></span></span>' + hicon("chev", "c5x-hchev") + "</button>" +
+      '<div class="c5x-hchips" id="c5xHpChips"></div><button class="ghost c5x-hadd" id="c5xHpAdd">' + hicon("plus") + "<span>" + L("Ajouter un pilote", "Add a pilot") + "</span></button>");
+    setup.insertBefore(pc, first);
+    $("c5xHpHead").onclick = function () { openCat("pilots"); };
+    $("c5xHpAdd").onclick = function () { var b = $("btnAddPilot"); if (b && !b.hidden) b.click(); homeRender(); };
+
+    // D. Calibration de la gate
+    var cc = mk("c5xHomeCalib", "card c5x-hcard",
+      '<button class="c5x-hhead" id="c5xHcHead"><span class="c5x-hring">' + hicon("calib") + '</span><span class="c5x-htx"><b>' + L("Calibrer la gate", "Calibrate the gate") + '</b><span id="c5xHcSub"></span></span>' + hicon("chev", "c5x-hchev") + "</button>");
+    setup.insertBefore(cc, first);
+    $("c5xHcHead").onclick = function () {
+      if (!homeCon()) { homeNeedRx(); return; }
+      if (hooks.calibrate) hooks.calibrate();
+    };
+
+    // E/F. Mode de session et format de course : pilotent les boutons d'origine (#segMode).
+    var origMode = $("segMode").closest("#setupOptions > div");
+    if (origMode) origMode.classList.add("c5x-horig");
+    var mc = mk("c5xHomeMode", "c5x-hsec",
+      '<div class="c5x-hlbl">' + hicon("practice") + L("Mode de session", "Session mode") + "</div>" +
+      '<div class="c5x-hseg2" id="c5xHmSess"><button data-v="practice">' + hicon("practice") + "<span>" + L("Entraînement", "Practice") + '</span></button>' +
+      '<button data-v="race">' + hicon("race") + "<span>" + L("Course", "Race") + "</span></button></div>" +
+      '<div id="c5xHmFmtBox"><div class="c5x-hlbl">' + hicon("fmt_race") + L("Format de course", "Race format") + "</div>" +
+      '<div class="c5x-hfmts" id="c5xHmFmt">' + RACE_FMTS.map(function (k) {
+        var t = { race: L("Premier à N tours", "First to N laps"), timed: L("Max de tours", "Most laps"), bestlap: L("Meilleur tour", "Best lap"), consec3: L("3 consécutifs", "3 in a row") }[k];
+        return '<button data-v="' + k + '">' + hicon("fmt_" + k) + "<span>" + t + "</span></button>";
+      }).join("") + "</div></div>");
+    opts.insertBefore(mc, opts.firstChild);
+    if ($("modeHint")) mc.appendChild($("modeHint"));
+    var pick = function (v) { var b = document.querySelector('#segMode [data-v="' + v + '"]'); if (b) b.click(); };
+    $("c5xHmSess").onclick = function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      var s = summary(), cur = s ? s.mode : "practice";
+      if (b.dataset.v === "practice") { if (cur !== "practice") pick("practice"); }
+      else if (cur === "practice") pick(RACE_FMTS.indexOf(prefs.lastRaceMode) >= 0 ? prefs.lastRaceMode : "race");
+    };
+    $("c5xHmFmt").onclick = function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      prefs.lastRaceMode = b.dataset.v; savePrefs(); pick(b.dataset.v);
+    };
+
+    // G. Réglages de course : tours / durée côte à côte, sensibilité, tour minimum, voix.
+    var lt = mk("c5xHomeLT", "c5x-hlt", "");
+    mc.insertAdjacentElement("afterend", lt);
+    ["lapsBox", "timeBox"].forEach(function (id) { if ($(id)) { lt.appendChild($(id)); $(id).classList.add("c5x-hbox"); } });
+    $("lapsBox") && $("lapsBox").querySelector("h2") && ($("lapsBox").querySelector("h2").innerHTML = hicon("laps") + "<span>" + L("Tours pour gagner", "Laps to win") + "</span>");
+    $("timeBox") && $("timeBox").querySelector("h2") && ($("timeBox").querySelector("h2").innerHTML = hicon("time") + "<span>" + L("Durée de course", "Race time") + "</span>");
+    var hs = mk("c5xHomeSensBox", "c5x-hsec",
+      '<div class="c5x-hlbl">' + hicon("sens") + L("Sensibilité", "Sensitivity") + '</div><div id="c5xHomeSens"></div>' +
+      '<div class="c5x-hrow"><div class="c5x-hlbl">' + hicon("minlap") + L("Tour minimum (s)", "Minimum lap (s)") + '</div><div id="c5xHomeMinLap"></div></div>' +
+      '<div id="c5xHomeVoice"></div>');
+    lt.insertAdjacentElement("afterend", hs);
+
+    // Session (drone, gate, piste) et record : gardés, plus bas et plus compacts.
+    var stb = $("btnStart");
+    ["c5xQuick", "c5xRecord"].forEach(function (id) { var el = $(id); if (el && stb) { el.classList.add("c5x-hcompact"); sets.insertBefore(el, stb); } });
+    if ($("c5xSetupSum")) $("c5xSetupSum").classList.add("c5x-horig");   // remplacé par les cartes ci-dessus (gardé pour le calcul de l'état)
+
+    // Démarrer sans récepteur : on montre où se connecter au lieu d'un message en haut de page.
+    sets.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("#btnStart") && !homeCon()) { e.stopPropagation(); e.preventDefault(); homeNeedRx(); }
+    }, true);
+
+    // Sans récepteur, l'accueil s'affiche quand même (l'écran Connecter d'origine reste en place,
+    // masqué : la page bascule toute seule sur la préparation à la connexion).
+    var conScr = $("scrConnect");
+    if (conScr && !conScr.hidden && setup.hidden) { setup.hidden = false; try { hooks.refresh && hooks.refresh(); } catch (e) {} }
+    var ct = $("connText");
+    if (ct) new MutationObserver(function () { homeRender(); }).observe(ct, { childList: true, characterData: true, subtree: true });
+    park();   // sensibilité, tour minimum et voix : à leur place sur l'accueil
+    homeRender();
+    setInterval(homeLive, 1000);
+  }
+  function homeNeedRx() {
+    var c = $("c5xRxCard"); if (!c) return;
+    c.scrollIntoView({ block: "start", behavior: "smooth" });
+    c.classList.remove("c5x-hflash"); void c.offsetWidth; c.classList.add("c5x-hflash");
+    toast(L("Connecte d'abord le récepteur", "Connect the receiver first"), 2200);
+  }
+  // Réception en cours : le niveau mesuré bouge (lectures qui arrivent). Rien d'inventé.
+  function homeLive() {
+    if (!home.built) return;
+    var con = homeCon(), s = null;
+    try { s = con && hooks.sig ? hooks.sig() : null; } catch (e) {}
+    var v = s && s[0] && isFinite(s[0].above) ? s[0].above : null;
+    if (v !== null && v !== home.sig) { home.sig = v; home.sigAt = Date.now(); }
+    homeRxRender();
+  }
+  function homeRender() {
+    if (!home.built || home.pend) return;
+    home.pend = true;
+    Promise.resolve().then(function () { home.pend = false; homeRenderNow(); });
+  }
+  function homeRxRender() {
+    var con = homeCon(), ble = linkKind() === "ble";
+    document.body.classList.toggle("c5x-con", con);
+    var st = $("c5xRxState"), sub = $("c5xRxSub"), body = $("c5xRxBody");
+    if (!st) return;
+    var recv = con && Date.now() - home.sigAt < 2500;
+    var ttl = con ? L("Connecté", "Connected") : L("Non connecté", "Not connected");
+    var hs = '<i class="c5x-hdot' + (con ? (recv ? " ok" : " idle") : " off") + '"></i>' + ttl;
+    if (st.innerHTML !== hs) st.innerHTML = hs;
+    var parts = [L("Récepteur C5", "C5 receiver"), ble ? "Bluetooth" : L("câble USB", "USB cable")];
+    if (con) parts.push(recv ? L("réception en cours", "receiving") : L("en attente de mesures", "waiting for readings"));
+    var t = parts.join(" · ");
+    if (sub.textContent !== t) sub.textContent = t;
+    var h = "";
+    if (con) {
+      var f = fwStatus(), a = ant.state;
+      var chips = [];
+      if (f) chips.push('<span class="c5x-hchip' + (f.state === "new" || f.state === "mod-new" ? " warn" : "") + '">' + esc(fwText(f)) + "</span>");
+      if (a === "int" || a === "ext") chips.push('<span class="c5x-hchip">' + (a === "ext" ? L("Antenne externe", "External antenna") : L("Antenne intégrée", "Built-in antenna")) + "</span>");
+      h = chips.length ? '<div class="c5x-hchips">' + chips.join("") + "</div>" : "";
+    }
+    if (body.innerHTML !== h) body.innerHTML = h;
+  }
+  function homeRenderNow() {
+    homeRxRender();
+    var s = summary(); if (!s) return;
+    // Pilotes
+    var cols = colors || ["#3987e5", "#d95926", "#199e70", "#c98500"];
+    var chips = s.pilots.map(function (p, i) {
+      return '<span class="c5x-hchip c5x-hpil"><i style="background:' + esc(i === 0 ? pilotOneColor() : cols[i] || cols[0]) + '"></i>' + esc(p.name) + " · " + esc(p.ch) + "</span>";
+    }).join("");
+    if ($("c5xHpChips").innerHTML !== chips) $("c5xHpChips").innerHTML = chips;
+    $("c5xHpSub").textContent = s.pilots.length + " / 4 · " + L("volent ensemble, chacun sur son canal", "flying together, each on their channel");
+    var add = $("btnAddPilot");
+    $("c5xHpAdd").hidden = !add || add.hidden;
+    // Calibration : seulement ce que l'appli sait (seuils appliqués, modèle de gate).
+    var q = null; try { q = hooks.quick ? hooks.quick() : null; } catch (e) {}
+    var th = s.thresholds && s.thresholds[0], sens = (window.C5LANG === "en" ? SENS_EN : SENS_FR)[s.sens] || s.sens, ct;
+    if (s.sens === "auto") ct = L("Sensibilité Auto : seuils ajustés en vol", "Auto sensitivity: thresholds adjusted in flight");
+    else if (s.custom && th) ct = L("Seuils perso · entrée ", "Custom thresholds · entry ") + nb1(th.enterDb) + " / " + L("sortie ", "exit ") + nb1(th.exitDb) + " dB" +
+      (q && q.gate ? " · " + gateName(q.gate) : "");
+    else ct = L("Non calibrée · préréglage ", "Not calibrated · preset ") + sens + (th ? " (" + nb1(th.enterDb) + " / " + nb1(th.exitDb) + " dB)" : "");
+    if (!homeCon()) ct += L(" · récepteur requis", " · receiver needed");
+    $("c5xHcSub").textContent = ct;
+    // Mode et format
+    var race = s.mode !== "practice";
+    [].forEach.call($("c5xHmSess").children, function (b) { b.classList.toggle("on", (b.dataset.v === "race") === race); });
+    [].forEach.call($("c5xHmFmt").children, function (b) { b.classList.toggle("on", b.dataset.v === s.mode); });
+    $("c5xHmFmtBox").hidden = !race;
+    if (race && RACE_FMTS.indexOf(s.mode) >= 0 && prefs.lastRaceMode !== s.mode) { prefs.lastRaceMode = s.mode; savePrefs(); }
+    var lt = $("c5xHomeLT");
+    if (lt) lt.hidden = !lt.querySelector(".c5x-hbox:not([hidden])");
+  }
 
   // ---- crochets appelés par le script du chronomètre ----------------------------------------
   var colors = null, hooks = {};
@@ -3176,7 +3415,7 @@
     droneOptions: droneOptions, droneName: droneName, openDrones: openDrones,
     gates: gates, saveGate: saveGate, gateName: gateName,
     refreshRecord: function () { renderRecord(); },
-    syncQuick: function () { syncQuick(); renderSetupSum(); thrRender(); syncRegistry(); },
+    syncQuick: function () { syncQuick(); renderSetupSum(); thrRender(); syncRegistry(); homeRender(); },
     // Bouton Retour d'Android : ferme d'abord nos écrans. Renvoie true si traité.
     back: function () {
       if (closeSheet()) return true;

@@ -115,11 +115,12 @@
     ["Receiver disconnected", "Récepteur déconnecté"],
     // écrans ajoutés par l'appli (écrits en français)
     ["Timer", "Chrono"], ["History", "Historique"], ["Settings", "Réglages"],
-    ["Theme", "Thème"], ["Neon", "Néon"], ["Sunlight", "Plein soleil"], ["Classic", "Classique"],
+    ["Theme", "Thème"], ["Competition", "Compétition"], ["Neon", "Néon"], ["Sunlight", "Plein soleil"], ["Classic", "Classique"],
     ["Deep black, neon accent, dashboard-style digits.", "Noir profond, accent néon, chiffres façon tableau de bord."],
     ["Inspired by goggle OSDs: monospace type, corner brackets, cyan.", "Inspiré de l'OSD des lunettes : police monospace, crochets d'angle, cyan."],
     ["White background, bold black, huge digits: readable outdoors.", "Fond blanc, noir épais, très gros chiffres : pour lire l'écran dehors."],
     ["The original FPVGate page look.", "Le look d'origine de la page FPVGate."],
+    ["Night blue, electric blue and violet: the race-timing look (1.1.1).", "Bleu nuit, bleu électrique et violet : le look chrono de compétition (1.1.1)."],
     ["Pure black for OLED screens: very readable at night and easier on the battery. Race-clock digits.",
      "Noir pur pour les écrans OLED : très lisible la nuit et plus économe en batterie. Chiffres façon chrono de course."],
     ["F1-style race start (5 red lights)", "Départ de course façon F1 (5 feux rouges)"],

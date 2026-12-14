@@ -367,8 +367,8 @@
     if (sh) sh.onclick = function () { shareImage(lastRes); };
   }
 
-  var FONT = { neon: "Chakra Petch", osd: "Barlow Condensed", soleil: "Archivo", oled: "Orbitron", classique: "IBM Plex Sans" };
-  var BODY = { neon: "Inter", osd: "Share Tech Mono", soleil: "Space Grotesk", oled: "Rajdhani", classique: "IBM Plex Sans" };
+  var FONT = { competition: "Chakra Petch", neon: "Chakra Petch", osd: "Barlow Condensed", soleil: "Archivo", oled: "Orbitron", classique: "IBM Plex Sans" };
+  var BODY = { competition: "Inter", neon: "Inter", osd: "Share Tech Mono", soleil: "Space Grotesk", oled: "Rajdhani", classique: "IBM Plex Sans" };
   async function shareImage(data) {
     if (!data) return;
     var theme = document.documentElement.dataset.theme || "neon";
