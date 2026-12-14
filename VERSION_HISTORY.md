@@ -17,7 +17,7 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
 | 1.1.1 bêta | 14/12/2026 | voir ci-dessous (branche fiabilite-1.1.1) | horloge, calibration, historique, journal | 142/142 JS, 10/10 Android, 21 tests UI : OK | non publiée, matériel non testé | Chrono-FPV-1.1.1-beta.apk |
 
 ## 1.1.1 bêta — détail
-- Commits : `de63808` horloge, `a47ffd0` calibration, `c885bb4` historique, puis journal et version (dernier commit de la branche `fiabilite-1.1.1`).
+- Commits : `de63808` horloge, `a47ffd0` calibration, `c885bb4` historique, `6975533` journal et version (branche `fiabilite-1.1.1`).
 - Modifications : 3 corrections + 1 nouvelle fonction (journal) ; fichiers : `timer.html`, `c5-extras.js`, `c5-data.js`,
   `c5-backup.js`, `MainActivity.kt`, `build.gradle.kts`, nouveaux `c5-clock.js`, `c5-calib.js`, 3 fichiers de tests JS.
 - Tests : JS 142/142 (état initial 99/99) ; Android 10/10 (10/10) ; interface t24, t28, t29, t31, t34, t37, t38, t39,
