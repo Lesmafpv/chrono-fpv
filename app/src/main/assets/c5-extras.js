@@ -3613,7 +3613,7 @@
   // (le drone pivote sur le yaw, le lobe d'émission tourne avec lui, la courbe du signal monte quand le côté
   // fort regarde le centre de la gate) + lecture en direct du vrai signal avec le maximum atteint.
   // Purement explicatif : ne touche ni aux mesures ni aux seuils.
-  var yaw = { raf: 0, hist: [], t0: 0, peak: null };
+  var yaw = { raf: 0, hist: [], t0: 0, peak: null, low: null };
   function yawHtml() {
     var q = '<g stroke="var(--soft)" stroke-width="4" stroke-linecap="round"><line x1="-15" y1="-15" x2="15" y2="15"/><line x1="15" y1="-15" x2="-15" y2="15"/></g>' +
       [[-15, -15], [15, -15], [15, 15], [-15, 15]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="none" stroke="var(--muted)" stroke-width="1.5" opacity=".8"/>'; }).join("") +
@@ -3643,8 +3643,8 @@
   }
   function yawSignal(deg) { var r = deg * Math.PI / 180; return 0.5 + 0.5 * Math.cos(r); }   // 1 = côté fort vers le centre
   function yawStart() {
-    cancelAnimationFrame(yaw.raf); yaw.hist = []; yaw.t0 = 0; yaw.peak = null;
-    var rb = $("c5xYawReset"); if (rb) rb.onclick = function () { yaw.peak = null; yawLive(yaw.last); };
+    cancelAnimationFrame(yaw.raf); yaw.hist = []; yaw.t0 = 0; yaw.peak = null; yaw.low = null;
+    var rb = $("c5xYawReset"); if (rb) rb.onclick = function () { yaw.peak = null; yaw.low = null; yawLive(yaw.last); };
     var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     var PERIOD = reduce ? 14000 : 7000, lastS = -1;
     function frame(t) {
@@ -3678,10 +3678,15 @@
     var e = $("c5xYawLive"); if (!e) return;
     if (!Number.isFinite(db)) { e.textContent = L("Ton drone : aucune lecture, vérifie le canal du pilote", "Your quad: no reading, check the pilot's channel"); return; }
     if (yaw.peak === null || db > yaw.peak) yaw.peak = db;
+    if (yaw.low === null || db < yaw.low) yaw.low = db;
+    // « côté fort » seulement après un tour où le signal a vraiment varié (≥ 3 dB), sinon le premier
+    // relevé serait pris pour le maximum.
+    var turned = yaw.peak - yaw.low >= 3;
     var f = function (x) { var t = x.toFixed(1); return window.C5LANG === "en" ? t : t.replace(".", ","); };
     var gap = yaw.peak - db;
     e.innerHTML = L("Ton drone : ", "Your quad: ") + "<b>" + f(db) + " dB</b> · " + L("meilleur ", "best ") + f(yaw.peak) + " dB" +
-      (gap <= 1.5 ? ' <span class="c5x-yawok">' + L("← côté fort", "← strong side") + "</span>" : "");
+      (!turned ? ' <span class="c5x-yawhint">' + L("Tourne le drone sur lui-même", "Spin the quad on itself") + "</span>"
+        : gap <= 1.5 ? ' <span class="c5x-yawok">' + L("← côté fort", "← strong side") + "</span>" : "");
   }
 
   window.C5X = {

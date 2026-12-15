@@ -22,8 +22,8 @@ Audit préalable : 3 problèmes reproduits par des tests avant toute correction 
   aux 4 coins, on tourne ce côté vers le centre de la gate). Sur l'écran d'avant la calibration : animation vue de
   dessus (le drone pivote sur le yaw, le lobe d'émission tourne avec lui, la courbe du signal monte quand le côté
   fort regarde le centre et descend de dos ; plus lent si « réduire les animations » est activé), puis le **vrai
-  signal du pilote en direct** avec le meilleur niveau atteint et « ← côté fort » quand on y revient (bouton
-  « Remettre à zéro »). Aux 4 coins : flèche vers le centre sur le dessin de la gate et consigne « le côté qui émet
+  signal du pilote en direct** avec le meilleur niveau atteint et « ← côté fort » quand on y revient, seulement après un tour où le
+  signal a varié d'au moins 3 dB (avant : « Tourne le drone sur lui-même ») ; bouton « Remettre à zéro ». Aux 4 coins : flèche vers le centre sur le dessin de la gate et consigne « le côté qui émet
   le plus tourné vers le centre » ; la voix le dit au premier coin. Le tutoriel (aide ⓘ de la calibration) le
   mentionne. Mesures, seuils et calcul de la calibration inchangés. Fichiers : `c5-extras.js` (`C5X.yawDemo`),
   `timer.html` (`calIntro`, `gateSvg`, consigne des coins), `c5-i18n.js`, `c5-tuto-content.js`, `c5-themes.css`.

@@ -29,6 +29,7 @@ async def main():
         # signal réel
         l=await E("document.getElementById('c5xYawLive').textContent")
         check("dB" in l,"signal réel affiché : "+l)
+        check("côté fort" not in l and "Tourne le drone" in l,"au départ : pas de « côté fort », invite à tourner le drone")
         await E("window.__lvl=-50"); await pg.wait_for_timeout(1500)
         await E("window.__lvl=-58"); await pg.wait_for_timeout(1500)
         l=await E("document.getElementById('c5xYawLive').textContent")
@@ -37,7 +38,9 @@ async def main():
         check("côté fort" not in l,"pas d'indication « côté fort » quand le signal a baissé")
         await E("window.__lvl=-50"); await pg.wait_for_timeout(1500)
         check("côté fort" in await E("document.getElementById('c5xYawLive').textContent"),"« ← côté fort » quand on revient au maximum")
-        await E("document.getElementById('c5xYawReset').click()"); await pg.wait_for_timeout(50)
+        await E("document.getElementById('c5xYawReset').click()"); await pg.wait_for_timeout(450)
+        l=await E("document.getElementById('c5xYawLive').textContent")
+        check("côté fort" not in l and "Tourne le drone" in l,"après remise à zéro : invite à tourner, pas de « côté fort » : "+l)
         # étapes : coin = flèche + consigne, centre = pas de flèche
         await E("document.getElementById('calGo').click()"); await pg.wait_for_timeout(300)
         check(await E("!document.getElementById('c5xYawQ')"),"animation arrêtée en quittant l'intro")
