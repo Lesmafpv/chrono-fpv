@@ -21,14 +21,24 @@
   // chrono », « stop » seul ou « stop chrono » ne sont jamais des commandes.
   // Modèle anglais : « chrono » n'est pas dans son vocabulaire, il entend « chronos » (même son).
   function parse(text) {
-    var m = /(?:^|\s)chronos? (pause|go|reprise|resume|stop)(?=\s|$)/.exec(String(text || "").toLowerCase());
+    var m = /(?:^|\s)chronos? (pause|go|reprise|resume|stop|reprendre|restart)(?=\s|$)/.exec(String(text || "").toLowerCase());
     if (!m) return null;
-    return m[1] === "reprise" || m[1] === "resume" ? "go" : m[1];
+    if (m[1] === "reprise" || m[1] === "resume") return "go";
+    if (m[1] === "reprendre" || m[1] === "restart") return "again";   // 1.0 bêta 4 : relancer une session
+    return m[1];
   }
-  // st : { running, paused, raced, stopArmedAt } ; now en ms.
-  // Retour : { act: "pause" | "go" | "stop" | "arm" | "none", say: clé du texte à dire (ou null) }.
+  // st : { running, paused, raced, stopArmedAt, waiting } ; now en ms. waiting : session arrêtée, écran des
+  // résultats affiché et écoute encore active (WAIT_MS).
+  // Retour : { act: "pause" | "go" | "stop" | "arm" | "again" | "none", say: clé du texte à dire (ou null) }.
   function decide(cmd, st, now) {
-    if (!cmd || !st || !st.running) return { act: "none", say: null };
+    if (!cmd || !st) return { act: "none", say: null };
+    // « Chrono reprendre » / « Chrono restart » : après l'arrêt, relance une nouvelle session (même réglage) ;
+    // pendant une pause, reprend comme « go » ; en plein vol, rien.
+    if (cmd === "again") {
+      if (!st.running) return st.waiting ? { act: "again", say: "again" } : { act: "none", say: null };
+      return st.paused ? { act: "go", say: "resumed" } : { act: "none", say: null };
+    }
+    if (!st.running) return { act: "none", say: null };
     if (cmd === "stop") {
       if (st.stopArmedAt && now - st.stopArmedAt <= STOP_CONFIRM_MS) return { act: "stop", say: "stopped" };
       return { act: "arm", say: "confirmStop" };
@@ -48,10 +58,13 @@
     paused: { fr: "Pause. Dites chrono go pour reprendre.", en: "Paused. Say chrono go to resume." },
     resumed: { fr: "C'est reparti. Le prochain passage lance un nouveau tour.", en: "Back on. The next pass starts a new lap." },
     confirmStop: { fr: "Arrêter la session ? Redites chrono stop.", en: "Stop the session? Say chrono stop again." },
-    stopped: { fr: "Session arrêtée.", en: "Session stopped." },
+    stopped: { fr: "Session arrêtée. Dites chrono reprendre pour en relancer une.", en: "Session stopped. Say chrono restart to start a new one." },
+    again: { fr: "Nouvelle session.", en: "New session." },
+    againFail: { fr: "Impossible de relancer la session. Vérifiez le récepteur.", en: "Couldn't start a new session. Check the receiver." },
     noPauseRace: { fr: "La pause n'existe qu'en entraînement.", en: "Pause is for practice only." },
   };
-  var logic = { parse: parse, decide: decide, SAY: SAY, STOP_CONFIRM_MS: STOP_CONFIRM_MS };
+  var WAIT_MS = 10 * 60 * 1000;   // écoute après l'arrêt, pour « Chrono reprendre »
+  var logic = { parse: parse, decide: decide, SAY: SAY, STOP_CONFIRM_MS: STOP_CONFIRM_MS, WAIT_MS: WAIT_MS };
   if (typeof module === "object" && module.exports) { module.exports = logic; return; }
 
   // ---- dans l'appli ----------------------------------------------------------------------------------
@@ -64,7 +77,7 @@
   function L(fr, en) { return root.C5LANG === "en" ? en : fr; }
   function hooks() { try { return root.C5X && C5X.hooksRef ? C5X.hooksRef() : {}; } catch (e) { return {}; } }
   function voiceLang() { try { return (JSON.parse(localStorage.getItem("c5x.prefs")) || {}).voiceLang === "en" ? "en" : "fr"; } catch (e) { return "fr"; } }
-  var st = { listening: false, downloading: false, progress: 0, installed: false, mic: false, stopArmedAt: 0, lastHeard: "", testing: false, msg: "",
+  var st = { listening: false, downloading: false, progress: 0, installed: false, mic: false, stopArmedAt: 0, lastHeard: "", testing: false, msg: "", waitUntil: 0,
     lang: "fr", phoneLang: "fr", bytes: 42233323 };
   var seq = 0;
   function speak(key) {
@@ -86,14 +99,20 @@
     if (st.testing) { renderSettings(); }
     var cmd = parse(text), h = hooks();
     if (!cmd) return;
-    if (st.testing && !running()) { st.msg = L("Commande reconnue : ", "Command recognised: ") + "« chrono " + cmd + " »"; renderSettings(); return; }
-    var state = { running: running(), paused: !!(h.c5Paused && h.c5Paused()), raced: !!(h.c5Raced && h.c5Raced()), stopArmedAt: st.stopArmedAt };
+    if (st.testing && !running() && !waiting()) { st.msg = L("Commande reconnue : ", "Command recognised: ") + "« " + text.replace(/^\[unk\]\s*/, "") + " »"; renderSettings(); return; }
+    var state = { running: running(), paused: !!(h.c5Paused && h.c5Paused()), raced: !!(h.c5Raced && h.c5Raced()), stopArmedAt: st.stopArmedAt, waiting: waiting() };
     var d = decide(cmd, state, Date.now());
     if (root.C5Diag) try { C5Diag.log("Commande vocale : « " + text + " » -> " + d.act); } catch (e) {}
     if (d.act === "arm") st.stopArmedAt = Date.now();
     if (d.act === "pause" && !(h.c5Pause && h.c5Pause())) return;
     if (d.act === "go" && !(h.c5Unpause && h.c5Unpause())) return;
     if (d.act === "stop") { st.stopArmedAt = 0; speak(d.say); if (h.c5Stop) h.c5Stop(); return; }
+    if (d.act === "again") {
+      if (!(h.c5Again && h.c5Again())) { speak("againFail"); return; }
+      speak(d.say);
+      setTimeout(function () { if (!running()) speak("againFail"); }, 2500);   // départ refusé (récepteur…)
+      return;
+    }
     if (d.say) speak(d.say);
     renderRun();
   }
@@ -116,6 +135,40 @@
     }
     b.hidden = !html;
   }
+  // ---- après l'arrêt : écoute de « Chrono reprendre » sur l'écran des résultats (WAIT_MS au plus) -------
+  function resultsShown() { var r = $("scrResults"); return !!(r && !r.hidden); }
+  function waiting() { return st.waitUntil > Date.now() && resultsShown(); }
+  function startWait() {
+    if (!cfg.enabled || !st.installed || !st.mic) { stopListen(); return; }
+    st.waitUntil = Date.now() + WAIT_MS;
+    startListen();
+    try { if (N && N.voiceWait) N.voiceWait(true); } catch (e) {}
+    renderWait();
+  }
+  function endWait(keepListening) {
+    if (!st.waitUntil) return;
+    st.waitUntil = 0;
+    try { if (N && N.voiceWait) N.voiceWait(false); } catch (e) {}
+    if (!keepListening && !st.testing) stopListen();
+    renderWait();
+  }
+  function renderWait() {
+    var r = $("scrResults"); if (!r) return;
+    var b = $("c5vWait");
+    if (!b) { b = document.createElement("div"); b.id = "c5vWait"; b.className = "c5v-run"; r.insertBefore(b, r.firstChild); }
+    var html = "";
+    if (st.waitUntil && cfg.enabled) {
+      var min = Math.max(1, Math.ceil((st.waitUntil - Date.now()) / 60000));
+      var w = st.lang === "en" ? "Chrono restart" : "Chrono reprendre";
+      html = '<div class="c5v-mic">' + MIC + "<span>" + L("Dites « " + w + " » pour relancer une session · écoute encore " + min + " min",
+        "Say “" + w + "” to start a new session · listening for " + min + " more min") + '</span><button class="ghost" id="c5vWaitOff">' + L("Arrêter", "Stop") + "</button></div>";
+    }
+    if (b.innerHTML !== html) {
+      b.innerHTML = html;
+      if ($("c5vWaitOff")) $("c5vWaitOff").onclick = function () { endWait(false); };
+    }
+    b.hidden = !html;
+  }
   var MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 
   // ---- réglages (Réglages › Affichage et voix › Commandes vocales) ----------------------------------
@@ -125,10 +178,10 @@
     var model = st.downloading ? L("Téléchargement… ", "Downloading… ") + st.progress + " %" : st.installed ? L("installé", "installed") : L("à télécharger (", "to download (") + mb(st.bytes) + L(", une seule fois)", ", once)");
     var fr = st.lang === "fr";
     return '<p class="muted" style="margin:0 0 10px">' + (fr
-        ? L("Pendant une session, dites « Chrono pause » pour changer de batterie (entraînement), « Chrono go » ou « Chrono reprise » pour repartir, et « Chrono stop » deux fois pour arrêter. Reconnaissance sur le téléphone, sans Internet.",
-          "During a session, say “Chrono pause” to change batteries (practice), “Chrono go” or “Chrono reprise” to carry on, and “Chrono stop” twice to stop. Recognition runs on the phone, no internet.")
-        : L("Pendant une session, dites « Chrono pause » pour changer de batterie (entraînement), « Chrono go » ou « Chrono resume » pour repartir, et « Chrono stop » deux fois pour arrêter, en anglais. Reconnaissance sur le téléphone, sans Internet.",
-          "During a session, say “Chrono pause” to change batteries (practice), “Chrono go” or “Chrono resume” to carry on, and “Chrono stop” twice to stop. Recognition runs on the phone, no internet.")) + "</p>" +
+        ? L("Pendant une session, dites « Chrono pause » pour changer de batterie (entraînement), « Chrono go » ou « Chrono reprise » pour repartir, et « Chrono stop » deux fois pour arrêter. Ensuite, « Chrono reprendre » relance une nouvelle session (écoute 10 min sur l'écran des résultats). Reconnaissance sur le téléphone, sans Internet.",
+          "During a session, say “Chrono pause” to change batteries (practice), “Chrono go” or “Chrono reprise” to carry on, and “Chrono stop” twice to stop. Then “Chrono reprendre” starts a new session (listening for 10 min on the results screen). Recognition runs on the phone, no internet.")
+        : L("Pendant une session, dites « Chrono pause » pour changer de batterie (entraînement), « Chrono go » ou « Chrono resume » pour repartir, et « Chrono stop » deux fois pour arrêter, en anglais. Ensuite, « Chrono restart » relance une nouvelle session (écoute 10 min sur l'écran des résultats). Reconnaissance sur le téléphone, sans Internet.",
+          "During a session, say “Chrono pause” to change batteries (practice), “Chrono go” or “Chrono resume” to carry on, and “Chrono stop” twice to stop. Then “Chrono restart” starts a new session (listening for 10 min on the results screen). Recognition runs on the phone, no internet.")) + "</p>" +
       '<label class="check"><input type="checkbox" id="c5vOn"' + (cfg.enabled ? " checked" : "") + ">" + L("Activer les commandes vocales", "Turn on voice commands") + "</label>" +
       '<p style="margin:10px 0 6px;color:var(--soft)">' + L("Langue reconnue", "Recognised language") + "</p>" +
       '<div class="seg" id="c5vLang"><button data-v="fr" class="' + (fr ? "on" : "") + '">Français</button><button data-v="en" class="' + (fr ? "" : "on") + '">English</button></div>' +
@@ -204,13 +257,20 @@
   }
 
   // Session : écoute pendant la course seulement (option activée).
+  // Après l'arrêt : écoute « Chrono reprendre » tant que les résultats sont affichés (10 min au plus).
   function init() {
     var run = $("scrRun");
     if (run) new MutationObserver(function () {
-      if (!run.hidden) { st.stopArmedAt = 0; if (cfg.enabled) startListen(); renderRun(); }
-      else { if (!st.testing) stopListen(); }
+      if (!run.hidden) { st.stopArmedAt = 0; endWait(true); if (cfg.enabled) startListen(); renderRun(); }
+      else setTimeout(function () {
+        if (run.hidden && resultsShown() && cfg.enabled) startWait();
+        else if (!st.testing) stopListen();
+      }, 0);
     }).observe(run, { attributes: true, attributeFilter: ["hidden"] });
-    setInterval(function () { if (run && !run.hidden) renderRun(); }, 1000);
+    setInterval(function () {
+      if (run && !run.hidden) renderRun();
+      if (st.waitUntil) { if (!waiting()) endWait(false); else renderWait(); }
+    }, 1000);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(init, 0); });
   else setTimeout(init, 0);

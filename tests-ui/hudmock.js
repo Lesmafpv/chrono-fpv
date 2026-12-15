@@ -48,6 +48,7 @@
     voiceCancel(){ log.push('voicecancel'); },
     voiceDelete(){ log.push('voicedelete'); window.__v.installed=false; setTimeout(()=>C5Voice._ev(JSON.stringify({t:'model',ok:false,deleted:true})),50); },
     voiceStart(){ log.push('voicestart'); const v=window.__v; setTimeout(()=>{ v.listening=v.installed&&v.mic; C5Voice._ev(JSON.stringify({t:'listening',ok:v.listening})); },150); },
+    voiceWait(on){ log.push('voicewait:'+on); },
     voiceStop(){ log.push('voicestop'); const v=window.__v||{}; v.listening=false; setTimeout(()=>window.C5Voice&&C5Voice._ev(JSON.stringify({t:'listening',ok:false,m:'stopped'})),50); },
     bleProbe(){ log.push('bleprobe'); setTimeout(()=>window.__c5bleProbe&&window.__c5bleProbe(JSON.stringify(window.__probe||{ok:true,name:'ChronoFPV-A1B2',addr:'AA:BB:CC:DD:A1:B2'})), window.__probeMs||300); },
     appVersion(){ return window.__appv || '1.0-beta2'; },

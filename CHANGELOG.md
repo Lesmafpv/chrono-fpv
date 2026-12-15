@@ -12,6 +12,25 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ---
 
+## 1.0 bêta 4 — en préparation (versionName `1.0-beta4`, versionCode 42)
+
+### Nouvelles fonctionnalités
+- **« Chrono reprendre » / « Chrono restart »** (demande de l'utilisateur : après « Chrono stop » dit deux fois, rien ne
+  permettait de relancer à la voix). Après l'arrêt d'une session (à la voix ou au doigt), l'écoute continue tant que l'écran
+  des résultats est affiché, 10 minutes au plus (`WAIT_MS`), avec un bandeau « Dites « Chrono reprendre » pour relancer une
+  session · écoute encore N min » et un bouton « Arrêter ». La commande fait comme le bouton « Recommencer » (même réglage,
+  mêmes pilotes) ; si le départ est refusé (récepteur débranché…), la voix le dit. Pendant une pause, elle reprend (comme
+  « go ») ; en plein vol, elle est ignorée. Quitter les résultats coupe l'écoute. L'annonce d'arrêt dit maintenant
+  « Session arrêtée. Dites chrono reprendre pour en relancer une. »
+- Android : le service au premier plan (micro compris) n'est plus arrêté à la fin de la session quand l'écoute continue
+  (`voiceWait`) ; seule sa notification change (« En attente de « Chrono reprendre » »). Le relancer depuis l'arrière-plan
+  serait refusé par Android 12+. La page reste active écran éteint pendant l'attente.
+- Grammaires Vosk : « chrono reprendre » (FR) et « chronos restart » (EN). Essais synthétiques (voix espeak, sans bruit) :
+  FR 15/15 commandes reconnues ; une phrase piège sur 18, « le chrono reprend », est prise pour « chrono reprendre » (elle ne
+  peut relancer qu'après un arrêt, pendant l'attente). EN 13/15 (la voix britannique rate « resume » et « restart »).
+- Tests : `voice.test.mjs` (+2), `tests-ui/t69.py` (24 vérifications : relance, pièges, pause, bouton Arrêter, arrêt au
+  doigt, résultats quittés, récepteur débranché, anglais, 320 px), `t65.py` adapté ; t55, t56, t57, t59 relancés : OK.
+
 ## 1.0 bêta 3 — non publiée (développée sous le nom provisoire « 1.1.1 bêta »)
 
 Nom de publication décidé le 15/12/2026 : **1.0 bêta 3** (`versionName` `1.0-beta3`, tag `v1.0-beta3`,

@@ -2418,6 +2418,8 @@ window.C5X?.hooks?.({
   c5Paused: () => !!(running && session && session.paused),
   c5Raced: () => !!(session && session.raced),
   c5Stop: () => { if (!running) return false; stop(); return true; },
+  // Android app (1.0 beta 4): "Chrono reprendre" after a stop = the "Go again" button of the results screen.
+  c5Again: () => { if (running || $("scrResults").hidden) return false; $("btnAgain").click(); return true; },
   say: t => say(t),   // Android app: reception alerts (voice off if the user turned it off)
   // Settings summary (c5-extras.js): read-only.
   summary: () => ({ pilots: cfg.pilots.map(p => ({ id: p.id, name: p.name, ch: channelName(p.mhz), mhz: p.mhz, drone: p.drone || null })),

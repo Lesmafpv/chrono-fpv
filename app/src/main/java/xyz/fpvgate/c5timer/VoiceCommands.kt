@@ -44,9 +44,9 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
          */
         val SPECS = mapOf(
             "fr" to Spec("fr", "vosk-model-small-fr-0.22", 42233323L, "cabf6180e177eb9b3a9a9d43a437bd5e549f3a7d09525e5d69a3fed787be12ad",
-                "[\"chrono pause\", \"chrono go\", \"chrono reprise\", \"chrono stop\", \"[unk]\"]"),
+                "[\"chrono pause\", \"chrono go\", \"chrono reprise\", \"chrono stop\", \"chrono reprendre\", \"[unk]\"]"),
             "en" to Spec("en", "vosk-model-small-en-us-0.15", 41205931L, "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
-                "[\"chronos pause\", \"chronos go\", \"chronos resume\", \"chronos stop\", \"[unk]\"]"),
+                "[\"chronos pause\", \"chronos go\", \"chronos resume\", \"chronos stop\", \"chronos restart\", \"[unk]\"]"),
         )
         /** Langue du téléphone : français -> modèle français, toute autre langue -> anglais. */
         fun phoneLang(): String = if (Locale.getDefault().language == "fr") "fr" else "en"

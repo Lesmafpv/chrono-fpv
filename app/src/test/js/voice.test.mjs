@@ -14,7 +14,10 @@ test("seul « chrono » + commande, dans cet ordre, est une commande", () => {
   assert.equal(V.parse("chronos pause"), "pause");
   assert.equal(V.parse("chronos resume"), "go");
   assert.equal(V.parse("[unk] chronos stop"), "stop");
-  for (const t of ["stop", "pause", "go go", "stop chrono", "go chrono", "chrono", "[unk]", "", "chronostop", "chrono stopper", "le chrono s'est arrêté", "chronoss pause", "resume", "stop chronos"])
+  // 1.0 bêta 4 : relancer une session
+  assert.equal(V.parse("chrono reprendre"), "again");
+  assert.equal(V.parse("[unk] chronos restart"), "again");
+  for (const t of ["stop", "pause", "go go", "stop chrono", "go chrono", "chrono", "[unk]", "", "chronostop", "chrono stopper", "le chrono s'est arrêté", "chronoss pause", "resume", "stop chronos", "reprendre", "restart", "reprendre chrono"])
     assert.equal(V.parse(t), null, t);
 });
 
@@ -40,7 +43,15 @@ test("stop : à dire deux fois dans les 6 s", () => {
   assert.equal(V.decide("stop", { ...fly, paused: true, stopArmedAt: 10000 }, 12000).act, "stop");   // aussi depuis la pause
 });
 test("hors session : rien", () => {
-  for (const c of ["pause", "go", "stop"]) assert.deepEqual(V.decide(c, { running: false }, 0), { act: "none", say: null });
+  for (const c of ["pause", "go", "stop", "again"]) assert.deepEqual(V.decide(c, { running: false }, 0), { act: "none", say: null });
+});
+test("« Chrono reprendre » : nouvelle session après l'arrêt, reprise en pause, rien en plein vol", () => {
+  const after = { running: false, waiting: true };
+  assert.deepEqual(V.decide("again", after, 0), { act: "again", say: "again" });
+  for (const c of ["pause", "go", "stop"]) assert.deepEqual(V.decide(c, after, 0), { act: "none", say: null }, c);
+  assert.deepEqual(V.decide("again", { ...fly, paused: true }, 0), { act: "go", say: "resumed" });
+  assert.deepEqual(V.decide("again", fly, 0), { act: "none", say: null });
+  assert.ok(V.WAIT_MS >= 5 * 60 * 1000);
 });
 test("chaque réponse existe en français et en anglais", () => {
   for (const k of Object.keys(V.SAY)) { assert.ok(V.SAY[k].fr); assert.ok(V.SAY[k].en); }

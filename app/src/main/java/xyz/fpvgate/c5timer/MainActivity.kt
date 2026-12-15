@@ -75,6 +75,7 @@ class MainActivity : Activity() {
     private var lastBack = 0L
     /** Session en cours (1.1.1) : la page reste active en arrière-plan, service « Chrono en cours ». */
     @Volatile private var sessionOn = false
+    @Volatile private var voiceWaitOn = false   // 1.0 bêta 4 : écoute de « Chrono reprendre » après l'arrêt
     private var sessionTitle = ""
     /** Commandes vocales hors ligne (Vosk) : « Chrono pause / go / stop » (1.1.1). */
     private val voice by lazy { VoiceCommands(this) { runJs(it) } }
@@ -170,21 +171,45 @@ class MainActivity : Activity() {
     private fun setSession(on: Boolean, title: String) = ui.post {
         if (on == sessionOn) return@post
         sessionOn = on
-        web.keepAlive = on
-        try {
-            web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on)
-        } catch (_: Exception) {}
         if (on) {
+            ui.removeCallbacks(idleCheck)
+            web.keepAlive = true
+            try { web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false) } catch (_: Exception) {}
             sessionTitle = title
             SessionService.start(this, title, voice.listening && voice.micGranted())
+            SessionService.setWaiting(false, title)   // relancée par « Chrono reprendre » : texte de session
             if (Build.VERSION.SDK_INT >= 33 && !askedNotif &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 askedNotif = true
                 try { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF) } catch (_: Exception) {}
             }
-        } else {
-            SessionService.stop(this)
-            if (!resumed) web.onPause()   // session finie en arrière-plan : la page peut se mettre en veille
+        } else if (voice.listening) {
+            // 1.0 bêta 4 : la page va peut-être écouter « Chrono reprendre » (voiceWait) ; on lui laisse le temps
+            // de le dire avant d'arrêter le service (le relancer depuis l'arrière-plan serait refusé).
+            ui.removeCallbacks(idleCheck); ui.postDelayed(idleCheck, 2000)
+        } else goIdle()
+    }
+
+    /** Plus de session ni d'écoute : service arrêté, la page peut se mettre en veille. */
+    private fun goIdle() {
+        if (sessionOn || voiceWaitOn) return
+        SessionService.stop(this)
+        web.keepAlive = false
+        try { web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true) } catch (_: Exception) {}
+        if (!resumed) web.onPause()   // session finie en arrière-plan : la page peut se mettre en veille
+    }
+    private val idleCheck = Runnable { goIdle() }
+
+    private fun setVoiceWait(on: Boolean) = ui.post {
+        voiceWaitOn = on
+        if (on) {
+            ui.removeCallbacks(idleCheck)
+            if (!SessionService.running) {   // pas de service (session courte sans écoute ?) : seulement au premier plan
+                if (resumed) SessionService.start(this, "En attente de « Chrono reprendre »", voice.micGranted())
+            }
+            SessionService.setWaiting(true, if (voice.lang == "en") "Waiting for “Chrono restart”" else "En attente de « Chrono reprendre »")
+        } else if (!sessionOn) {
+            ui.removeCallbacks(idleCheck); ui.postDelayed(idleCheck, 1500)   // une nouvelle session arrive peut-être
         }
     }
 
@@ -285,7 +310,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         resumed = false
-        if (!sessionOn) web.onPause()   // pendant une session, la page continue (chrono en arrière-plan)
+        if (!sessionOn && !voiceWaitOn) web.onPause()   // pendant une session (ou l'écoute qui suit), la page continue
         super.onPause()
     }
 
@@ -491,6 +516,8 @@ class MainActivity : Activity() {
             // Session en cours : le service d'arrière-plan déclare aussi le micro (écoute écran éteint).
             ui.postDelayed({ if (sessionOn && voice.listening && voice.micGranted()) SessionService.start(this@MainActivity, sessionTitle, true) }, 2500)
         }
+        /** 1.0 bêta 4 : après l'arrêt, garder l'écoute (et le service) pour « Chrono reprendre ». */
+        @JavascriptInterface fun voiceWait(on: Boolean) = setVoiceWait(on)
         @JavascriptInterface fun voiceStop() {
             voice.stop()
             if (sessionOn) ui.post { SessionService.start(this@MainActivity, sessionTitle, false) }
