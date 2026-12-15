@@ -8,54 +8,57 @@ Le détail technique est dans `CHANGELOG.md`.
 ## Chrono FPV – Version 1.0 bêta 3
 
 **Nouveau**
-- Commandes vocales hors ligne (option) : « Chrono pause » pour changer de batterie en entraînement,
-  « Chrono go » pour repartir, « Chrono stop » deux fois pour arrêter. Le modèle de reconnaissance (42 Mo)
-  se télécharge une fois à l'activation.
-- Tutoriel guidé avec la voix : 9 étapes sur les vrais écrans pour découvrir l'appli, proposé au premier
-  lancement et disponible dans Réglages › À propos et support. Icônes ⓘ pour réentendre l'explication
-  d'une fonction à tout moment.
-- Nouvel accueil plus compact : récepteur, pilotes, calibration, mode et format de course, réglages, tout
-  tient sur un écran de cartes claires, même avant de brancher le récepteur.
+- Nouvel accueil compact : récepteur, pilotes, calibration, mode et format de course, réglages, tout tient
+  sur un écran de cartes claires, même avant de brancher le récepteur.
 - Nouveau thème « Compétition » (bleu nuit, bleu électrique et violet). Ton thème et ta couleur actuels sont
-  gardés ; la couleur perso colore aussi tout le nouvel accueil.
-- Mode Bluetooth pour le boîtier 2 cartes (C5-Zero + XIAO ESP32-S3) : plus besoin de câble entre le
-  récepteur et le téléphone. *Version bêta : pas encore essayée sur le matériel.*
-  Le mode Bluetooth ne s'active que si la carte XIAO ESP32-S3 du boîtier répond ; sinon l'appli reste en USB
-  et explique quoi vérifier.
+  gardés.
+- Tutoriel guidé avec la voix : 9 étapes sur les vrais écrans, proposé une fois au lancement et disponible
+  dans Réglages › À propos et support. Des icônes ⓘ réexpliquent chaque fonction à tout moment.
+- Carte neuve sans firmware : l'appli le détecte et guide pas à pas l'installation du firmware (avec le
+  conseil de regarder si un firmware custom existe), redémarre la carte toute seule puis lance le tutoriel.
+- Commandes vocales hors ligne, en option : « Chrono pause » pour changer de batterie en entraînement,
+  « Chrono go » pour repartir, « Chrono stop » deux fois pour arrêter. En français ou en anglais selon la
+  langue du téléphone.
+  **Le module vocal n'est ajouté que si tu l'acceptes** (Réglages › Affichage › Commandes vocales) : tant
+  que tu ne l'actives pas, rien n'est téléchargé, aucune autorisation micro n'est demandée et le micro
+  n'est jamais écouté. À l'activation, l'appli télécharge une seule fois le modèle de ta langue (environ
+  42 Mo) et demande l'accès au micro. Tu peux supprimer le modèle à tout moment.
+- Mode Bluetooth pour le boîtier 2 cartes (C5-Zero + XIAO ESP32-S3), sans câble entre le récepteur et le
+  téléphone. **Pas encore testé sur le matériel : à considérer comme expérimental.** Il ne s'active que si
+  la carte XIAO répond ; sinon l'appli reste en USB et explique quoi vérifier.
 
 **Améliorations**
-- Avant chaque mise à jour, une fenêtre affiche les nouveautés de la version (en français ou en anglais selon
-  la langue de l'appli) ; le téléchargement ne démarre que si tu appuies sur « Mettre à jour ».
-- Le chrono continue pendant une session même si tu passes sur une autre appli (musique, YouTube) ou si tu
-  éteins l'écran : une notification « Chrono en cours » s'affiche jusqu'à la fin de la session.
-- Les annonces vocales passent devant la musique : le son des autres applis baisse le temps de chaque phrase
-  (ou se met en pause, au choix).
-- Volume de la voix réglable jusqu'à 300 % pour l'entendre par-dessus la musique.
-- Chronométrage plus fiable si le récepteur redémarre ou si la liaison est coupée : les temps restent justes,
-  et un tour qui ne peut pas être mesuré n'est jamais inventé.
-- Calibration de la gate plus sûre : elle n'est validée que si les réglages détectent vraiment les passages,
-  et elle explique précisément pourquoi elle échoue (signal trop faible, trop bruité, saturé, point incohérent…).
+- Le chrono continue en arrière-plan pendant une session (musique, YouTube, écran éteint), avec une
+  notification « Chrono en cours ».
+- La voix passe devant la musique : le son des autres applis baisse pendant chaque annonce (ou se met en
+  pause, au choix), et le volume de la voix se règle jusqu'à 300 %.
+- Calibration : la première mesure se fait à 2 m de la gate (au lieu de 10 m), mieux adaptée aux petits
+  circuits.
 - Calibration : avant de commencer, une animation montre comment trouver le côté de ton drone qui émet le
-  plus (le drone pivote, la courbe du signal monte et descend), avec ton vrai signal en direct et le meilleur
-  niveau atteint. Pour les 4 coins, une flèche rappelle de tourner ce côté vers le centre de la gate.
-- Calibration adaptée aux petits circuits : la première mesure se fait à 2 m de la gate (au lieu de 10 m),
-  ce qui donne des seuils proches du niveau réel en vol.
-- Historique des sessions mieux protégé : une session abîmée n'est plus jamais effacée, elle est mise de côté
-  et signalée ; une copie de sécurité est gardée en permanence sur le téléphone.
+  plus, avec ton vrai signal en direct. Aux 4 coins, une flèche rappelle de tourner ce côté vers le centre
+  de la gate.
+- Calibration plus sûre : elle n'est validée que si les réglages détectent vraiment les passages, et elle
+  explique pourquoi elle échoue. Quand une gate calibrée est utilisée, ses seuils remplacent l'option
+  sensibilité à l'accueil.
+- Chronométrage plus fiable si le récepteur redémarre ou si la liaison est coupée : un tour qui ne peut pas
+  être mesuré n'est jamais inventé.
+- Historique mieux protégé : une session abîmée est mise de côté et signalée, jamais effacée.
+- Avant chaque mise à jour, une fenêtre affiche les nouveautés ; le téléchargement ne démarre que si tu
+  appuies sur « Mettre à jour ».
 
 **Corrections**
 - Après un redémarrage du récepteur, les passages suivants pouvaient ne plus être comptés.
 - Une calibration pouvait être annoncée réussie alors que le centre de la gate ne déclenchait pas.
-- Une session mal enregistrée pouvait disparaître de l'historique sans prévenir, et une sauvegarde exportée
-  pouvait refuser de se restaurer.
+- Une session mal enregistrée pouvait disparaître de l'historique, et une sauvegarde exportée pouvait
+  refuser de se restaurer.
 
 **À savoir**
-- Si tu as la 1.0 bêta 2 : la mise à jour te sera proposée dans l'appli.
+- Si tu as la 1.0 bêta 2, la mise à jour te sera proposée dans l'appli. Tes pilotes, ton historique et tes
+  réglages sont conservés.
+- L'appli passe d'environ 4 à 11 Mo, car elle contient le moteur de reconnaissance vocale (inactif tant que
+  tu n'actives pas les commandes vocales).
 - Version bêta : merci de signaler tout problème dans les issues GitHub.
 
 ---
 
-*English*: Calibration now shows how to find your quad's strongest side (yaw animation + live signal) and to point it at the gate centre for the corners. Release notes window before each update (download only starts when you tap “Update”). Offline voice commands (option): “Chrono pause”, “Chrono go”, “Chrono stop” (twice). Guided voice tour (9 steps on the real screens) and ⓘ help icons. New compact home screen and a "Competition" theme (your theme and colour are kept). Timing keeps running in the background during a session (music, YouTube, screen off), and voice
-announcements lower the other apps' sound. Bluetooth mode for the 2-board box (beta, not yet tried on hardware). More reliable timing when the
-receiver restarts or the link drops (no invented lap times), safer gate calibration with clear reasons when it
-fails (first measurement now 2 m from the gate instead of 10 m, for small tracks), and a protected session history (damaged sessions are set aside, never deleted).
+*English*: New compact home screen and a "Competition" theme (your theme and colour are kept). Guided voice tour (9 steps on the real screens) with ⓘ help icons. New boards without firmware are detected and you are guided through the firmware install. Optional offline voice commands ("Chrono pause", "Chrono go", "Chrono stop" twice), in French or English depending on your phone language. **The voice module is only added if you turn it on**: until then nothing is downloaded, no microphone permission is asked and the microphone is never used; turning it on downloads your language model once (about 42 MB). Bluetooth mode for the 2-board box: **not yet tested on hardware, experimental**. Timing keeps running in the background (music, YouTube, screen off), the voice ducks other apps and goes up to 300 % volume. Calibration starts 2 m from the gate, shows how to find your quad's strongest side, and only succeeds when the thresholds really detect passes. More reliable timing after receiver restarts, protected session history, and a release notes window before each update. The app grows from about 4 to 11 MB (speech engine, inactive until enabled). Coming from 1.0 beta 2: the update is offered in the app and your data is kept.
