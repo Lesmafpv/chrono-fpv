@@ -105,7 +105,7 @@ class SessionService : Service() {
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
         return b.setSmallIcon(R.drawable.ic_stat_chrono)
             .setContentTitle(if (waiting) title else "Chrono en cours · $title")
-            .setContentText(if (waiting) "Écoute des commandes vocales (10 min au plus)." else "Les tours sont comptés même si tu changes d'appli.")
+            .setContentText(if (waiting) "Écoute des commandes vocales (5 min au plus)." else "Les tours sont comptés même si tu changes d'appli.")
             .setContentIntent(open)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)

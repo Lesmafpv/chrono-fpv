@@ -51,7 +51,7 @@ test("« Chrono reprendre » : nouvelle session après l'arrêt, reprise en paus
   for (const c of ["pause", "go", "stop"]) assert.deepEqual(V.decide(c, after, 0), { act: "none", say: null }, c);
   assert.deepEqual(V.decide("again", { ...fly, paused: true }, 0), { act: "go", say: "resumed" });
   assert.deepEqual(V.decide("again", fly, 0), { act: "none", say: null });
-  assert.ok(V.WAIT_MS >= 5 * 60 * 1000);
+  assert.equal(V.WAIT_MS, 5 * 60 * 1000);
 });
 test("chaque réponse existe en français et en anglais", () => {
   for (const k of Object.keys(V.SAY)) { assert.ok(V.SAY[k].fr); assert.ok(V.SAY[k].en); }

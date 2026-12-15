@@ -16,8 +16,8 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ### Nouvelles fonctionnalités
 - **« Chrono reprendre » / « Chrono restart »** (demande de l'utilisateur : après « Chrono stop » dit deux fois, rien ne
-  permettait de relancer à la voix). Après l'arrêt d'une session (à la voix ou au doigt), l'écoute continue tant que l'écran
-  des résultats est affiché, 10 minutes au plus (`WAIT_MS`), avec un bandeau « Dites « Chrono reprendre » pour relancer une
+  permettait de relancer à la voix). Seulement après un arrêt par « Chrono stop » (arrêt au doigt : écoute coupée tout de suite,
+  relance au doigt), l'écoute continue tant que l'écran des résultats est affiché, 5 minutes au plus (`WAIT_MS`), avec un bandeau « Dites « Chrono reprendre » pour relancer une
   session · écoute encore N min » et un bouton « Arrêter ». La commande fait comme le bouton « Recommencer » (même réglage,
   mêmes pilotes) ; si le départ est refusé (récepteur débranché…), la voix le dit. Pendant une pause, elle reprend (comme
   « go ») ; en plein vol, elle est ignorée. Quitter les résultats coupe l'écoute. L'annonce d'arrêt dit maintenant
@@ -28,8 +28,8 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 - Grammaires Vosk : « chrono reprendre » (FR) et « chronos restart » (EN). Essais synthétiques (voix espeak, sans bruit) :
   FR 15/15 commandes reconnues ; une phrase piège sur 18, « le chrono reprend », est prise pour « chrono reprendre » (elle ne
   peut relancer qu'après un arrêt, pendant l'attente). EN 13/15 (la voix britannique rate « resume » et « restart »).
-- Tests : `voice.test.mjs` (+2), `tests-ui/t69.py` (24 vérifications : relance, pièges, pause, bouton Arrêter, arrêt au
-  doigt, résultats quittés, récepteur débranché, anglais, 320 px), `t65.py` adapté ; t55, t56, t57, t59 relancés : OK.
+- Tests : `voice.test.mjs` (+2), `tests-ui/t69.py` (relance, pièges, pause, bouton Arrêter, arrêt au doigt = pas
+  d'écoute, résultats quittés, récepteur débranché, anglais, 320 px), `t65.py` adapté ; t55, t56, t57, t59 relancés : OK.
 
 ## 1.0 bêta 3 — non publiée (développée sous le nom provisoire « 1.1.1 bêta »)
 

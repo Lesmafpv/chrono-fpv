@@ -8,14 +8,15 @@ Le détail technique est dans `CHANGELOG.md`.
 ## Chrono FPV – Version 1.0 bêta 4 (en préparation, pas encore publiée)
 
 **Nouveau**
-- Commandes vocales : « Chrono reprendre » (en anglais « Chrono restart ») relance une nouvelle session
-  après un arrêt, avec les mêmes réglages. Après l'arrêt, l'appli écoute encore 10 minutes tant que
-  l'écran des résultats est affiché (bouton « Arrêter » pour couper l'écoute plus tôt), même écran éteint.
+- Commandes vocales : après un arrêt par « Chrono stop », « Chrono reprendre » (en anglais « Chrono restart »)
+  relance une nouvelle session avec les mêmes réglages. L'appli écoute encore 5 minutes tant que l'écran des
+  résultats est affiché (bouton « Arrêter » pour couper l'écoute plus tôt), même écran éteint. Après un arrêt
+  au doigt, l'écoute s'arrête tout de suite : la relance se fait au doigt.
   Pendant une pause, « Chrono reprendre » reprend aussi la session, comme « Chrono go ».
 
 ---
 
-*English*: Voice commands: "Chrono restart" starts a new session after a stop, with the same settings. After a stop, the app keeps listening for 10 minutes while the results screen is shown (a "Stop" button ends it sooner), even with the screen off. During a pause, "Chrono restart" also resumes, like "Chrono go".
+*English*: Voice commands: after a stop by "Chrono stop", "Chrono restart" starts a new session with the same settings. The app keeps listening for 5 minutes while the results screen is shown (a "Stop" button ends it sooner), even with the screen off. After a stop by touch, listening ends at once: you restart by touch. During a pause, "Chrono restart" also resumes, like "Chrono go".
 
 ## Chrono FPV – Version 1.0 bêta 3
 

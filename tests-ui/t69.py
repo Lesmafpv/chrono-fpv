@@ -30,7 +30,7 @@ async def main():
         await pg.wait_for_timeout(400)
         check(await E("__mocklog.includes('voicewait:true')") and not await E("__mocklog.slice(-6).includes('voicestop')"),"l'écoute continue (service gardé au premier plan)")
         t=await E("document.getElementById('c5vWait').innerText")
-        check("Chrono reprendre" in t and "10 min" in t,"bandeau sur les résultats : "+t.replace("\n"," "))
+        check("Chrono reprendre" in t and "5 min" in t,"bandeau sur les résultats (5 min) : "+t.replace("\n"," "))
         await pg.screenshot(path="shots/voice_wait.png")
         # pièges et autres commandes : rien
         for w in ["chrono go","chrono pause","chrono stop","reprendre","on reprend"]:
@@ -57,13 +57,26 @@ async def main():
         check(await E("document.getElementById('c5vWait').hidden") and await E("__mocklog.slice(-4).includes('voicestop')"),"« Arrêter » : écoute coupée")
         await E(HEAR,"chrono reprendre"); await pg.wait_for_timeout(1500)
         check(await E("document.getElementById('scrRun').hidden"),"après « Arrêter » : plus de relance vocale")
-        # arrêt au doigt puis relance vocale ; quitter les résultats coupe l'écoute
+        # arrêt au doigt : pas d'écoute, relance au doigt seulement
         await E("document.getElementById('btnAgain').click()"); await pg.wait_for_timeout(2500)
+        nw=await E("__mocklog.filter(x=>x==='voicewait:true').length")
         await E("document.getElementById('btnStop').click()"); await pg.wait_for_timeout(1500)
-        check(await E("!document.getElementById('c5vWait').hidden"),"arrêt au doigt : écoute de « chrono reprendre » aussi")
+        check(await E("document.getElementById('c5vWait').hidden") and await E("__mocklog.filter(x=>x==='voicewait:true').length")==nw and await E("__mocklog.lastIndexOf('voicestop')>__mocklog.lastIndexOf('voicestart')"),"arrêt au doigt : écoute coupée tout de suite, pas de bandeau")
+        await E(HEAR,"chrono reprendre"); await pg.wait_for_timeout(1500)
+        check(await E("document.getElementById('scrRun').hidden"),"arrêt au doigt : « chrono reprendre » ne relance rien")
+        # « chrono stop » en pause : aussi un arrêt vocal ; quitter les résultats coupe l'écoute
+        await E("document.getElementById('btnAgain').click()"); await pg.wait_for_timeout(2500)
+        await E(HEAR,"chrono pause"); await pg.wait_for_timeout(200)
+        await stopByVoice(E,pg); await pg.wait_for_timeout(300)
+        check(await E("!document.getElementById('c5vWait').hidden"),"« chrono stop » depuis la pause : écoute de « chrono reprendre »")
         await E("document.getElementById('btnSetup').click()"); await pg.wait_for_timeout(1500)
         await E(HEAR,"chrono reprendre"); await pg.wait_for_timeout(1500)
         check(await E("document.getElementById('scrRun').hidden") and await E("__mocklog.lastIndexOf('voicestop')>__mocklog.lastIndexOf('voicewait:true')"),"résultats quittés : écoute coupée, plus de relance")
+        # 1er « chrono stop » puis arrêt au doigt : pas d'écoute
+        await E("document.getElementById('btnAgain').click()"); await pg.wait_for_timeout(2500)
+        await E(HEAR,"chrono stop"); await pg.wait_for_timeout(300)
+        await E("document.getElementById('btnStop').click()"); await pg.wait_for_timeout(1500)
+        check(await E("document.getElementById('c5vWait').hidden"),"un seul « chrono stop » puis arrêt au doigt : pas d'écoute")
         # fin des 10 min
         await E("document.getElementById('btnAgain') && document.getElementById('scrResults').hidden || 0")
         check(not pg.errs,"aucune erreur "+str(pg.errs)); await ctx.close()

@@ -63,7 +63,7 @@
     againFail: { fr: "Impossible de relancer la session. Vérifiez le récepteur.", en: "Couldn't start a new session. Check the receiver." },
     noPauseRace: { fr: "La pause n'existe qu'en entraînement.", en: "Pause is for practice only." },
   };
-  var WAIT_MS = 10 * 60 * 1000;   // écoute après l'arrêt, pour « Chrono reprendre »
+  var WAIT_MS = 5 * 60 * 1000;   // écoute après un arrêt vocal (« Chrono stop » deux fois), pour « Chrono reprendre »
   var logic = { parse: parse, decide: decide, SAY: SAY, STOP_CONFIRM_MS: STOP_CONFIRM_MS, WAIT_MS: WAIT_MS };
   if (typeof module === "object" && module.exports) { module.exports = logic; return; }
 
@@ -106,7 +106,7 @@
     if (d.act === "arm") st.stopArmedAt = Date.now();
     if (d.act === "pause" && !(h.c5Pause && h.c5Pause())) return;
     if (d.act === "go" && !(h.c5Unpause && h.c5Unpause())) return;
-    if (d.act === "stop") { st.stopArmedAt = 0; speak(d.say); if (h.c5Stop) h.c5Stop(); return; }
+    if (d.act === "stop") { st.stopArmedAt = 0; st.voiceStopped = true; speak(d.say); if (h.c5Stop) h.c5Stop(); return; }
     if (d.act === "again") {
       if (!(h.c5Again && h.c5Again())) { speak("againFail"); return; }
       speak(d.say);
@@ -178,10 +178,10 @@
     var model = st.downloading ? L("Téléchargement… ", "Downloading… ") + st.progress + " %" : st.installed ? L("installé", "installed") : L("à télécharger (", "to download (") + mb(st.bytes) + L(", une seule fois)", ", once)");
     var fr = st.lang === "fr";
     return '<p class="muted" style="margin:0 0 10px">' + (fr
-        ? L("Pendant une session, dites « Chrono pause » pour changer de batterie (entraînement), « Chrono go » ou « Chrono reprise » pour repartir, et « Chrono stop » deux fois pour arrêter. Ensuite, « Chrono reprendre » relance une nouvelle session (écoute 10 min sur l'écran des résultats). Reconnaissance sur le téléphone, sans Internet.",
-          "During a session, say “Chrono pause” to change batteries (practice), “Chrono go” or “Chrono reprise” to carry on, and “Chrono stop” twice to stop. Then “Chrono reprendre” starts a new session (listening for 10 min on the results screen). Recognition runs on the phone, no internet.")
-        : L("Pendant une session, dites « Chrono pause » pour changer de batterie (entraînement), « Chrono go » ou « Chrono resume » pour repartir, et « Chrono stop » deux fois pour arrêter, en anglais. Ensuite, « Chrono restart » relance une nouvelle session (écoute 10 min sur l'écran des résultats). Reconnaissance sur le téléphone, sans Internet.",
-          "During a session, say “Chrono pause” to change batteries (practice), “Chrono go” or “Chrono resume” to carry on, and “Chrono stop” twice to stop. Then “Chrono restart” starts a new session (listening for 10 min on the results screen). Recognition runs on the phone, no internet.")) + "</p>" +
+        ? L("Pendant une session, dites « Chrono pause » pour changer de batterie (entraînement), « Chrono go » ou « Chrono reprise » pour repartir, et « Chrono stop » deux fois pour arrêter. Après « Chrono stop », « Chrono reprendre » relance une nouvelle session (écoute 5 min sur l'écran des résultats). Reconnaissance sur le téléphone, sans Internet.",
+          "During a session, say “Chrono pause” to change batteries (practice), “Chrono go” or “Chrono reprise” to carry on, and “Chrono stop” twice to stop. After “Chrono stop”, “Chrono reprendre” starts a new session (listening for 5 min on the results screen). Recognition runs on the phone, no internet.")
+        : L("Pendant une session, dites « Chrono pause » pour changer de batterie (entraînement), « Chrono go » ou « Chrono resume » pour repartir, et « Chrono stop » deux fois pour arrêter, en anglais. Après « Chrono stop », « Chrono restart » relance une nouvelle session (écoute 5 min sur l'écran des résultats). Reconnaissance sur le téléphone, sans Internet.",
+          "During a session, say “Chrono pause” to change batteries (practice), “Chrono go” or “Chrono resume” to carry on, and “Chrono stop” twice to stop. After “Chrono stop”, “Chrono restart” starts a new session (listening for 5 min on the results screen). Recognition runs on the phone, no internet.")) + "</p>" +
       '<label class="check"><input type="checkbox" id="c5vOn"' + (cfg.enabled ? " checked" : "") + ">" + L("Activer les commandes vocales", "Turn on voice commands") + "</label>" +
       '<p style="margin:10px 0 6px;color:var(--soft)">' + L("Langue reconnue", "Recognised language") + "</p>" +
       '<div class="seg" id="c5vLang"><button data-v="fr" class="' + (fr ? "on" : "") + '">Français</button><button data-v="en" class="' + (fr ? "" : "on") + '">English</button></div>' +
@@ -257,13 +257,15 @@
   }
 
   // Session : écoute pendant la course seulement (option activée).
-  // Après l'arrêt : écoute « Chrono reprendre » tant que les résultats sont affichés (10 min au plus).
+  // Après un arrêt vocal seulement (« Chrono stop » deux fois) : écoute « Chrono reprendre » tant que les
+  // résultats sont affichés (5 min au plus). Arrêt au doigt : l'écoute s'arrête tout de suite.
   function init() {
     var run = $("scrRun");
     if (run) new MutationObserver(function () {
-      if (!run.hidden) { st.stopArmedAt = 0; endWait(true); if (cfg.enabled) startListen(); renderRun(); }
+      if (!run.hidden) { st.stopArmedAt = 0; st.voiceStopped = false; endWait(true); if (cfg.enabled) startListen(); renderRun(); }
       else setTimeout(function () {
-        if (run.hidden && resultsShown() && cfg.enabled) startWait();
+        var byVoice = st.voiceStopped; st.voiceStopped = false;
+        if (byVoice && run.hidden && resultsShown() && cfg.enabled) startWait();
         else if (!st.testing) stopListen();
       }, 0);
     }).observe(run, { attributes: true, attributeFilter: ["hidden"] });
