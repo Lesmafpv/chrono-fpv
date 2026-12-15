@@ -17,7 +17,7 @@ import java.net.Socket
 class EspRomFlasherTest {
     private val sim = File("../tools/romsim.py")   // dossier de travail des tests = app/
     private val assets = File("src/main/assets/firmwares")
-    private val bp2 = File(assets, "fpvgate-c5mk-1.3.0-bp3-c5zero")
+    private val bp2 = File(assets, "fpvgate-c5mk-1.3.1-bp4-c5zero")
     private val xiao = File(assets, "xiao-s3-pont-ble-complet.bin")
     private val bp2Parts = listOf("bootloader.bin" to 0x2000, "partitions.bin" to 0x8000, "ota_data_initial.bin" to 0xF000, "firmware.bin" to 0x20000)
 

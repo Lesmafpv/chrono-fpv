@@ -1,26 +1,26 @@
 [
  {
-  "file": "fpvgate-c5mk-1.3.0-bp3-c5zero",
-  "version": "1.3.0-bp3",
-  "fr": "FPVGate C5MK modifié · Waveshare C5-Zero",
-  "en": "Modified FPVGate C5MK · Waveshare C5-Zero",
-  "dfr": "FPVGate C5MK 1.3.0 modifié : OSD par le boîtier 2 cartes (commande « bp »), choix d'antenne intégrée / IPEX, et connexion Bluetooth par la XIAO. Garde les réglages enregistrés.",
-  "den": "Modified FPVGate C5MK 1.3.0: OSD through the 2-board box (“bp” command), built-in / IPEX antenna choice, and Bluetooth connection through the XIAO. Keeps saved settings.",
+  "file": "fpvgate-c5mk-1.3.1-bp4-c5zero",
+  "version": "1.3.1-bp4",
+  "fr": "FPVGate C5MK modifié (Bluetooth) · Waveshare C5-Zero",
+  "en": "Modified FPVGate C5MK (Bluetooth) · Waveshare C5-Zero",
+  "dfr": "FPVGate C5MK 1.3.1 + connexion Bluetooth par la XIAO (boîtier 2 cartes). Pour l'OSD et le choix d'antenne seuls, la 1.3.1 officielle suffit. Garde les réglages enregistrés.",
+  "den": "FPVGate C5MK 1.3.1 + Bluetooth connection through the XIAO (2-board box). For the OSD and antenna choice alone, the official 1.3.1 is enough. Keeps saved settings.",
   "parts": [
    {
-    "file": "fpvgate-c5mk-1.3.0-bp3-c5zero/bootloader.bin",
+    "file": "fpvgate-c5mk-1.3.1-bp4-c5zero/bootloader.bin",
     "offset": "0x2000"
    },
    {
-    "file": "fpvgate-c5mk-1.3.0-bp3-c5zero/partitions.bin",
+    "file": "fpvgate-c5mk-1.3.1-bp4-c5zero/partitions.bin",
     "offset": "0x8000"
    },
    {
-    "file": "fpvgate-c5mk-1.3.0-bp3-c5zero/ota_data_initial.bin",
+    "file": "fpvgate-c5mk-1.3.1-bp4-c5zero/ota_data_initial.bin",
     "offset": "0xF000"
    },
    {
-    "file": "fpvgate-c5mk-1.3.0-bp3-c5zero/firmware.bin",
+    "file": "fpvgate-c5mk-1.3.1-bp4-c5zero/firmware.bin",
     "offset": "0x20000"
    }
   ]

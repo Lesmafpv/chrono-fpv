@@ -84,7 +84,7 @@
     return '<div class="msg" id="c5fCustomTip" style="margin:0 0 10px;font-size:14px;line-height:1.45;border-color:var(--accent)">' +
       "<b>" + L("Conseil : vérifiez s'il existe un firmware modifié (« custom ») pour votre carte.", "Tip: check whether a modified (“custom”) firmware exists for your board.") + "</b> " +
       L("Il comporte souvent des ajouts absents de la version officielle.", "It often adds features the official version doesn't have.") +
-      (mods.length ? " " + L("Ici, « ", "Here, “") + esc(L(mods[0].fr, mods[0].en)) + L(" » ajoute l'OSD dans les lunettes, le choix d'antenne intégrée / IPEX et la connexion Bluetooth.", "” adds the OSD in the goggles, the built-in / IPEX antenna choice and the Bluetooth connection.") : "") +
+      (mods.length ? " " + L("Ici, « ", "Here, “") + esc(L(mods[0].fr, mods[0].en)) + L(" » ajoute la connexion Bluetooth par le boîtier 2 cartes. L'OSD dans les lunettes et le choix d'antenne sont déjà dans la version officielle depuis la 1.3.1.", "” adds the Bluetooth connection through the 2-board box. The OSD in the goggles and the antenna choice are already in the official version since 1.3.1.") : "") +
       "</div>";
   }
 

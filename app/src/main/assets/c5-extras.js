@@ -1792,7 +1792,7 @@
     return s.toFixed(dec);
   }
   // ---- Boîtier 2 cartes : la C5 relaie l'OSD vers une XIAO ESP32-S3 (pont ESP-NOW) -----------
-  // Le téléphone envoie à la C5 (USB) des lignes « bp <hex> » ; la C5 (C5MK 1.3.0-bp3) écrit
+  // Le téléphone envoie à la C5 (USB) des lignes « bp <hex> » ; la C5 (C5MK 1.3.1 et plus) écrit
   // ces octets sur son UART de lien ; la XIAO (pont elrs-espnow-bridge) les émet en ESP-NOW
   // vers le backpack ELRS des lunettes HDZero, en se faisant passer pour l'UID de la bind phrase.
   function L(fr, en) { return window.C5LANG === "en" ? en : fr; }
@@ -1937,7 +1937,7 @@
     var uid = bx.uid ? Array.from(bx.uid).map(function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join(":") : "-";
     return head + ({
       unknown: L("vérification du relais de la C5…", "checking the C5 relay…"),
-      old: L("la C5 n'a pas le firmware 1.3.0-bp3 (commande bp inconnue) : voir la notice", "the C5 lacks firmware 1.3.0-bp3 (unknown command bp): see the guide"),
+      old: L("firmware de la C5 trop ancien (commande bp inconnue) : 1.3.1 ou plus récent, voir la notice", "the C5's firmware is too old (unknown command bp): 1.3.1 or newer, see the guide"),
       busy: L("C5 pilotée par un S3 FPVGate : relais indisponible", "C5 driven by an FPVGate S3: relay unavailable"),
       ready: L("relais C5 prêt · " + bx.relayed + " octets envoyés à la XIAO", "C5 relay ready · " + bx.relayed + " bytes sent to the XIAO"),
     }[bx.relay] || bx.relay) + L(" · UID lunettes ", " · goggles UID ") + uid;
@@ -2021,7 +2021,7 @@
       ])) +
       st(2, L("Firmwares (avant le câblage)", "Firmware (before wiring)"),
         li([
-          L("<b>C5</b> : FPVGate C5MK modifié <b>1.3.0-bp3</b> (dans l'appli : « FPVGate C5MK modifié · Waveshare C5-Zero »). Il ajoute la commande « bp » qui relaie l'OSD vers la XIAO.", "<b>C5</b>: modified FPVGate C5MK <b>1.3.0-bp3</b> (in the app: “Modified FPVGate C5MK · Waveshare C5-Zero”). It adds the “bp” command that passes the OSD on to the XIAO."),
+          L("<b>C5</b> : pour l'OSD seul, FPVGate C5MK <b>1.3.1</b> officiel ou plus récent (commande « bp » qui relaie l'OSD vers la XIAO). Pour le Bluetooth, le modifié <b>1.3.1-bp4</b> (dans l'appli : « FPVGate C5MK modifié (Bluetooth) · Waveshare C5-Zero »).", "<b>C5</b>: for the OSD alone, the official FPVGate C5MK <b>1.3.1</b> or newer (“bp” command that passes the OSD on to the XIAO). For Bluetooth, the modified <b>1.3.1-bp4</b> (in the app: “Modified FPVGate C5MK (Bluetooth) · Waveshare C5-Zero”)."),
           L("<b>XIAO S3</b> : pont OSD + Bluetooth (fichier <code>xiao-s3-pont-ble-complet.bin</code>).", "<b>XIAO S3</b>: OSD + Bluetooth bridge (file <code>xiao-s3-pont-ble-complet.bin</code>)."),
           L("Flasher chaque carte seule, depuis l'appli (Réglages › Matériel et firmware › <b>Mettre à jour un firmware</b>) ou depuis un ordinateur avec un flasheur web ESP, à l'adresse <b>0x0</b>. Pour la XIAO : débrancher la C5 du téléphone, puis brancher la XIAO seule. Si la carte n'est pas détectée : maintenir BOOT en branchant l'USB.", "Flash each board on its own, from the app (Settings › Hardware and firmware › <b>Update a firmware</b>) or from a computer with an ESP web flasher, at address <b>0x0</b>. For the XIAO: unplug the C5 from the phone, then plug in the XIAO alone. If the board isn't found, hold BOOT while plugging in USB."),
         ])) +
@@ -2053,7 +2053,7 @@
         L("« Tester l'OSD » : la LED orange de la XIAO clignote et « FPVGATE OSD OK » s'affiche dans les lunettes.", "“Test the OSD”: the XIAO's orange LED blinks and “FPVGATE OSD OK” shows in the goggles."),
       ]) + '<button id="c5xNtCheck" style="width:100%;margin-top:6px">' + L("Vérifier la C5 maintenant", "Check the C5 now") + '</button><p class="muted" id="c5xNtOut" style="margin-top:6px"></p>') +
       st(8, L("Dépannage", "Troubleshooting"), li([
-        L("« commande bp inconnue » : la C5 n'a pas le firmware 1.3.0-bp3.", "“unknown command bp”: the C5 lacks firmware 1.3.0-bp3."),
+        L("« commande bp inconnue » : le firmware de la C5 est antérieur à la 1.3.1.", "“unknown command bp”: the C5's firmware is older than 1.3.1."),
         L("La LED de la XIAO ne clignote pas : fil C5 5 → XIAO D7 absent ou inversé, masse non reliée, ou XIAO non flashée.", "The XIAO's LED doesn't blink: C5 5 → XIAO D7 wire missing or swapped, no ground, or XIAO not flashed."),
         L("La LED clignote mais rien dans les lunettes : bind phrase différente, backpack désactivé, ou ligne OSD hors écran (essaie 13).", "The LED blinks but nothing in the goggles: different bind phrase, backpack off, or OSD row off screen (try 13)."),
       ]) + p(L("Toujours bloqué ? ", "Still stuck? ") + '<a href="' + supportHref() + '">' + L("Contacte le support", "Contact support") + "</a> (" + SUPPORT_MAIL + ").")) +
@@ -2070,7 +2070,7 @@
         var con = hooks.c5Connected && hooks.c5Connected();
         out.textContent = !con ? L("Récepteur C5 non connecté.", "C5 receiver not connected.")
           : bx.relay === "ready" ? L("C5 OK : relais prêt (firmware modifié).", "C5 OK: relay ready (modified firmware).")
-          : bx.relay === "old" ? L("Cette C5 n'a pas le firmware 1.3.0-bp3 : à flasher (étape 2).", "This C5 lacks firmware 1.3.0-bp3: flash it (step 2).")
+          : bx.relay === "old" ? L("Le firmware de cette C5 est trop ancien : installe la 1.3.1 ou plus récente (étape 2).", "This C5's firmware is too old: install 1.3.1 or newer (step 2).")
           : bx.relay === "busy" ? L("C5 occupée par un S3 FPVGate.", "C5 busy with an FPVGate S3.")
           : L("Pas de réponse de la C5.", "No answer from the C5.");
       }, 900);
@@ -2120,7 +2120,7 @@
     return open.length > 0;
   }
 
-  // ---- Antenne de la C5-Zero (firmware modifié 1.3.0-bp3 : commande « ant int|ext », GPIO26) ---------
+  // ---- Antenne de la C5-Zero (FPVGate C5MK 1.3.1 et plus : commande « ant int|ext », GPIO26) ---------
   var ant = { state: "unknown", hooked: false, wasCon: false, asked: 0 };
   function antHook() {
     if (ant.hooked || !hooks.c5OnText) return;
@@ -2149,7 +2149,7 @@
     if (!el) return;
     var con = hooks.c5Connected && hooks.c5Connected();
     el.textContent = !con ? L("Récepteur non connecté : le choix sera envoyé à la prochaine connexion.", "Receiver not connected: the choice will be sent on the next connection.")
-      : ant.state === "old" ? L("Ce firmware ne gère pas le choix d'antenne (antenne intégrée). Flashe « FPVGate C5MK modifié » 1.3.0-bp3 dans « Mettre à jour un firmware ».", "This firmware can't switch antennas (built-in antenna). Flash “Modified FPVGate C5MK” 1.3.0-bp3 in “Update a firmware”.")
+      : ant.state === "old" ? L("Ce firmware ne gère pas le choix d'antenne (antenne intégrée). Installe FPVGate C5MK 1.3.1 ou plus récent dans « Mettre à jour un firmware ».", "This firmware can't switch antennas (built-in antenna). Install FPVGate C5MK 1.3.1 or newer in “Update a firmware”.")
       : ant.state === "ext" ? L("La C5 utilise l'antenne externe (prise IPEX).", "The C5 is using the external antenna (IPEX socket).")
       : ant.state === "int" ? L("La C5 utilise l'antenne intégrée.", "The C5 is using the built-in antenna.")
       : L("Lecture du réglage de la C5…", "Reading the C5's setting…");
@@ -2323,8 +2323,8 @@
           (i.recIn && i.recOut ? (i.recOut >= i.recIn ? L("toutes", "all") : L("1 sur ", "1 in ") + Math.round(i.recIn / i.recOut)) : "–") + " · " + (i.rate === "auto" ? L("débit auto", "auto rate") : i.rate === "all" ? L("toutes", "all") : i.rate + " Hz") +
           (i.drops ? " · " + i.drops + L(" perdues", " lost") : "") + "</b></div>" : "") +
         "</div>" +
-        muted(L("Boîtier 2 cartes alimenté par une batterie : la XIAO ESP32-S3 relie la C5 au téléphone en Bluetooth et envoie l'OSD aux lunettes. Il faut les firmwares « FPVGate C5MK modifié 1.3.0-bp3 » sur la C5 et « Pont XIAO S3 (OSD + Bluetooth) » sur la XIAO, et le 4e fil (XIAO D6 → C5 4).",
-          "2-board box on a power bank: the XIAO ESP32-S3 links the C5 to the phone over Bluetooth and sends the OSD to the goggles. It needs the “Modified FPVGate C5MK 1.3.0-bp3” firmware on the C5, “XIAO S3 bridge (OSD + Bluetooth)” on the XIAO, and the 4th wire (XIAO D6 → C5 4)."), 8) +
+        muted(L("Boîtier 2 cartes alimenté par une batterie : la XIAO ESP32-S3 relie la C5 au téléphone en Bluetooth et envoie l'OSD aux lunettes. Il faut les firmwares « FPVGate C5MK modifié (Bluetooth) » 1.3.1-bp4 sur la C5 et « Pont XIAO S3 (OSD + Bluetooth) » sur la XIAO, et le 4e fil (XIAO D6 → C5 4).",
+          "2-board box on a power bank: the XIAO ESP32-S3 links the C5 to the phone over Bluetooth and sends the OSD to the goggles. It needs the “Modified FPVGate C5MK (Bluetooth)” 1.3.1-bp4 firmware on the C5, “XIAO S3 bridge (OSD + Bluetooth)” on the XIAO, and the 4th wire (XIAO D6 → C5 4)."), 8) +
         muted(L("Les mesures sont horodatées par la C5 : le délai du Bluetooth ne décale pas les temps. Pour ménager la liaison, le boîtier envoie 100 à 200 mesures par seconde au lieu de 1000, en gardant chaque pic de passage (précision de quelques millisecondes). La mise à jour du firmware de la C5 se fait toujours en USB.",
           "Readings are timestamped by the C5: the Bluetooth delay doesn't shift the times. To spare the link, the box sends 100 to 200 readings per second instead of 1000, keeping every pass peak (accurate to a few milliseconds). Updating the C5's firmware is still done over USB."), 6) +
         (box && box.addr ? '<button class="ghost" id="c5xBleForget" style="width:100%;margin-top:10px">' + L("Oublier ce boîtier", "Forget this box") + "</button>" : "");
@@ -2862,7 +2862,7 @@
         osdPilotSeg() +
         '<button id="c5xOsdTest" style="width:100%;margin-top:10px">Tester l\'OSD</button>' +
         '<p class="muted" id="c5xOsdStat" style="margin-top:8px"></p>' +
-        '<p class="muted" style="margin-top:6px">' + L("Boîtier 2 cartes : la C5 (firmware 1.3.0-bp3) relaie l'OSD par un fil vers la XIAO ESP32-S3, qui l'envoie au backpack des lunettes. Le chrono est mis à jour 5 fois par seconde ; à chaque passage, le temps exact s'affiche 3 secondes. Montage et firmwares : onglet « Notice de montage ».", "2-board box: the C5 (firmware 1.3.0-bp3) passes the OSD over a wire to the XIAO ESP32-S3, which sends it to the goggles' backpack. The timer updates 5 times per second; at each pass the exact time shows for 3 seconds. Assembly and firmware: “Assembly guide” tab.") + '</p>')) + '</div>';
+        '<p class="muted" style="margin-top:6px">' + L("Boîtier 2 cartes : la C5 (firmware 1.3.1 ou plus récent) relaie l'OSD par un fil vers la XIAO ESP32-S3, qui l'envoie au backpack des lunettes. Le chrono est mis à jour 5 fois par seconde ; à chaque passage, le temps exact s'affiche 3 secondes. Montage et firmwares : onglet « Notice de montage ».", "2-board box: the C5 (firmware 1.3.1 or newer) passes the OSD over a wire to the XIAO ESP32-S3, which sends it to the goggles' backpack. The timer updates 5 times per second; at each pass the exact time shows for 3 seconds. Assembly and firmware: “Assembly guide” tab.") + '</p>')) + '</div>';
       case "hw": return sec(L("Connexion au récepteur", "Receiver connection"), linkSectionHtml()) +
         sec(L("Récepteur connecté", "Connected receiver"), '<div id="c5xRxInfo" class="c5x-kvs"></div>' +
           '<button id="c5xDiag" style="width:100%;margin-top:12px">Diagnostic USB</button>' +
@@ -2873,7 +2873,7 @@
           '<p id="c5xAntWarn" class="c5x-betanote"' + (prefs.ant === "ext" ? "" : " hidden") + '><b>' + L("💡 Petit circuit et petites gates (type RaceGOW)", "💡 Small track and small gates (RaceGOW type)") + "</b><br>" +
             L("Laisse la prise IPEX sans antenne et règle la sensibilité sur Moyenne : ça devrait bien fonctionner. Sans antenne, la C5 capte moins loin et ne détecte le drone qu'au passage de la gate. Aucun risque pour la carte : elle ne fait que recevoir, elle ne chauffe donc pas plus sans antenne. Pour un grand circuit, branche une antenne 5,8 GHz sur la prise IPEX-1.",
               "Leave the IPEX socket without an antenna and set the sensitivity to Medium: it should work well. Without an antenna, the C5 picks up a shorter range and only detects the quad as it goes through the gate. No risk for the board: it only receives, so it doesn't run any hotter without an antenna. For a large track, plug a 5.8 GHz antenna into the IPEX-1 socket.") + '</p>' +
-          '<p class="muted" style="margin-top:6px">' + L("Waveshare C5-Zero uniquement, avec le firmware modifié 1.3.0-bp3. Le choix est gardé dans la C5.", "Waveshare C5-Zero only, with the modified 1.3.0-bp3 firmware. The choice is kept in the C5.") + '</p>') +
+          '<p class="muted" style="margin-top:6px">' + L("Waveshare C5-Zero uniquement, avec FPVGate C5MK 1.3.1 ou plus récent. Le choix est gardé dans la C5.", "Waveshare C5-Zero only, with FPVGate C5MK 1.3.1 or newer. The choice is kept in the C5.") + '</p>') +
         sec("Firmware", '<button class="primary" id="c5xFlashOpen" style="width:100%">' + L("Mettre à jour un firmware", "Update a firmware") + '</button>' +
           '<p class="muted" style="margin-top:8px">' + L("Firmware officiel FPVGate C5MK (toujours la dernière version, téléchargée depuis fpvgate.xyz puis gardée dans le téléphone), firmwares du boîtier 2 cartes ou fichier .bin au choix, écrit dans une carte branchée en USB, sans ordinateur.", "Official FPVGate C5MK firmware (always the latest version, downloaded from fpvgate.xyz then kept on the phone), 2-board box firmware or any .bin file, written to a board plugged in over USB, no computer needed.") + '</p>' +
           '<p class="muted" style="margin-top:6px">' + L("Le modèle de carte se choisit dans la liste du flasheur ; l'appli vérifie la puce avant d'écrire.", "The board model is picked in the flasher's list; the app checks the chip before writing.") + "</p>" +
@@ -2884,7 +2884,7 @@
           linkBtn("https://fpvgate.xyz/firmware-api-key", L("Demander une clé gratuite (fpvgate.xyz) ↗", "Request a free key (fpvgate.xyz) ↗")) +
           linkBtn("https://github.com/LouisHitchcock/FPVGateC5MK", L("FPVGate C5MK sur GitHub (Louis Hitchcock) ↗", "FPVGate C5MK on GitHub (Louis Hitchcock) ↗"))) +
         sec(L("Matériel compatible", "Compatible hardware"), '<ul class="c5x-hwl">' +
-          "<li><b>Waveshare ESP32-C5-Zero</b> — " + L("récepteur, antenne intégrée ou IPEX (firmware 1.3.0-bp3)", "receiver, built-in or IPEX antenna (firmware 1.3.0-bp3)") + "</li>" +
+          "<li><b>Waveshare ESP32-C5-Zero</b> — " + L("récepteur, antenne intégrée ou IPEX (firmware 1.3.1 ou plus récent)", "receiver, built-in or IPEX antenna (firmware 1.3.1 or newer)") + "</li>" +
           "<li><b>Seeed XIAO ESP32-C5</b> — " + L("récepteur", "receiver") + "</li>" +
           "<li><b>C5MK AIO</b> — " + L("récepteur", "receiver") + "</li>" +
           "<li><b>Seeed XIAO ESP32-S3</b> — " + L("pont OSD du boîtier 2 cartes (ESP-NOW vers le backpack ELRS des lunettes)", "OSD bridge of the 2-board box (ESP-NOW to the goggles' ELRS backpack)") + "</li></ul>" +

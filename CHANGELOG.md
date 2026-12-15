@@ -22,6 +22,18 @@ Les dates des versions anciennes sont celles des commits du dépôt.
   mêmes pilotes) ; si le départ est refusé (récepteur débranché…), la voix le dit. Pendant une pause, elle reprend (comme
   « go ») ; en plein vol, elle est ignorée. Quitter les résultats coupe l'écoute. L'annonce d'arrêt dit maintenant
   « Session arrêtée. Dites chrono reprendre pour en relancer une. »
+- **Firmware C5 1.3.1-bp4** (demande de l'utilisateur, après analyse de la 1.3.1 de Louis Hitchcock). La 1.3.1 officielle
+  intègre nos commandes `bp` et `ant` (durcies : `bp err hex`, `ant err save`), des compteurs d'erreurs UART, un compteur
+  `heard` dans les lignes S, des mises à jour par la gate qui reviennent en arrière si l'hôte ne confirme pas, la libération
+  des anciennes broches TX après une mise à jour, les commandes `I` (numéro de série) et `H` (santé), et une variante
+  C5-Zero sur GPIO11/12. Protocole USB de l'appli et filtre de détection inchangés. Notre « link UART host » (Bluetooth) a
+  été reporté sur la 1.3.1 (3 conflits additifs dans `node.cpp`, résolus en gardant les deux) : tests PC du dépôt OK
+  (dont 7 scénarios UART host), image C5-Zero compilée (pioarduino 55.03.35 / ESP-IDF 5.5.1 ; PlatformIO Core 6.1.18,
+  la 6.2 casse le build avec SCons 4.11), marge SRAM 1 568 octets (officielle 2 528). Branche locale `c5-131-bp` du dépôt
+  firmware, non poussée. Dans l'appli : `firmwares/fpvgate-c5mk-1.3.1-bp4-c5zero/` remplace le bp3, libellé « FPVGate C5MK
+  modifié (Bluetooth) », patch source `c5mk-1.3.1-bp4.patch`. La 1.3.1 officielle arrive par l'API fpvgate.xyz (déjà
+  « dernière »). Textes corrigés : conseil « firmware custom », tutoriel firmware (le firmware officiel se télécharge une
+  fois), notices OSD / antenne / Bluetooth (« 1.3.1 ou plus récent »). Non testé sur le matériel.
 - **Tutoriel des commandes vocales** (demande de l'utilisateur) : 6 étapes lues à voix haute (`VOICE_STEPS`, même
   lecteur que le tutoriel principal), lancées à la fin de l'installation du modèle et rejouables (« Comment ça marche ?
   (tutoriel) » dans la section). Contenu : mot d'appel « Chrono » + ordre, écoute seulement en session ; pause et reprise ;

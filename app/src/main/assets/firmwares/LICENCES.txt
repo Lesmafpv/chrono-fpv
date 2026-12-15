@@ -6,12 +6,12 @@ Firmwares OFFICIELS FPVGate C5MK : ils ne sont PAS dans l'APK (demande de Louis 
   vérifie l'empreinte SHA-256 de chaque fichier avant l'écriture et les garde dans le téléphone
   pour reflasher hors ligne. (c) Louis Hitchcock, licence CC BY-NC-SA 4.0 - usage non commercial.
 
-fpvgate-c5mk-1.3.0-bp3-c5zero/ (bootloader 0x2000, partitions 0x8000, ota_data 0xf000, firmware 0x20000)
-  FPVGate C5MK 1.3.0 modifié : commandes « bp » (relais OSD vers la XIAO), « ant » (antenne GPIO26)
-  et « link UART host » (connexion Bluetooth par la XIAO).
+fpvgate-c5mk-1.3.1-bp4-c5zero/ (bootloader 0x2000, partitions 0x8000, ota_data 0xf000, firmware 0x20000)
+  FPVGate C5MK 1.3.1 modifié : ajoute le « link UART host » (connexion Bluetooth par la XIAO).
+  Les commandes « bp » (relais OSD) et « ant » (antenne GPIO26) sont dans la 1.3.1 officielle.
   Entièrement compilé depuis les sources (bootloader, partitions, ota_data et firmware).
   (c) Louis Hitchcock, CC BY-NC-SA 4.0 ; modifications sous la même licence.
-  Source des modifications : c5mk-1.3.0-bp3.patch dans le dossier, à appliquer sur le dépôt de Louis.
+  Source des modifications : c5mk-1.3.1-bp4.patch dans le dossier, à appliquer sur le tag v1.3.1 du dépôt de Louis.
   Contient aussi ESP-IDF (Apache-2.0) et FreeRTOS (MIT), voir docs/LICENSING.md du dépôt.
 
 Le fichier suivant s'écrit à l'adresse 0x0 :

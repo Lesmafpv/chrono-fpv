@@ -62,7 +62,7 @@ Journal des évolutions : [CHANGELOG.md](CHANGELOG.md) · notes de la prochaine 
 
 Boîtier 2 cartes sans câble : la Seeed Studio XIAO ESP32-S3 relie le récepteur C5 au téléphone en Bluetooth Low Energy et continue d'envoyer l'OSD aux lunettes HDZero.
 
-- **C5** : FPVGate C5MK modifié `1.3.0-bp3` (ajoute le « link UART host » : lignes `~` sur l'UART du lien, trames renvoyées sur l'UART).
+- **C5** : FPVGate C5MK modifié `1.3.1-bp4` (1.3.1 officielle + « link UART host » : lignes `~` sur l'UART du lien, trames renvoyées sur l'UART). Pour l'OSD et le choix d'antenne seuls, la 1.3.1 officielle suffit.
 - **XIAO S3** : pont OSD + Bluetooth (`xiao-s3-pont-ble-complet.bin`, GPL-3.0, sources dans l'appli).
 - **Câblage** : les 4 fils du boîtier, le 4e (XIAO D6 → C5 4) porte les commandes du téléphone. Alimentation par batterie USB sur la prise USB-C de la C5.
 - **Appli** : *Réglages › Matériel › Connexion au récepteur › Bluetooth*, ou le choix sous « Connecter ».
@@ -146,7 +146,7 @@ Only the list of versions is read from GitHub; the timer itself still works with
 
 ## Bluetooth mode (1.1 beta, in testing)
 
-Cable-free 2-board box: the Seeed Studio XIAO ESP32-S3 links the C5 receiver to the phone over Bluetooth Low Energy and still sends the OSD to the HDZero goggles. C5: modified FPVGate C5MK `1.3.0-bp3` (link UART host). XIAO: OSD + Bluetooth bridge (`xiao-s3-pont-ble-complet.bin`, GPL-3.0). The 4th wire (XIAO D6 → C5 4) carries the phone's commands; power from a USB power bank on the C5's USB-C. In the app: *Settings › Hardware › Receiver connection › Bluetooth*. Readings stay timestamped by the C5; the box sends 100-200 per second (instead of 1000), keeping every pass peak. Flashing the C5 is still done over USB.
+Cable-free 2-board box: the Seeed Studio XIAO ESP32-S3 links the C5 receiver to the phone over Bluetooth Low Energy and still sends the OSD to the HDZero goggles. C5: modified FPVGate C5MK `1.3.1-bp4` (official 1.3.1 + link UART host; the official 1.3.1 alone covers the OSD and antenna choice). XIAO: OSD + Bluetooth bridge (`xiao-s3-pont-ble-complet.bin`, GPL-3.0). The 4th wire (XIAO D6 → C5 4) carries the phone's commands; power from a USB power bank on the C5's USB-C. In the app: *Settings › Hardware › Receiver connection › Bluetooth*. Readings stay timestamped by the C5; the box sends 100-200 per second (instead of 1000), keeping every pass peak. Flashing the C5 is still done over USB.
 
 ## Build from source
 

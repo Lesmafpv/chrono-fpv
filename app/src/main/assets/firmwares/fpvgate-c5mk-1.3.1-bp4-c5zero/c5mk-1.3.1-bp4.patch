@@ -1,46 +1,18 @@
-diff --git a/docs/SCAN_ENGINE.md b/docs/SCAN_ENGINE.md
-index 32c71fc..bdd55f5 100644
---- a/docs/SCAN_ENGINE.md
-+++ b/docs/SCAN_ENGINE.md
-@@ -94,6 +94,8 @@ Over the C5's native USB: `tools/mp.py --port <port> cmd "..."`, or
- |---|---|
- | General | `status`, `regs`, `scan on/off`, `pilots rb` or `pilots <MHz,...>`, `gain N`, `offset MHz`, `n N`, `settle us`, `alpha A`, `tune pll/full`, `dump direct/stock`, `bw 0/1` |
- | Checks | `timer` (hop, capture and meter timings), `cmp [count]` (stock against direct captures), `capture MHz [n]` (raw capture to the host), `sramtest` |
-+| Antenna (`c5zero` only) | `ant` (current antenna), `ant int` / `ant ext` (ceramic antenna or IPEX-1 connector through the board's RF switch on GPIO26; saved in NVS, ceramic by default) |
-+| Link relay | `bp` (relay state and bytes sent), `bp <hex>` (write the bytes to the link UART TX, up to 77 per line, silent on success; refused with `bp err busy` while an FPVGate S3 has the link) |
- | Node | `node` (state and counters, including `scan mask`, `cycles`, `aborted`), `node on/off`, `node echo on/off` (copy the node's UART output to USB), `node map lo hi`, `node alpha A`, `node cmd <F,...;G,...;P,...;Q>` (inject commands as if from the host) |
- | Scan mode | `noden N` (samples per capture, default 256), `nodeskip 0-3` (hop skip mask, default 3), `nodeprof` (per-visit timing since the last call) |
- | RF research | `hopprof MHz [jump] [skip]`, `hopspikes MHz [count] [how]`, `bandshape MHz` (see RF_RESEARCH.md) |
-diff --git a/multipilot/platformio.ini b/multipilot/platformio.ini
-index 2cb9ac1..df11bfc 100644
---- a/multipilot/platformio.ini
-+++ b/multipilot/platformio.ini
-@@ -16,7 +16,7 @@ extra_configs = platformio_local*.ini
- 
- [env:c5zero]
- board_build.cmake_extra_args =
--    -DC5MK_VERSION=1.3.0
-+    -DC5MK_VERSION=1.3.0-bp3
-     -DC5_RH_MEDIAN_MS=95
- ; Pinned to 55.03.35 (ESP-IDF 5.5.1), the release the radio code was measured
- ; on, rather than whatever "stable" points to next. Suggested by RaceFPV.
-diff --git a/multipilot/src/CMakeLists.txt b/multipilot/src/CMakeLists.txt
-index 2c9ffed..938c6af 100644
---- a/multipilot/src/CMakeLists.txt
-+++ b/multipilot/src/CMakeLists.txt
-@@ -12,6 +12,12 @@ foreach(pin NODE_UART_TX_PIN NODE_UART_RX_PIN C5_RH_MEDIAN_MS)
-     endif()
- endforeach()
- 
-+# Waveshare C5-Zero: RF switch between the ceramic antenna and the IPEX-1
-+# connector on GPIO26 ("ant" console command).
-+if(NODE_BOARD STREQUAL "c5zero")
-+    target_compile_definitions(${COMPONENT_LIB} PRIVATE C5ZERO_ANT=1)
-+endif()
-+
- if(NODE_BOARD STREQUAL "xiaoc5" OR NODE_BOARD STREQUAL "c5mkaio")
-     target_compile_definitions(${COMPONENT_LIB} PRIVATE STATUS_LED_XIAO=1)
- endif()
+From 440f0caf955c1ebece68b7fbd5e604d700da3a38 Mon Sep 17 00:00:00 2001
+From: Mathieu <LesmaFPV88@gmail.com>
+Date: Sun, 13 Dec 2026 21:07:59 +0100
+Subject: [PATCH] Link UART host for a Bluetooth bridge: '~' console lines from
+ the UART, frames mirrored back
+
+---
+ multipilot/src/link.cpp           | 48 +++++++++++++++++++---
+ multipilot/src/link.h             | 10 +++++
+ multipilot/src/node.cpp           | 43 ++++++++++++++++++++
+ multipilot/test/stubs/esp_timer.h |  5 +++
+ multipilot/test/test_link.cpp     | 66 +++++++++++++++++++++++++++++++
+ 5 files changed, 167 insertions(+), 5 deletions(-)
+ create mode 100644 multipilot/test/stubs/esp_timer.h
+
 diff --git a/multipilot/src/link.cpp b/multipilot/src/link.cpp
 index e63365d..648853e 100644
 --- a/multipilot/src/link.cpp
@@ -148,141 +120,29 @@ index 5079cf7..99ab4b1 100644
  }  // namespace hostlink
  
  #endif
-diff --git a/multipilot/src/main.cpp b/multipilot/src/main.cpp
-index d294795..7169816 100644
---- a/multipilot/src/main.cpp
-+++ b/multipilot/src/main.cpp
-@@ -26,6 +26,10 @@
- #include "node.h"
- #include "radio.h"
- #include "status_led.h"
-+#if C5ZERO_ANT
-+#include "driver/gpio.h"
-+#include "nvs.h"
-+#endif
- 
- using hostlink::say;
- 
-@@ -601,6 +605,38 @@ bool parsePilots(char* args) {
-     return true;
- }
- 
-+#if C5ZERO_ANT
-+// Waveshare ESP32-C5-Zero: GPIO26 drives the RF switch (low = ceramic antenna,
-+// high = IPEX-1 connector). The choice is kept in NVS; the ceramic antenna stays
-+// the default, so a board that never got the command behaves as before.
-+namespace {
-+constexpr gpio_num_t kAntSel = GPIO_NUM_26;
-+bool antExternal = false;
-+void antApply() {
-+    gpio_reset_pin(kAntSel);
-+    gpio_set_direction(kAntSel, GPIO_MODE_OUTPUT);
-+    gpio_set_level(kAntSel, antExternal ? 1 : 0);
-+}
-+void antLoad() {
-+    nvs_handle_t h;
-+    uint8_t v = 0;
-+    if (nvs_open("mpnode", NVS_READONLY, &h) == ESP_OK) {
-+        nvs_get_u8(h, "antext", &v);
-+        nvs_close(h);
-+    }
-+    antExternal = v != 0;
-+    antApply();
-+}
-+void antSave() {
-+    nvs_handle_t h;
-+    if (nvs_open("mpnode", NVS_READWRITE, &h) != ESP_OK) return;
-+    nvs_set_u8(h, "antext", antExternal ? 1 : 0);
-+    nvs_commit(h);
-+    nvs_close(h);
-+}
-+}  // namespace
-+#endif
-+
- void handle(char* line) {
-     char* cmd = strtok(line, " ");
-     if (!cmd) return;
-@@ -608,7 +644,11 @@ void handle(char* line) {
-     char* arg = strtok(nullptr, "");
-     int iv = arg ? atoi(arg) : 0;
-     if (!strcmp(cmd, "help")) {
--        say("status | regs | scan on|off | scanmode fast|full | pilots rb|<MHz,...> | gain N | offset MHz | n N | settle us |\n"
-+        say("status | regs | bp [hex] |"
-+#if C5ZERO_ANT
-+            " ant [int|ext] |"
-+#endif
-+            " scan on|off | scanmode fast|full | pilots rb|<MHz,...> | gain N | offset MHz | n N | settle us |\n"
-             "alpha A | tune pll|full | dump direct|stock | bw 0|1 | timer | cmp [count] |\n"
-             "noden N | nodeskip 0-3 | hopprof MHz [jump] [skip] | hopspikes MHz [count] [how] | bandshape MHz |\n"
-             "capture MHz [n] | sramtest | node [on|off|echo on|off|map lo hi|alpha A|reject ...|cmd ...]\n");
-@@ -726,6 +766,33 @@ void handle(char* line) {
-         cmdCapture(mhz, n);
-     } else if (!strcmp(cmd, "sramtest")) {
-         cmdSramTest();
-+#if C5ZERO_ANT
-+    } else if (!strcmp(cmd, "ant")) {
-+        if (arg && !strcmp(arg, "ext")) antExternal = true, antApply(), antSave();
-+        else if (arg && !strcmp(arg, "int")) antExternal = false, antApply(), antSave();
-+        else if (arg) return say("ant: int|ext\n");
-+        say("ant %s\n", antExternal ? "external" : "internal");
-+#endif
-+    } else if (!strcmp(cmd, "bp")) {
-+        // Link relay. "bp" alone reports the relay state; "bp <hex>" writes the
-+        // bytes to the link UART (silent on success; one console line holds up
-+        // to 77 bytes). Used to pass MSP frames from the USB host to an ESP-NOW
-+        // bridge wired to the link pins.
-+        if (!arg) return say("bp relay %s %lu\n", nodelink::active() ? "busy" : "ready", (unsigned long)nodelink::relayed());
-+        uint8_t b[80];
-+        size_t n = 0;
-+        for (const char* p = arg; p[0] && p[1]; p += 2) {
-+            int v = 0;
-+            for (int k = 0; k < 2; ++k) {
-+                char ch = p[k];
-+                int d = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : -1;
-+                if (d < 0) return say("bp err hex\n");
-+                v = v * 16 + d;
-+            }
-+            if (n >= sizeof b) return say("bp err long\n");
-+            b[n++] = (uint8_t)v;
-+        }
-+        if (!nodelink::relay(b, n)) say("bp err busy\n");
-     } else {
-         say("unknown command '%s' (try help)\n", cmd);
-     }
-@@ -772,7 +839,10 @@ void scanCycle() {
- }
- 
- void scanTask(void*) {
--    bool radioOk = bringUp();
-+    bool radioOk = bringUp();   // NVS is initialised from here on
-+#if C5ZERO_ANT
-+    antLoad();
-+#endif
-     nodelink::begin(&nodeRadio, radioOk);
-     say("FPVGate C5MK ready\n");
-     printStatus();
 diff --git a/multipilot/src/node.cpp b/multipilot/src/node.cpp
-index 34ca6c8..c860667 100644
+index d3f2852..a14ee53 100644
 --- a/multipilot/src/node.cpp
 +++ b/multipilot/src/node.cpp
-@@ -39,6 +39,7 @@ constexpr int64_t kViewEveryUs = 20000;
- // booting restarts, and the bootloader goes back to the previous one.
- constexpr int64_t kTrialUs = 60000000;
- bool rhActive = false;
-+bool hostMirror(const uint8_t* data, size_t len);   // Bluetooth bridge, below
+@@ -131,6 +131,8 @@ void fillHealth(node::Health* out) {
+     out->uartDriverErrors = fifoOverflows + bufferFull + frameErrors + parityErrors;
+ }
  
++bool hostMirror(const uint8_t* data, size_t len);   // Bluetooth bridge, below
++
  struct UartIo : node::Io {
      bool echo = false;
-@@ -313,6 +314,7 @@ void begin(node::RadioPort* radio, bool radioOk) {
-     core->setIdentity(version, plus ? plus : "?");
+     void write(const char* line, size_t n) override {
+@@ -473,6 +475,7 @@ void begin(node::RadioPort* radio, bool radioOk) {
+     if (esp_read_mac(factoryMac, ESP_MAC_EFUSE_FACTORY) == ESP_OK) core->setFactoryMac(factoryMac);
      rh.setIdentity(version, plus ? plus : "ESP32-C5");
      hostlink::setByteHandler(usbByte);
 +    hostlink::setMirror(hostMirror);
      esp_ota_img_states_t state;
      onTrial = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
                state == ESP_OTA_IMG_PENDING_VERIFY;
-@@ -321,13 +323,53 @@ void begin(node::RadioPort* radio, bool radioOk) {
-     core->boot(nowUs(), storedGain > mx ? mx : storedGain, radioOk);
+@@ -484,6 +487,40 @@ void begin(node::RadioPort* radio, bool radioOk) {
+ #endif
  }
  
 +namespace {
@@ -322,13 +182,10 @@ index 34ca6c8..c860667 100644
  void poll() {
      // The length check is a lot cheaper than a read that finds nothing, and
      // this runs once per ~1 ms scan cycle.
--    if (!io.rxPending()) return;
-+    size_t pending = 0;
-+    uart_get_buffered_data_len(kUart, &pending);
-+    if (!pending) return;
-     uint8_t buf[128];
-     int n;
+@@ -504,6 +541,10 @@ void poll() {
      while ((n = uart_read_bytes(kUart, buf, sizeof buf, 0)) > 0) {
+         rxBytes += n;
+         lastRxMs = esp_timer_get_time() / 1000;
 +        int keep = 0;   // S3 bytes left after the bridge's lines are taken out
 +        for (int i = 0; i < n; ++i)
 +            if (!hostByte(buf[i])) buf[keep++] = buf[i];
@@ -336,55 +193,15 @@ index 34ca6c8..c860667 100644
          if (rhActive) continue;
          if (!enabled) continue;
          uint32_t before = core->reader.good;
-@@ -341,6 +383,19 @@ void poll() {
-     }
- }
+@@ -528,6 +569,8 @@ namespace { uint32_t relayCount = 0; }
  
-+namespace { uint32_t relayCount = 0; }
-+
-+bool relay(const uint8_t* data, size_t len) {
-+    if (isActive || !len) return false;
+ bool relay(const uint8_t* data, size_t len) {
+     if (isActive || !len) return false;
 +    // With the Bluetooth bridge the same TX also carries host frames: the
 +    // relayed bytes are MSP frames ('$X'), which the bridge tells apart.
-+    uart_write_bytes(kUart, data, len);
-+    relayCount += len;
-+    return true;
-+}
-+
-+uint32_t relayed() { return relayCount; }
-+
- void confirmImage() {
-     if (!onTrial) return;
-     onTrial = false;
-diff --git a/multipilot/src/node.h b/multipilot/src/node.h
-index 7c442a7..5927920 100644
---- a/multipilot/src/node.h
-+++ b/multipilot/src/node.h
-@@ -4,6 +4,9 @@
- #ifndef MP_NODE_H
- #define MP_NODE_H
- 
-+#include <stddef.h>
-+#include <stdint.h>
-+
- #include "node_core.h"
- 
- namespace nodelink {
-@@ -26,6 +29,14 @@ void console(char* args);
- // called within a minute: done on the first valid command from the S3 or the
- // USB console.
- void confirmImage();
-+
-+// Writes raw bytes to the link UART TX for a passive device on that port (for
-+// example an ESP-NOW bridge that forwards MSP frames to goggles). Refused
-+// (returns false) while an FPVGate S3 has the link, so it can never interleave
-+// with node traffic. Non-blocking: the bytes go into the UART TX ring buffer.
-+bool relay(const uint8_t* data, size_t len);
-+// Total bytes relayed since boot.
-+uint32_t relayed();
- // A line for the USB status page.
- void describe(char* out, size_t cap);
- 
+     int written = uart_write_bytes(kUart, data, len);
+     if (written < 0) return false;
+     relayCount += (uint32_t)written;
 diff --git a/multipilot/test/stubs/esp_timer.h b/multipilot/test/stubs/esp_timer.h
 new file mode 100644
 index 0000000..463643a
@@ -485,3 +302,6 @@ index f4a5551..36d3285 100644
      puts("USB line parser: 11 scenarios passed");
 +    uartHostTests();
  }
+-- 
+2.43.0
+
