@@ -612,6 +612,7 @@ class MainActivity : Activity() {
         // Boîtiers à imprimer (STL dans un ZIP) : Téléchargements, ou partage (Drive, mail, Quick Share…) vers le PC.
         @JavascriptInterface fun appVersion(): String = version
         @JavascriptInterface fun updateCheck() = updater.check()
+        @JavascriptInterface fun fwNotes(tag: String) = updater.fwNotes(tag)
         @JavascriptInterface fun updateDownload(url: String) = updater.download(url)
         @JavascriptInterface fun updateCancel() = updater.cancel()
         @JavascriptInterface fun updateInstall() { ui.post { updater.install() } }

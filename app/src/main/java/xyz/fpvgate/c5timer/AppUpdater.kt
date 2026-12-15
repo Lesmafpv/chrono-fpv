@@ -83,6 +83,28 @@ class AppUpdater(private val act: Activity, private val emit: (JSONObject) -> Un
         }.start()
     }
 
+    /**
+     * 1.0 bêta 4 : notes d'une version du firmware FPVGate C5MK publiée par Louis Hitchcock (GitHub, lecture
+     * publique), pour la fenêtre « nouveau firmware » du démarrage. Rien n'est téléchargé d'autre.
+     */
+    fun fwNotes(tag: String) {
+        if (!Regex("^v?[0-9A-Za-z._-]{1,32}$").matches(tag)) { emit(JSONObject().put("t", "fwnotes").put("tag", tag).put("ok", false)); return }
+        Thread {
+            val o = JSONObject().put("t", "fwnotes").put("tag", tag)
+            try {
+                val c = http("https://api.github.com/repos/LouisHitchcock/FPVGateC5MK/releases/tags/$tag")
+                c.setRequestProperty("Accept", "application/vnd.github+json")
+                if (c.responseCode != 200) throw Exception("HTTP ${c.responseCode}")
+                val r = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
+                o.put("ok", true).put("name", r.optString("name")).put("body", r.optString("body").take(6000))
+                    .put("published", r.optString("published_at")).put("url", r.optString("html_url"))
+            } catch (e: Exception) {
+                o.put("ok", false).put("msg", e.message ?: e.javaClass.simpleName)
+            }
+            emit(o)
+        }.start()
+    }
+
     fun download(url: String) {
         if (busy) return
         if (!url.startsWith(DL_PREFIX) || !url.endsWith(".apk", ignoreCase = true)) {

@@ -22,6 +22,16 @@ Les dates des versions anciennes sont celles des commits du dépôt.
   mêmes pilotes) ; si le départ est refusé (récepteur débranché…), la voix le dit. Pendant une pause, elle reprend (comme
   « go ») ; en plein vol, elle est ignorée. Quitter les résultats coupe l'écoute. L'annonce d'arrêt dit maintenant
   « Session arrêtée. Dites chrono reprendre pour en relancer une. »
+- **Nouveau firmware FPVGate C5MK signalé au démarrage** (demande de l'utilisateur : jusqu'ici seul un petit badge « MàJ »
+  apparaissait, et seulement avec un firmware officiel). La liste fpvgate.xyz, déjà chargée au démarrage, donne la dernière
+  version ; si elle dépasse `prefs.fwSeen`, une fenêtre l'annonce une fois : version, date et notes de Louis (GitHub,
+  `releases/tags/vX`, lecture publique, via `AppUpdater.fwNotes` ; 6 s au plus, sinon sans notes), puis un conseil selon la C5 :
+  à jour, « tu peux la mettre à jour » + bouton « Mettre à jour la C5 » (installateur), ou firmware modifié (pas de bouton :
+  l'officiel n'a pas le Bluetooth ; dit si la version modifiée de l'appli est déjà basée dessus ou suivra). La fenêtre attend
+  8 s que la C5 donne sa version et se met à jour si elle arrive après. Référence : 1.3.0 pour une appli déjà utilisée (la
+  1.3.1 sera donc annoncée), la version du jour pour une première installation. Jamais pendant une session, un tutoriel,
+  une calibration, l'installateur ou la fenêtre de mise à jour de l'appli. Textes « firmware modifié » corrigés
+  (« (Bluetooth) », « sans le Bluetooth du boîtier »). Tests : `tests-ui/t71.py` (16 vérifications, FR/EN, 320 px).
 - **Firmware C5 1.3.1-bp4** (demande de l'utilisateur, après analyse de la 1.3.1 de Louis Hitchcock). La 1.3.1 officielle
   intègre nos commandes `bp` et `ant` (durcies : `bp err hex`, `ant err save`), des compteurs d'erreurs UART, un compteur
   `heard` dans les lignes S, des mises à jour par la gate qui reviennent en arrière si l'hôte ne confirme pas, la libération

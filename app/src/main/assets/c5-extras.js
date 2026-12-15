@@ -2455,6 +2455,7 @@
   }
   function updateEvent(o) {
     if (!o) return;
+    if (o.t === "fwnotes") { fwNotesEvent(o); return; }
     if (o.t === "check") {
       prefs.updLast = Date.now(); savePrefs();
       if (!o.ok) { upd.state = "error"; upd.msg = o.msg || ""; if (upd.manual) toast(L("Vérification impossible (pas de connexion ?)", "Couldn't check (no connection?)"), 3000, "warn"); }
@@ -2662,8 +2663,8 @@
     switch (f.state) {
       case "ok": return L("Firmware ", "Firmware ") + f.cur + L(" · à jour ✓", " · up to date ✓");
       case "new": return L("Firmware ", "Firmware ") + f.cur + L(" · nouvelle version ", " · new version ") + f.latest + L(" disponible", " available");
-      case "mod": return L("Firmware modifié ", "Modified firmware ") + f.cur + L(" (OSD + antenne)", " (OSD + antenna)");
-      case "mod-new": return L("Firmware modifié ", "Modified firmware ") + f.cur + L(" · officiel ", " · official ") + f.latest + L(" disponible (sans OSD ni choix d'antenne)", " available (no OSD or antenna choice)");
+      case "mod": return L("Firmware modifié ", "Modified firmware ") + f.cur + L(" (Bluetooth)", " (Bluetooth)");
+      case "mod-new": return L("Firmware modifié ", "Modified firmware ") + f.cur + L(" · officiel ", " · official ") + f.latest + L(" disponible (sans le Bluetooth du boîtier)", " available (without the box's Bluetooth)");
       default: return L("Firmware ", "Firmware ") + f.cur;
     }
   }
@@ -2675,6 +2676,7 @@
       lt.hidden = !latest.v;
       lt.textContent = latest.v ? L("Dernière version officielle FPVGate C5MK : ", "Latest official FPVGate C5MK version: ") + latest.v.replace(/^v/, "") + (latest.offline ? L(" (liste hors ligne)", " (offline list)") : "") : "";
     }
+    if ($("c5xFwNew")) fwNewRender();
     var f = fwStatus(), pill = $("c5xPill"), b = $("c5xFwBadge");
     if (pill && !b) {
       b = document.createElement("button"); b.id = "c5xFwBadge"; b.className = "c5x-fwbadge";
@@ -2690,8 +2692,85 @@
   }
   function fwInit() {
     if (!window.C5Flash || !C5Flash.onIndex) return;
-    C5Flash.onIndex(function (idx, off) { latest.v = idx && idx.latest || null; latest.offline = !!off; fwRefresh(); });
+    C5Flash.onIndex(function (idx, off) { latest.v = idx && idx.latest || null; latest.offline = !!off; fwRefresh(); fwNewCheck(); });
     C5Flash.refreshIndex();
+  }
+
+  // ---- Nouveau firmware FPVGate C5MK publié par Louis Hitchcock (1.0 bêta 4) -------------------------
+  // Au démarrage, la liste officielle (fpvgate.xyz) donne la dernière version. Si elle est plus récente que
+  // la dernière déjà signalée, une fenêtre l'annonce une fois, avec les notes de Louis (GitHub, en anglais)
+  // et ce que ça change pour la C5 branchée. Base pour une appli déjà utilisée : 1.3.0 (connue à la 1.0
+  // bêta 3) ; première installation : rien à signaler, la version du jour devient la référence.
+  var fwn = { v: null, notes: null, asked: false, timer: 0 };
+  function fwVer(v) { return String(v || "").replace(/^v/, ""); }
+  function fwNewCheck() {
+    if (!latest.v || !window.C5Flash) return;
+    var v = fwVer(latest.v);
+    if (!prefs.fwSeen) { prefs.fwSeen = savedPrefs ? "1.3.0" : v; savePrefs(); }
+    if (C5Flash.vcmp(v, prefs.fwSeen) <= 0 || fwn.v === v) return;
+    fwn.v = v; fwn.notes = null; fwn.since = Date.now();
+    if (latest.offline || !N || !N.fwNotes) { fwn.notes = { ok: false }; fwNewAuto(); return; }
+    try { N.fwNotes("v" + v); } catch (e) { fwn.notes = { ok: false }; }
+    clearTimeout(fwn.timer);
+    fwn.timer = setTimeout(function () { if (!fwn.notes) { fwn.notes = { ok: false }; fwNewAuto(); } }, 6000);   // sans notes s'il le faut
+  }
+  function fwNotesEvent(o) {
+    if (!fwn.v || fwVer(o.tag) !== fwn.v || fwn.notes) return;
+    clearTimeout(fwn.timer);
+    fwn.notes = o; fwNewAuto();
+  }
+  function fwNewAuto() {
+    if (!fwn.v || C5Flash.vcmp(fwn.v, prefs.fwSeen || "0") <= 0) return;
+    var busy = (hooks.isRunning && hooks.isRunning()) || (window.C5Tuto && C5Tuto.isOpen()) || $("c5xTPropose") || $("c5xTHelp") ||
+      $("c5xPatch") || $("c5xFwNew") || (!rx.fw && Date.now() - (fwn.since || 0) < 8000) || (upd.state === "avail" && upd.info && prefs.updShown !== upd.info.version) ||
+      ($("calib") && !$("calib").hidden) || (window.C5Flash && C5Flash.isOpen && C5Flash.isOpen()) || ($("c5xRecov") && $("c5xRecov").offsetParent !== null);
+    if (busy) { setTimeout(fwNewAuto, 3000); return; }
+    fwNewOpen();
+  }
+  function fwBundledMod() {
+    try { return (JSON.parse(N && N.flashBundled ? N.flashBundled() : "[]") || []).filter(function (b) { return /-bp\d*/i.test(b.version || ""); })[0] || null; } catch (e) { return null; }
+  }
+  // Ce que la nouvelle version change pour la C5 branchée (ou pour l'utilisateur, sans C5).
+  function fwNewAdvice(v) {
+    var f = fwStatus(), mod = fwBundledMod(), modBase = mod ? fwVer(mod.version).replace(/-.*$/, "") : null;
+    var modLine = mod ? (C5Flash.vcmp(modBase, v) >= 0
+      ? L("Le firmware modifié (Bluetooth) inclus dans Chrono FPV, " + mod.version + ", est déjà basé sur cette version.", "The modified (Bluetooth) firmware in Chrono FPV, " + mod.version + ", is already based on this version.")
+      : L("Pour le boîtier Bluetooth, une version modifiée basée sur la " + v + " arrivera avec une mise à jour de Chrono FPV : la version officielle n'a pas le Bluetooth du boîtier.", "For the Bluetooth box, a modified version based on " + v + " will come with a Chrono FPV update: the official version doesn't have the box's Bluetooth.")) : "";
+    if (!f) return L("Branche ta C5 pour voir si elle est à jour. ", "Plug in your C5 to see whether it's up to date. ") + modLine;
+    if (f.state === "ok") return L("Ta C5 a déjà cette version (", "Your C5 already has this version (") + f.cur + ").";
+    if (f.state === "new") return L("Ta C5 a la " + f.cur + " : tu peux la mettre à jour depuis l'appli, avec le câble USB.", "Your C5 has " + f.cur + ": you can update it from the app, over the USB cable.");
+    return L("Ta C5 a le firmware modifié " + f.cur + ". ", "Your C5 has the modified firmware " + f.cur + ". ") + modLine;
+  }
+  function fwNewOpen() {
+    var v = fwn.v; if (!v) return;
+    prefs.fwSeen = v; savePrefs();
+    var w = $("c5xFwNew");
+    if (!w) { w = document.createElement("div"); w.id = "c5xFwNew"; w.className = "c5x-thelpbox c5x-patch"; document.body.appendChild(w); }
+    fwNewRender();
+  }
+  // (Re)dessine la fenêtre : appelé aussi quand la C5 se connecte ou donne sa version.
+  function fwNewRender() {
+    var w = $("c5xFwNew"), v = fwn.v; if (!w || !v) return;
+    var scroll = w.querySelector(".c5x-ttext") ? w.querySelector(".c5x-ttext").scrollTop : 0;
+    var n = fwn.notes || {}, notes = n.ok && n.body ? C5Update.notesHtml(n.body, "fr").replace(/^<h3>[^<]*<\/h3>/, "") : "";   // titre = titre de la fenêtre
+    var date = "";
+    if (n.published) { try { date = new Date(n.published).toLocaleDateString(window.C5LANG === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" }); } catch (e) {} }
+    var f = fwStatus(), canUpdate = !!(f && f.state === "new");
+    w.innerHTML = '<div class="c5x-tshade"></div><div class="c5x-tbub mid" role="dialog" aria-modal="true" aria-labelledby="c5xFwNewT">' +
+      '<div class="c5x-tbtop"><span class="c5x-tstep">' + L("Nouveau firmware du récepteur", "New receiver firmware") + "</span>" +
+      '<button class="c5x-tx" id="c5xFwNewX" aria-label="' + L("Fermer", "Close") + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      '<h2 id="c5xFwNewT" style="color:var(--text)">FPVGate C5MK ' + esc(v) + "</h2>" +
+      '<p class="muted" style="margin:0">' + L("Publié par Louis Hitchcock", "Released by Louis Hitchcock") + (date ? L(" le ", " on ") + esc(date) : "") + "</p>" +
+      '<p style="margin:0;color:var(--soft)" id="c5xFwNewAdv">' + esc(fwNewAdvice(v)) + "</p>" +
+      (notes ? '<p class="muted" style="margin:0;font-size:13px">' + L("Notes de Louis (en anglais) :", "Louis's notes:") + "</p>" + '<div class="c5x-ttext c5x-patchnotes">' + notes + "</div>"
+        : '<p class="muted" style="margin:0">' + L("Notes indisponibles hors connexion : la liste des nouveautés est sur la page GitHub de Louis.", "Notes unavailable offline: what's new is on Louis's GitHub page.") + "</p>") +
+      '<div class="c5x-tnav"><button class="ghost" id="c5xFwNewLater">' + (canUpdate ? L("Plus tard", "Later") : L("Fermer", "Close")) + "</button>" +
+      (canUpdate ? '<button class="primary" id="c5xFwNewGo">' + L("Mettre à jour la C5", "Update the C5") + "</button>" : "") + "</div></div>";
+    var close = function () { var x = $("c5xFwNew"); if (x) x.remove(); };
+    w.querySelector(".c5x-tshade").onclick = function (e) { e.stopPropagation(); };
+    $("c5xFwNewX").onclick = close; $("c5xFwNewLater").onclick = close;
+    if ($("c5xFwNewGo")) $("c5xFwNewGo").onclick = function () { close(); if (window.C5Flash) C5Flash.open({ board: rx.board || "c5zero" }); };
+    if (scroll && w.querySelector(".c5x-ttext")) w.querySelector(".c5x-ttext").scrollTop = scroll;
   }
 
   function rxRender() {
@@ -3701,6 +3780,7 @@
     // Bouton Retour d'Android : ferme d'abord nos écrans. Renvoie true si traité.
     back: function () {
       if ($("c5xPatch")) { var px = $("c5xPatchX"); if (px) px.click(); else updPatchClose(); return true; }   // fenêtre de patch note
+      if ($("c5xFwNew")) { $("c5xFwNew").remove(); return true; }   // fenêtre « nouveau firmware »
       if (window.C5Tuto && C5Tuto.back()) return true;   // tutoriel / aide / proposition
       if (closeSheet()) return true;
       if (window.C5Flash && C5Flash.isOpen()) { C5Flash.close(); return true; }
