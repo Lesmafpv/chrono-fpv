@@ -5,7 +5,7 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ---
 
-## Chrono FPV – Version 1.1.1 bêta (en préparation, pas encore publiée)
+## Chrono FPV – Version 1.0 bêta 3
 
 **Nouveau**
 - Commandes vocales hors ligne (option) : « Chrono pause » pour changer de batterie en entraînement,

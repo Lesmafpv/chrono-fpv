@@ -1,4 +1,4 @@
-# Chrono FPV — version 1.1.1 bêta (Bluetooth, en test)
+# Chrono FPV — version 1.0 bêta 3 (en préparation)
 
 **🇫🇷 Français** · [🇬🇧 English below](#english) · 🌐 [Site / Website](https://lesmafpv.github.io/chrono-fpv/)
 
@@ -58,7 +58,7 @@ Seule la liste des versions est lue sur GitHub ; le chrono lui-même fonctionne 
 
 Journal des évolutions : [CHANGELOG.md](CHANGELOG.md) · notes de la prochaine version : [RELEASE_NOTES.md](RELEASE_NOTES.md) · suivi : [VERSION_HISTORY.md](VERSION_HISTORY.md).
 
-## Mode Bluetooth (1.1 bêta, en test)
+## Mode Bluetooth (1.0 bêta 3, en test)
 
 Boîtier 2 cartes sans câble : la Seeed Studio XIAO ESP32-S3 relie le récepteur C5 au téléphone en Bluetooth Low Energy et continue d'envoyer l'OSD aux lunettes HDZero.
 
@@ -94,7 +94,7 @@ Voir [LICENSE](LICENSE).
 
 <a id="english"></a>
 
-# Chrono FPV — version 1.1.1 beta (Bluetooth, in testing)
+# Chrono FPV — version 1.0 beta 3 (in preparation)
 
 **🇬🇧 English** · [🇫🇷 Français plus haut](#chrono-fpv--version-10-bêta)
 

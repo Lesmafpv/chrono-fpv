@@ -12,7 +12,12 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ---
 
-## 1.1.1 bêta — 14/12/2026 (non publiée)
+## 1.0 bêta 3 — non publiée (développée sous le nom provisoire « 1.1.1 bêta »)
+
+Nom de publication décidé le 15/12/2026 : **1.0 bêta 3** (`versionName` `1.0-beta3`, tag `v1.0-beta3`,
+APK `Chrono-FPV-1.0-beta3.apk`). versionCode 41 (la 1.0 bêta 2 publiée a le 39) : la mise à jour dans l'appli
+la propose bien (vérifié avec le comparateur de versions). Les mentions « 1.1.1 » / « 1.1 bêta » ci-dessous et
+dans le code désignent cette même version en développement ; aucune n'a été publiée.
 
 Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. versionCode 41.
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).

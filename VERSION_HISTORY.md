@@ -16,7 +16,7 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
 | 1.1 bêta | 13/12/2026 | 569546c (branche bluetooth-1.1) | mode Bluetooth, firmwares bp3 + pont BLE | 99 JS + 10 Android + UI + firmware : OK | non publiée, matériel non testé | Chrono-FPV-1.1-beta.apk |
 | 1.1.1 bêta | 14/12/2026 | voir ci-dessous (branche fiabilite-1.1.1) | horloge, calibration, historique, journal | 142/142 JS, 10/10 Android, 21 tests UI : OK | non publiée, matériel non testé | Chrono-FPV-1.1.1-beta.apk |
 
-## 1.1.1 bêta — détail
+## 1.0 bêta 3 (nom provisoire 1.1.1 bêta) — détail
 - Commits : `de63808` horloge, `a47ffd0` calibration, `c885bb4` historique, `6975533` journal et version (branche `fiabilite-1.1.1`).
 - Modifications : 3 corrections + 1 nouvelle fonction (journal) ; fichiers : `timer.html`, `c5-extras.js`, `c5-data.js`,
   `c5-backup.js`, `MainActivity.kt`, `build.gradle.kts`, nouveaux `c5-clock.js`, `c5-calib.js`, 3 fichiers de tests JS.
@@ -31,4 +31,6 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
 - Calibration « le bon côté du drone » (animation yaw + signal réel, flèche vers le centre aux coins) :
   tests `tests-ui/t68.py` (OK), t24/t56/t59 relancés (OK). `t14.py` est un ancien test qui ne correspond plus à
   l'interface (échoue aussi sans ce changement).
-- APK : `Chrono-FPV-1.1.1-beta.apk`, signé (SHA-256 du certificat `36:31:5D:…:FF:A2`), versionCode 41.
+- Renommée **1.0 bêta 3** pour la publication (15/12/2026) : `versionName` `1.0-beta3`, versionCode 41, tag prévu
+  `v1.0-beta3`. Les lignes « 1.1 bêta » et « 1.1.1 bêta » du tableau sont des étapes internes non publiées de cette version.
+- APK : `Chrono-FPV-1.0-beta3.apk`, signé (SHA-256 du certificat `36:31:5D:…:FF:A2`), versionCode 41.

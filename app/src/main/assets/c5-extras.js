@@ -23,7 +23,7 @@
   };
   var THEMES = { competition: "Compétition", neon: "Néon", oled: "OLED", osd: "OSD", soleil: "Plein soleil", classique: "Classique" };
   var THEME_HINT = {
-    competition: "Bleu nuit, bleu électrique et violet : le look chrono de compétition (1.1.1).",
+    competition: "Bleu nuit, bleu électrique et violet : le look chrono de compétition.",
     neon: "Noir profond, accent néon, chiffres façon tableau de bord.",
     osd: "Inspiré de l'OSD des lunettes : police monospace, crochets d'angle, cyan.",
     soleil: "Fond blanc, noir épais, très gros chiffres : pour lire l'écran dehors.",

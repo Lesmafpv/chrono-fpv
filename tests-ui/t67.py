@@ -2,10 +2,10 @@
 import asyncio
 from base import *
 DL="https://github.com/Lesmafpv/chrono-fpv/releases/download/"
-BODY="## Chrono FPV 1.1.1 bêta\n\n### Nouveautés\n- **Accueil compact** : tout sur un écran\n- Commandes vocales *Chrono pause*\n- [Lien](https://x) et <script>alert(1)</script>\n\n### Corrections\n- Calibrage à 2 m\n"+"- ligne de remplissage\n"*25+"\n---\n\n**English** — **New compact home**\n- Voice commands"
+BODY="## Chrono FPV 1.0 bêta 3\n\n### Nouveautés\n- **Accueil compact** : tout sur un écran\n- Commandes vocales *Chrono pause*\n- [Lien](https://x) et <script>alert(1)</script>\n\n### Corrections\n- Calibrage à 2 m\n"+"- ligne de remplissage\n"*25+"\n---\n\n**English** — **New compact home**\n- Voice commands"
 def rel(tag): return {"tag":tag,"name":"Chrono FPV "+tag,"prerelease":True,"draft":False,"body":BODY,"published":"2026-12-20T10:00:00Z",
     "assets":[{"name":"Chrono-FPV-%s.apk"%tag[1:],"size":10730000,"url":DL+tag+"/Chrono-FPV-%s.apk"%tag[1:]}]}
-REL=[rel("v1.0-beta2"),rel("v1.1.1-beta")]
+REL=[rel("v1.0-beta2"),rel("v1.0-beta3")]
 def init(**kw): return "".join("window.%s=%s;"%(k,json.dumps(v)) for k,v in kw.items())
 ok=True
 def check(c,msg):
@@ -18,7 +18,7 @@ async def main():
         await pg.wait_for_timeout(2500)
         check(await E("!!document.getElementById('c5xPatch')"),"fenêtre ouverte au démarrage")
         t=await E("document.getElementById('c5xPatch').innerText")
-        check("1.1.1 bêta" in t and "Accueil compact" in t and "Calibrage à 2 m" in t,"version + notes FR")
+        check("1.0 bêta 3" in t and "Accueil compact" in t and "Calibrage à 2 m" in t,"version + notes FR")
         check("New compact home" not in t and "**" not in t and "<script>" not in t.lower().replace("&lt;","<") or "alert(1)" in t,"pas de partie anglaise ni de Markdown brut")
         check(await E("!document.querySelector('#c5xPatch script') && !!document.querySelector('#c5xPatch h4') && document.querySelectorAll('#c5xPatch li').length>5"),"titres + listes rendus, script neutralisé")
         check("10,2 Mo" in t or "10,3 Mo" in t,"taille affichée "+t[-200:].replace("\n"," | "))
@@ -51,7 +51,7 @@ async def main():
         await E("C5X.back()"); check(await E("!document.getElementById('c5xPatch')"),"Retour ferme la fenêtre")
         await ctx.close()
         # « Voir » sur la carte de l'accueil
-        ctx,pg=await page(b,{"updShown":"1.1.1-beta"},init=init(__updReleases=REL)); E=pg.evaluate
+        ctx,pg=await page(b,{"updShown":"1.0-beta3"},init=init(__updReleases=REL)); E=pg.evaluate
         await pg.wait_for_timeout(2000)
         check(await E("!document.getElementById('c5xPatch')"),"déjà vue : pas d'ouverture auto")
         await E("document.getElementById('c5xUpdSee').click()"); await pg.wait_for_timeout(200)

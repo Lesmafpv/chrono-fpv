@@ -14,7 +14,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 41
-        versionName = "1.1.1-beta"
+        versionName = "1.0-beta3"
         // Clé de l'API firmware FPVGate (https://fpvgate.xyz/firmware-api-key) : lue dans
         // fpvgate-api.properties (fichier à ne pas publier), sinon vide. Elle peut aussi
         // être saisie dans l'appli (Réglages › Matériel et firmware).

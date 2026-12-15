@@ -120,7 +120,7 @@
     ["Inspired by goggle OSDs: monospace type, corner brackets, cyan.", "Inspiré de l'OSD des lunettes : police monospace, crochets d'angle, cyan."],
     ["White background, bold black, huge digits: readable outdoors.", "Fond blanc, noir épais, très gros chiffres : pour lire l'écran dehors."],
     ["The original FPVGate page look.", "Le look d'origine de la page FPVGate."],
-    ["Night blue, electric blue and violet: the race-timing look (1.1.1).", "Bleu nuit, bleu électrique et violet : le look chrono de compétition (1.1.1)."],
+    ["Night blue, electric blue and violet: the race-timing look.", "Bleu nuit, bleu électrique et violet : le look chrono de compétition."],
     ["Pure black for OLED screens: very readable at night and easier on the battery. Race-clock digits.",
      "Noir pur pour les écrans OLED : très lisible la nuit et plus économe en batterie. Chiffres façon chrono de course."],
     ["F1-style race start (5 red lights)", "Départ de course façon F1 (5 feux rouges)"],
