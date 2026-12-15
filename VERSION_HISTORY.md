@@ -28,4 +28,7 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
   anciens tests d'interface relancés et comparés à la version précédente : seules différences attendues.
 - Fenêtre de patch note avant la mise à jour : `c5-update.js` (`notesHtml`), `c5-extras.js`, `c5-themes.css` ;
   tests `update.test.mjs`, `tests-ui/t67.py` (OK), `t50.py` adapté (OK), t56/t59/t64 relancés : OK.
+- Calibration « le bon côté du drone » (animation yaw + signal réel, flèche vers le centre aux coins) :
+  tests `tests-ui/t68.py` (OK), t24/t56/t59 relancés (OK). `t14.py` est un ancien test qui ne correspond plus à
+  l'interface (échoue aussi sans ce changement).
 - APK : `Chrono-FPV-1.1.1-beta.apk`, signé (SHA-256 du certificat `36:31:5D:…:FF:A2`), versionCode 41.

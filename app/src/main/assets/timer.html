@@ -1544,7 +1544,7 @@ function autoHint() {
 let calib = null;
 const CAL_POINTS = [
   { key: "far", label: "À 2 m de la gate", say: "Recule le drone à 2 mètres de la gate, face à elle.", en: "Move the quad back 2 metres from the gate, facing it.", hint: "À 2 m devant la gate, dans l'axe d'arrivée, à hauteur de vol. C'est le niveau de fond du vol sur un petit circuit. VTX allumé à la puissance de course (pas de pit mode).", ms: 4000 },
-  { key: "tl", label: "Coin haut gauche", say: "Coin haut gauche.", en: "Top left corner.", ms: 3000, x: 0, y: 0 },
+  { key: "tl", label: "Coin haut gauche", say: "Coin haut gauche. Tourne le côté du drone qui émet le plus vers le centre de la gate.", en: "Top left corner. Turn the side of the quad that transmits the most towards the centre of the gate.", ms: 3000, x: 0, y: 0 },
   { key: "tr", label: "Coin haut droit", say: "Coin haut droit.", en: "Top right corner.", ms: 3000, x: 1, y: 0 },
   { key: "br", label: "Coin bas droit", say: "Coin bas droit.", en: "Bottom right corner.", ms: 3000, x: 1, y: 1 },
   { key: "bl", label: "Coin bas gauche", say: "Coin bas gauche.", en: "Bottom left corner.", ms: 3000, x: 0, y: 1 },
@@ -1569,6 +1569,13 @@ function gateSvg(active) {
     '<line x1="30" y1="170" x2="20" y2="195" stroke="var(--line2)" stroke-width="6"/><line x1="190" y1="170" x2="200" y2="195" stroke="var(--line2)" stroke-width="6"/>';
   for (const p of pts) {
     const done = calib && calib.results[p.key] !== undefined, on = active === p.key;
+    if (on && p.key !== "c") {   // Android app (1.1.1): arrow = strongest side of the quad towards the centre
+      const x0 = 48 + p.x * 124, y0 = 38 + p.y * 114, dx = 110 - x0, dy = 95 - y0, n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n;
+      const ax = x0 + ux * 20, ay = y0 + uy * 20, bx = x0 + ux * 52, by = y0 + uy * 52;
+      s += `<line x1="${ax}" y1="${ay}" x2="${bx - ux * 8}" y2="${by - uy * 8}" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/>` +
+        `<polygon points="${bx},${by} ${bx - ux * 12 - uy * 7},${by - uy * 12 + ux * 7} ${bx - ux * 12 + uy * 7},${by - uy * 12 - ux * 7}" fill="var(--accent)"/>` +
+        `<circle cx="110" cy="95" r="4" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+    }
     s += `<circle cx="${48 + p.x * 124}" cy="${38 + p.y * 114}" r="${on ? 15 : 10}" fill="${on ? "var(--accent-fill)" : done ? "var(--ok)" : "var(--panel2)"}" stroke="${on ? "var(--text)" : "var(--line2)"}" stroke-width="2"/>`;
   }
   return s + "</svg>";
@@ -1611,12 +1618,19 @@ function calIntro() {
       <li>Tiens-le comme en vol, antenne vers le récepteur, dans l'ouverture de la gate.</li>
       <li>Pour chaque position : mets-toi en place, touche « Mesurer » et ne bouge plus pendant 3 secondes.</li>
     </ul></div>
+    ${window.C5X?.yawDemo ? C5X.yawDemo.html() : ""}
     ${who ? `<div class="card">${who}</div>` : ""}
     <button class="primary big" id="calGo">Commencer</button><button id="calCancel">Annuler</button>`;
   const seg = $("calPilot");
   if (seg) seg.onclick = e => { const b = e.target.closest("button"); if (b) { calib.pilot = +b.dataset.i; calIntro(); } };
   $("calGo").onclick = () => calNext();
   $("calCancel").onclick = closeCalib;
+  // Android app (1.1.1): "the right side of the quad" demo + live signal of this pilot
+  if (window.C5X?.yawDemo) {
+    C5X.yawDemo.start();
+    if (calib.timer) clearInterval(calib.timer);
+    calib.timer = setInterval(() => { if (calib) C5X.yawDemo.live(calMedian(calib.live.slice(-8))); }, 200);
+  }
 }
 function calNext() {
   calib.step++;
@@ -1629,7 +1643,7 @@ function calPoint(again) {
   if (!again) calSay(P.say, P.en);
   $("calibBody").innerHTML = `<div class="card">${gateSvg(P.key)}
       <h1 style="text-align:center;margin-top:10px">${P.label}</h1>
-      ${P.hint ? `<p class="muted" style="text-align:center">${P.hint}</p>` : `<p class="muted" style="text-align:center">Drone dans l'ouverture de la gate, collé à ce coin.</p>`}
+      ${P.hint ? `<p class="muted" style="text-align:center">${P.hint}</p>` : `<p class="muted" style="text-align:center">${P.key === "c" ? "Drone dans l'ouverture de la gate, au centre." : "Drone dans l'ouverture de la gate, collé à ce coin, le côté qui émet le plus tourné vers le centre de la gate."}</p>`}
     </div>
     <div class="card"><div class="calib-level" id="calLevel">–<small id="calLevelSub">signal en direct</small></div>
       <div class="calib-bar" style="margin-top:10px"><i id="calBar"></i></div></div>

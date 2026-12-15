@@ -481,3 +481,13 @@ body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 
 .c5x-patchnotes hr { border: 0; border-top: 1px solid var(--line2); margin: 10px 0; }
 .c5x-patch .c5x-prog { margin: 0; }
 .c5x-patch .c5x-tbub h2 { color: var(--text); }
+/* 1.1.1 : calibration, « le bon côté du drone » */
+.c5x-yaw p { color: var(--soft); line-height: 1.45; }
+.c5x-yawrow { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr); gap: 10px; align-items: center; margin-top: 10px; }
+.c5x-yawsc, .c5x-yawgr { width: 100%; height: auto; display: block; }
+.c5x-yawgr { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
+.c5x-yawst { margin: 8px 0 0 !important; text-align: center; font-weight: 600; min-height: 1.4em; color: var(--muted) !important; }
+.c5x-yawst.ok { color: var(--ok) !important; }
+.c5x-yawlive { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14px; color: var(--soft); flex-wrap: wrap; }
+.c5x-yawlive button { min-height: 40px; padding: 0 12px; }
+.c5x-yawok { color: var(--ok); font-weight: 700; white-space: nowrap; }

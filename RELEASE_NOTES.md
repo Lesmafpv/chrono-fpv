@@ -35,6 +35,9 @@ Le détail technique est dans `CHANGELOG.md`.
   et un tour qui ne peut pas être mesuré n'est jamais inventé.
 - Calibration de la gate plus sûre : elle n'est validée que si les réglages détectent vraiment les passages,
   et elle explique précisément pourquoi elle échoue (signal trop faible, trop bruité, saturé, point incohérent…).
+- Calibration : avant de commencer, une animation montre comment trouver le côté de ton drone qui émet le
+  plus (le drone pivote, la courbe du signal monte et descend), avec ton vrai signal en direct et le meilleur
+  niveau atteint. Pour les 4 coins, une flèche rappelle de tourner ce côté vers le centre de la gate.
 - Calibration adaptée aux petits circuits : la première mesure se fait à 2 m de la gate (au lieu de 10 m),
   ce qui donne des seuils proches du niveau réel en vol.
 - Historique des sessions mieux protégé : une session abîmée n'est plus jamais effacée, elle est mise de côté
@@ -52,7 +55,7 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ---
 
-*English*: Release notes window before each update (download only starts when you tap “Update”). Offline voice commands (option): “Chrono pause”, “Chrono go”, “Chrono stop” (twice). Guided voice tour (9 steps on the real screens) and ⓘ help icons. New compact home screen and a "Competition" theme (your theme and colour are kept). Timing keeps running in the background during a session (music, YouTube, screen off), and voice
+*English*: Calibration now shows how to find your quad's strongest side (yaw animation + live signal) and to point it at the gate centre for the corners. Release notes window before each update (download only starts when you tap “Update”). Offline voice commands (option): “Chrono pause”, “Chrono go”, “Chrono stop” (twice). Guided voice tour (9 steps on the real screens) and ⓘ help icons. New compact home screen and a "Competition" theme (your theme and colour are kept). Timing keeps running in the background during a session (music, YouTube, screen off), and voice
 announcements lower the other apps' sound. Bluetooth mode for the 2-board box (beta, not yet tried on hardware). More reliable timing when the
 receiver restarts or the link drops (no invented lap times), safer gate calibration with clear reasons when it
 fails (first measurement now 2 m from the gate instead of 10 m, for small tracks), and a protected session history (damaged sessions are set aside, never deleted).

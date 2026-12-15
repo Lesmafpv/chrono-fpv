@@ -18,6 +18,17 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Calibration : « le bon côté du drone »** (demande de l'utilisateur : un drone émet souvent plus d'un côté ;
+  aux 4 coins, on tourne ce côté vers le centre de la gate). Sur l'écran d'avant la calibration : animation vue de
+  dessus (le drone pivote sur le yaw, le lobe d'émission tourne avec lui, la courbe du signal monte quand le côté
+  fort regarde le centre et descend de dos ; plus lent si « réduire les animations » est activé), puis le **vrai
+  signal du pilote en direct** avec le meilleur niveau atteint et « ← côté fort » quand on y revient (bouton
+  « Remettre à zéro »). Aux 4 coins : flèche vers le centre sur le dessin de la gate et consigne « le côté qui émet
+  le plus tourné vers le centre » ; la voix le dit au premier coin. Le tutoriel (aide ⓘ de la calibration) le
+  mentionne. Mesures, seuils et calcul de la calibration inchangés. Fichiers : `c5-extras.js` (`C5X.yawDemo`),
+  `timer.html` (`calIntro`, `gateSvg`, consigne des coins), `c5-i18n.js`, `c5-tuto-content.js`, `c5-themes.css`.
+  Tests : `t68.py` (31 vérifications : animation, synchronisation côté fort/faible, signal réel et maximum, flèche
+  aux coins et pas au centre, anglais, 5 thèmes × 3 tailles dont paysage) ; t24, t56, t59 relancés : OK.
 - **Fenêtre de patch note avant la mise à jour** (demande de l'utilisateur). Quand une nouvelle version est
   trouvée, une fenêtre affiche la version, « bêta », la taille et les notes de la release GitHub mises en forme
   (`C5Update.notesHtml` : titres, intertitres en gras, listes, gras/italique ; liens et images réduits à leur

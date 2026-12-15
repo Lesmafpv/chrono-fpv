@@ -161,6 +161,8 @@
     ["2 m in front of the gate, on the approach line, at flying height. This is the flight floor on a small track. VTX on at race power (no pit mode).",
      "À 2 m devant la gate, dans l'axe d'arrivée, à hauteur de vol. C'est le niveau de fond du vol sur un petit circuit. VTX allumé à la puissance de course (pas de pit mode)."],
     ["Quad inside the gate opening, right in this corner.", "Drone dans l'ouverture de la gate, collé à ce coin."],
+    ["Quad inside the gate opening, right in this corner, the side that transmits the most turned towards the centre of the gate.", "Drone dans l'ouverture de la gate, collé à ce coin, le côté qui émet le plus tourné vers le centre de la gate."],
+    ["Quad inside the gate opening, in the centre.", "Drone dans l'ouverture de la gate, au centre."],
     ["live signal", "signal en direct"], ["above the level 2 m from the gate", "au-dessus du niveau à 2 m de la gate"],
     ["no readings: check the pilot's channel", "aucune lecture : vérifie le canal du pilote"],
     ["Measure", "Mesurer"], ["← Previous position", "← Position précédente"], ["← Back", "← Retour"], ["result", "résultat"],

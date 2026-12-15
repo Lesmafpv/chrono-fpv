@@ -75,6 +75,8 @@
         : "Calibration teaches the app how strong your quad's signal is around your gate, so it counts passes through the gate and not the ones beside it.");
       out.push(fr ? "Faites-la à la première utilisation, ou quand vous changez de gate, d'antenne ou d'emplacement du récepteur."
         : "Do it the first time, or when you change gate, antenna or receiver position.");
+      out.push(fr ? "Un drone émet souvent plus d'un côté : pour les quatre coins, tournez le côté qui émet le plus vers le centre de la gate. L'écran de calibration vous montre comment le trouver."
+        : "A quad often transmits more on one side: for the four corners, turn the side that transmits the most towards the centre of the gate. The calibration screen shows you how to find it.");
       if (c.gateTh) {
         out.push(fr ? "Votre gate est déjà calibrée" + (c.gateName ? ", « " + c.gateName + " »" : "") + ", avec une entrée à " + num(c.enter, l) + " décibels et une sortie à " + num(c.exit, l) + " décibels. Pas besoin de recommencer."
           : "Your gate is already calibrated" + (c.gateName ? ", “" + c.gateName + "”" : "") + ", with entry at " + num(c.enter, l) + " decibels and exit at " + num(c.exit, l) + " decibels. No need to do it again.");

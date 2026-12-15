@@ -3608,7 +3608,84 @@
 
   // ---- crochets appelés par le script du chronomètre ----------------------------------------
   var colors = null, hooks = {};
+  // ---- Calibration : « le bon côté du drone » (1.1.1) ------------------------------------------------
+  // Un drone émet souvent plus d'un côté (antenne du VTX). Avant la calibration : animation vue de dessus
+  // (le drone pivote sur le yaw, le lobe d'émission tourne avec lui, la courbe du signal monte quand le côté
+  // fort regarde le centre de la gate) + lecture en direct du vrai signal avec le maximum atteint.
+  // Purement explicatif : ne touche ni aux mesures ni aux seuils.
+  var yaw = { raf: 0, hist: [], t0: 0, peak: null };
+  function yawHtml() {
+    var q = '<g stroke="var(--soft)" stroke-width="4" stroke-linecap="round"><line x1="-15" y1="-15" x2="15" y2="15"/><line x1="15" y1="-15" x2="-15" y2="15"/></g>' +
+      [[-15, -15], [15, -15], [15, 15], [-15, 15]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="none" stroke="var(--muted)" stroke-width="1.5" opacity=".8"/>'; }).join("") +
+      '<rect x="-7" y="-10" width="14" height="20" rx="3" fill="var(--panel2)" stroke="var(--text)" stroke-width="1.5"/>' +
+      '<path d="M0 -10 V-22" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/><circle cx="0" cy="-24" r="3.5" fill="var(--accent)"/>';
+    return '<div class="card c5x-yaw" id="c5xYaw">' +
+      '<h2 style="margin:0 0 6px;color:var(--text)">' + L("Le bon côté du drone", "The right side of the quad") + "</h2>" +
+      '<p style="margin:0">' + L("Un drone émet rarement autant de tous les côtés : un côté, souvent celui de l'antenne du VTX, donne plus de signal. Fais pivoter ton drone sur lui-même (yaw) devant la gate et repère quand le signal est le plus fort. Pour les 4 coins, tourne ce côté vers le centre de la gate.",
+        "A quad rarely transmits equally on every side: one side, often the VTX antenna side, gives more signal. Spin your quad on itself (yaw) in front of the gate and spot where the signal is strongest. For the 4 corners, turn that side towards the centre of the gate.") + "</p>" +
+      '<div class="c5x-yawrow">' +
+      '<svg class="c5x-yawsc" viewBox="0 0 150 160" aria-hidden="true">' +
+      '<line x1="20" y1="18" x2="130" y2="18" stroke="var(--line2)" stroke-width="8" stroke-linecap="round"/>' +
+      '<circle cx="75" cy="18" r="6" fill="var(--accent-fill)" stroke="var(--text)" stroke-width="1.5"/>' +
+      '<text x="75" y="40" text-anchor="middle" font-size="10" fill="var(--muted)">' + L("centre de la gate", "gate centre") + "</text>" +
+      '<line x1="75" y1="46" x2="75" y2="66" stroke="var(--line2)" stroke-width="1.5" stroke-dasharray="3 4"/>' +
+      '<g transform="translate(75 101)"><g id="c5xYawQ">' +
+      '<path d="M0 -12 C-24 -26 -20 -52 0 -56 C20 -52 24 -26 0 -12Z" fill="var(--accent)" opacity=".3"/>' + q + "</g></g></svg>" +
+      '<svg class="c5x-yawgr" viewBox="0 0 200 120" aria-hidden="true">' +
+      '<line x1="0" y1="22" x2="200" y2="22" stroke="var(--ok)" stroke-width="1" stroke-dasharray="4 4" opacity=".7"/>' +
+      '<text x="4" y="16" font-size="10" fill="var(--ok)">' + L("côté fort vers le centre", "strong side to centre") + "</text>" +
+      '<text x="4" y="114" font-size="10" fill="var(--muted)">' + L("côté faible", "weak side") + "</text>" +
+      '<polyline id="c5xYawLine" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" points=""/>' +
+      '<circle id="c5xYawDot" r="4.5" fill="var(--accent)" cx="196" cy="60"/></svg></div>' +
+      '<p class="c5x-yawst" id="c5xYawSt">&nbsp;</p>' +
+      '<div class="c5x-yawlive"><span id="c5xYawLive">' + L("Ton drone : en attente du signal…", "Your quad: waiting for signal…") + '</span>' +
+      '<button class="ghost" id="c5xYawReset">' + L("Remettre à zéro", "Reset") + "</button></div></div>";
+  }
+  function yawSignal(deg) { var r = deg * Math.PI / 180; return 0.5 + 0.5 * Math.cos(r); }   // 1 = côté fort vers le centre
+  function yawStart() {
+    cancelAnimationFrame(yaw.raf); yaw.hist = []; yaw.t0 = 0; yaw.peak = null;
+    var rb = $("c5xYawReset"); if (rb) rb.onclick = function () { yaw.peak = null; yawLive(yaw.last); };
+    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var PERIOD = reduce ? 14000 : 7000, lastS = -1;
+    function frame(t) {
+      var q = $("c5xYawQ"); if (!q) return;                 // écran quitté : arrêt
+      if (!yaw.t0) yaw.t0 = t;
+      var ph = ((t - yaw.t0) % PERIOD) / PERIOD;
+      // pivote, ralentit quand le côté fort passe face au centre (pour qu'on le voie)
+      var deg = 360 * (ph - Math.sin(2 * Math.PI * ph) / (2 * Math.PI) * 0.55);
+      q.setAttribute("transform", "rotate(" + deg.toFixed(1) + ")");
+      var v = yawSignal(deg) + (Math.sin(t / 97) + Math.sin(t / 41)) * 0.018;
+      yaw.hist.push(v); if (yaw.hist.length > 100) yaw.hist.shift();
+      var pts = yaw.hist.map(function (x, i) { return (196 - (yaw.hist.length - 1 - i) * 1.96).toFixed(1) + "," + (100 - x * 78).toFixed(1); }).join(" ");
+      $("c5xYawLine").setAttribute("points", pts);
+      $("c5xYawDot").setAttribute("cy", (100 - v * 78).toFixed(1));
+      var st = yawSignal(deg) > 0.85 ? 2 : yawSignal(deg) < 0.3 ? 0 : 1;
+      if (st !== lastS) {
+        lastS = st;
+        var e = $("c5xYawSt");
+        e.className = "c5x-yawst" + (st === 2 ? " ok" : "");
+        e.textContent = st === 2 ? L("✓ Côté fort vers le centre : signal au plus haut", "✓ Strong side to the centre: highest signal")
+          : st === 0 ? L("Côté faible vers le centre : le signal baisse", "Weak side to the centre: the signal drops")
+          : L("Le drone pivote…", "The quad turns…");
+      }
+      yaw.raf = requestAnimationFrame(frame);
+    }
+    yaw.raf = requestAnimationFrame(frame);
+  }
+  // Vrai signal du pilote (médiane récente, dBm) : valeur et meilleur niveau atteint.
+  function yawLive(db) {
+    yaw.last = db;
+    var e = $("c5xYawLive"); if (!e) return;
+    if (!Number.isFinite(db)) { e.textContent = L("Ton drone : aucune lecture, vérifie le canal du pilote", "Your quad: no reading, check the pilot's channel"); return; }
+    if (yaw.peak === null || db > yaw.peak) yaw.peak = db;
+    var f = function (x) { var t = x.toFixed(1); return window.C5LANG === "en" ? t : t.replace(".", ","); };
+    var gap = yaw.peak - db;
+    e.innerHTML = L("Ton drone : ", "Your quad: ") + "<b>" + f(db) + " dB</b> · " + L("meilleur ", "best ") + f(yaw.peak) + " dB" +
+      (gap <= 1.5 ? ' <span class="c5x-yawok">' + L("← côté fort", "← strong side") + "</span>" : "");
+  }
+
   window.C5X = {
+    yawDemo: { html: yawHtml, start: yawStart, live: yawLive },
     useColors: function (arr) { colors = arr; arr[0] = pilotOneColor(); },
     hooks: function (h) { hooks = h || {}; },
     sessionEnded: sessionEnded,
