@@ -3,461 +3,659 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chrono FPV — le chrono FPV pour FPVGate C5MK</title>
-<meta name="description" content="Chrono FPV : application Android gratuite de chronométrage FPV pour le récepteur FPVGate C5MK. Version bêta.">
-<meta property="og:title" content="Chrono FPV">
-<meta property="og:description" content="Le chrono FPV pour FPVGate C5MK — application Android, version bêta.">
-<meta property="og:image" content="https://lesmafpv.github.io/chrono-fpv/captures/01-chrono.webp">
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<style>
-body{margin:0;background:#07090b}
-a{color:#2bf59b}a:hover{color:#8dffcc}
-.ph{width:100%;max-width:300px;aspect-ratio:390/844;border-radius:34px;border:7px solid #1b2128;background:#0d1115;overflow:hidden;box-shadow:0 30px 60px -20px rgba(0,0,0,.7),0 0 0 1px #2a323b;flex:0 1 300px}
-.ph img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
-.row{display:flex;flex-wrap:wrap;gap:56px;align-items:center;justify-content:space-between}
-.txt{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:18px}
-.phones{flex:1 1 520px;display:flex;gap:24px;justify-content:center}
-.li{display:flex;gap:12px;align-items:flex-start;font-size:17px;line-height:1.5;color:#c9d3dc}
-.li b{color:#eef3f7;font-weight:600}
-@media (max-width:720px){.phones{gap:14px}.ph{border-width:5px;border-radius:26px}.hero-h{font-size:52px !important}.sec-h{font-size:36px !important}}
-.lb{min-height:44px;min-width:48px;padding:0 12px;border-radius:999px;border:0;background:transparent;color:#9aa8b4;font-weight:600;font-size:14px;cursor:pointer;font-family:inherit}
-.lb[aria-pressed="true"]{background:#2bf59b;color:#04120b;font-weight:700}
-[hidden]{display:none !important}
-</style>
+<title>Chrono FPV : le chronomètre FPV Android pour FPVGate C5MK</title>
+<meta name="description" content="Chronomètre FPV gratuit pour Android et le récepteur FPVGate C5MK : tours, courses, coach, statistiques et analyse de réception, hors ligne. Version bêta.">
+<meta name="theme-color" content="#050608">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://lesmafpv.github.io/chrono-fpv/">
+<link rel="alternate" hreflang="fr" href="https://lesmafpv.github.io/chrono-fpv/?lang=fr">
+<link rel="alternate" hreflang="en" href="https://lesmafpv.github.io/chrono-fpv/?lang=en">
+<link rel="alternate" hreflang="x-default" href="https://lesmafpv.github.io/chrono-fpv/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Chrono FPV">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_GB">
+<meta property="og:url" content="https://lesmafpv.github.io/chrono-fpv/">
+<meta property="og:title" content="Chrono FPV. Ton vol. Ton temps. Ta progression.">
+<meta property="og:description" content="Le chronomètre FPV nouvelle génération, gratuit, pour Android et le récepteur FPVGate C5MK. Version bêta.">
+<meta property="og:image" content="https://lesmafpv.github.io/chrono-fpv/assets/img/partage.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Chrono FPV : une course en cours dans l'application, au bord d’un circuit FPV">
+<meta property="og:image:type" content="image/jpeg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Chrono FPV. Ton vol. Ton temps. Ta progression.">
+<meta name="twitter:description" content="Le chronomètre FPV nouvelle génération, gratuit, pour Android et le récepteur FPVGate C5MK. Version bêta.">
+<meta name="twitter:image" content="https://lesmafpv.github.io/chrono-fpv/assets/img/partage.jpg">
+<meta name="twitter:image:alt" content="Chrono FPV : une course en cours dans l'application, au bord d'un circuit FPV">
+<link rel="icon" href="assets/img/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/img/icone-180.png">
+<link rel="preload" href="assets/fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/site.css">
+<script>
+/* Avant l'affichage : choisit la langue. Les textes anglais ne sont chargés que si on en a besoin. */
+(function (d) {
+  var e = d.documentElement, g = null, q = new URLSearchParams(location.search).get("lang"), ok = /^(fr|en)$/;
+  try { g = localStorage.getItem("chrono-fpv-lang"); } catch (x) {}
+  if (/^#en-/.test(location.hash) && !ok.test(q)) q = "en";
+  e.classList.add("js");
+  e.dataset.l = ok.test(q) ? q : ok.test(g) ? g : /^fr/i.test(navigator.language + "") ? "fr" : "en";
+  if (e.dataset.l === "en") { e.classList.add("attend"); setTimeout(function () { e.classList.remove("attend"); }, 1500); }
+})(document);
+</script>
+<script defer src="assets/js/site.js"></script>
+<script defer src="assets/js/versions.js"></script>
+<script defer src="assets/js/vol.js"></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Chrono FPV","operatingSystem":"Android 8.0+","applicationCategory":"SportsApplication","softwareVersion":"1.0-beta3","inLanguage":["fr","en"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"LesmaFPV","url":"https://github.com/Lesmafpv"},"license":"https://creativecommons.org/licenses/by-nc-sa/4.0/","url":"https://lesmafpv.github.io/chrono-fpv/","image":"https://lesmafpv.github.io/chrono-fpv/assets/img/partage.jpg","downloadUrl":"https://github.com/Lesmafpv/chrono-fpv/releases"}
+</script>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Comment installer l'appli ?", "acceptedAnswer": {"@type": "Answer", "text": "Télécharge le fichier APK, ouvre-le sur ton téléphone et accepte l'installation depuis cette source quand Android le demande. Branche ensuite le récepteur et ouvre Chrono FPV."}}, {"@type": "Question", "name": "Où télécharger Chrono FPV ?", "acceptedAnswer": {"@type": "Answer", "text": "Sur cette page, ou dans les Releases GitHub du projet. C'est gratuit, sans publicité et sans compte."}}, {"@type": "Question", "name": "Comment se font les mises à jour ?", "acceptedAnswer": {"@type": "Answer", "text": "Depuis la 1.0 bêta 2, l'appli vérifie une fois par jour s'il existe une nouvelle version. Si oui, une carte « Nouvelle version » s'affiche : touche Voir, puis Mettre à jour, et confirme dans Android. Tes données sont conservées. Tout se règle dans Réglages › À propos et support › Mises à jour. Si tu as la toute première 1.0 bêta, installe la 1.0 bêta 2 une fois à la main, par-dessus."}}, {"@type": "Question", "name": "L'appli fonctionne-t-elle sans internet ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Le chrono, l'historique et le coach fonctionnent entièrement sur le téléphone. Internet ne sert qu'à chercher une nouvelle version de l'appli ou à télécharger un firmware officiel du récepteur."}}, {"@type": "Question", "name": "Quel matériel est compatible ?", "acceptedAnswer": {"@type": "Answer", "text": "Un téléphone Android 8.0 ou plus récent avec USB-C (OTG) et un récepteur FPVGate C5MK : Waveshare ESP32-C5-Zero, Seeed XIAO ESP32-C5 ou C5MK AIO. Le détail est dans la section Compatibilité."}}, {"@type": "Question", "name": "Comment régler la détection pour ma gate ?", "acceptedAnswer": {"@type": "Answer", "text": "Lance la calibration de la gate, ou choisis un niveau de sensibilité dans Réglages › Chronométrage. Tu peux aussi y régler les seuils d'entrée et de sortie et le temps de tour minimum. Pour un petit circuit avec de petites gates, suis le conseil IPEX sans antenne."}}, {"@type": "Question", "name": "Mon récepteur ne se connecte pas, que faire ?", "acceptedAnswer": {"@type": "Answer", "text": "Vérifie que ton câble ou ton adaptateur est bien compatible OTG, puis ouvre Diagnostic USB dans Réglages › Matériel et firmware : il affiche la détection, la permission, les interfaces et les octets reçus. Joins ces informations à ton signalement si le problème continue."}}, {"@type": "Question", "name": "Android refuse d'installer la mise à jour", "acceptedAnswer": {"@type": "Answer", "text": "Tu as sans doute une ancienne version de test, dont la signature est différente. Enregistre d'abord une sauvegarde (Réglages › Sauvegarde et restauration › Enregistrer le fichier…), désinstalle l'ancienne appli, installe la nouvelle, puis restaure ta sauvegarde."}}, {"@type": "Question", "name": "Comment signaler un problème ?", "acceptedAnswer": {"@type": "Answer", "text": "Ouvre une issue sur GitHub en décrivant ce que tu faisais, ton téléphone et ta carte C5. Tu peux aussi écrire à LesmaFPV88@gmail.com."}}]}
+</script>
 </head>
 <body>
+<a class="skip" href="#contenu" data-i="t040">Aller au contenu</a>
 
-<div style="background: #07090b; color: #eef3f7; font-family: Inter, system-ui, sans-serif; min-height: 100vh">
-
-<div class="lang-block" lang="fr" data-lang="fr">
-<header style="max-width: 1240px; margin: 0 auto; padding: 22px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
-<div style="display: flex; align-items: center; gap: 12px">
-<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2bf59b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2M9 2h6"></path></svg>
-<span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: .02em">Chrono FPV</span>
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: #2bf59b; border: 1px solid #2bf59b; border-radius: 6px; padding: 3px 7px">BÊTA</span>
-</div>
-<nav style="display: flex; gap: 22px; flex-wrap: wrap; font-size: 15px">
-<a href="#chrono" style="color: #9aa8b4; text-decoration: none">Chrono</a>
-<a href="#coach" style="color: #9aa8b4; text-decoration: none">Coach</a>
-<a href="#historique" style="color: #9aa8b4; text-decoration: none">Historique</a>
-<a href="#reception" style="color: #9aa8b4; text-decoration: none">Réception</a>
-<a href="#materiel" style="color: #9aa8b4; text-decoration: none">Matériel</a>
-<a href="#telecharger" style="color: #2bf59b; text-decoration: none; font-weight: 600">Télécharger</a>
-</nav>
-<div role="group" aria-label="Langue" style="display: flex; gap: 4px; border: 1px solid #2a333c; border-radius: 999px; padding: 4px">
-<button type="button" class="lb" data-set="fr">FR</button>
-<button type="button" class="lb" data-set="en">EN</button>
-</div>
+<header class="top" id="top">
+  <div class="top-in">
+    <a class="brand" href="#accueil" aria-label="Chrono FPV Bêta, accueil" data-i-aria-label="t001">
+      <svg class="logo" viewBox="0 0 60 64" aria-hidden="true"><use href="#i-logo"/></svg><span class="mot">Chrono FPV</span><span class="chip" data-i="t041">Bêta</span>
+    </a>
+    <svg class="mini" id="mini" viewBox="0 0 96 40" aria-hidden="true"><path d="M30 8C16 8 6 13 6 22S15 34 27 33 40 25 50 27 63 35 74 33 92 24 88 15 73 5 62 9 52 18 43 16 38 8 30 8Z"/><path class="fait" pathLength="1" d="M30 8C16 8 6 13 6 22S15 34 27 33 40 25 50 27 63 35 74 33 92 24 88 15 73 5 62 9 52 18 43 16 38 8 30 8Z"/><circle r="4"/></svg>
+    <nav class="nav" id="menu" aria-label="Navigation principale" data-i-aria-label="t002">
+      <a href="#accueil" data-i="t042">Accueil</a>
+      <a href="#fonctionnalites" data-i="t043">Fonctionnalités</a>
+      <a href="#pourquoi" data-i="t044">Pourquoi ?</a>
+      <a href="#galerie" data-i="t045">Galerie</a>
+      <a href="#actualites" data-i="t046">Actualités</a>
+      <a href="#compatibilite" data-i="t047">Compatibilité</a>
+      <a href="#faq">FAQ</a>
+      <a class="nav-dl" href="#telecharger" data-i="t048">Télécharger</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Langue" data-i-aria-label="t003">
+      <button type="button" data-set="fr" aria-pressed="true" aria-label="FR, français">FR</button>
+      <button type="button" data-set="en" aria-pressed="false" aria-label="EN, English">EN</button>
+    </div>
+    <button type="button" class="burger" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span></span><span></span></button>
+  </div>
 </header>
 
-<section style="max-width: 1240px; margin: 0 auto; padding: 56px 32px 96px">
-<div class="row">
-<div class="txt" style="flex-basis: 480px">
-<span style="align-self: flex-start; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; border: 1px solid #1f5c43; background: #0c1d16; padding: 7px 12px; border-radius: 999px">Version bêta · appli Android gratuite · pour récepteur FPVGate C5MK</span>
-<h1 class="hero-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 72px; line-height: 1.02; letter-spacing: -.02em">Ton chrono FPV<br><span style="color: #2bf59b">dans la poche.</span></h1>
-<p style="margin: 0; font-size: 20px; line-height: 1.55; color: #b4c0ca">Branche le récepteur FPVGate C5MK sur ton téléphone en USB-C : Chrono FPV compte tes tours, anime tes courses, suit ta progression et te coache — sans internet, sans abonnement.</p>
-<div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px">
-<a href="#telecharger" style="background: #2bf59b; color: #04120b; font-weight: 700; padding: 15px 26px; border-radius: 12px; text-decoration: none; font-size: 17px">Télécharger l'APK</a>
-<a href="#chrono" style="border: 1px solid #2a333c; color: #eef3f7; font-weight: 600; padding: 15px 26px; border-radius: 12px; text-decoration: none; font-size: 17px">Découvrir</a>
-</div>
-<div style="display: flex; gap: 28px; flex-wrap: wrap; margin-top: 18px">
-<div style="display: flex; flex-direction: column"><span style="font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; color: #ffc531">5</span><span style="font-size: 14px; color: #8a97a3">modes de course</span></div>
-<div style="display: flex; flex-direction: column"><span style="font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; color: #ffc531">5</span><span style="font-size: 14px; color: #8a97a3">thèmes d'affichage</span></div>
-<div style="display: flex; flex-direction: column"><span style="font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; color: #ffc531">100 %</span><span style="font-size: 14px; color: #8a97a3">hors ligne et privé</span></div>
-</div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/01-chrono.webp" alt="Écran Chrono : record personnel, carte Session et bouton Démarrer"></div>
-<div class="ph" style="margin-top: 64px"><img loading="lazy" src="captures/02-course.webp" alt="Course en cours : grand chrono, écart, cartes de tours et signal"></div>
-</div>
-</div>
+<main id="contenu">
+
+<!-- ============ ACCUEIL ============ -->
+<section class="hero" id="accueil">
+  <canvas class="hero-cv" id="vol" aria-hidden="true"></canvas>
+  <div class="wrap hero-in">
+    <div class="hero-txt">
+      <h1 data-i="t049">Ton vol.<br>Ton temps.<br>Ta progression.</h1>
+      <p class="lead" data-i="t050">Le chronomètre FPV nouvelle génération. Chronométrage, entraînement, statistiques et analyse de réception réunis dans une seule application.</p>
+      <div class="cta">
+        <a class="btn" href="#telecharger" data-i="t051">Télécharger Chrono FPV</a>
+        <a class="lien" href="#fonctionnalites" data-i="t052">Découvrir les fonctionnalités</a>
+      </div>
+      <p class="hero-note" data-i="t053">Appli Android gratuite, pour le récepteur FPVGate C5MK. Le chrono fonctionne hors ligne, sans abonnement.</p>
+    </div>
+    <div class="hero-ph" id="ph-hero">
+      <div class="ph g" aria-hidden="true"><img src="captures/1.0-beta3/03-resultats-240.webp" srcset="captures/1.0-beta3/03-resultats-240.webp 240w, captures/1.0-beta3/03-resultats-400.webp 400w" sizes="(max-width:860px) 80px, 190px" width="400" height="866" alt=""></div>
+      <div class="ph d" aria-hidden="true"><img src="captures/1.0-beta3/12-progression-240.webp" srcset="captures/1.0-beta3/12-progression-240.webp 240w, captures/1.0-beta3/12-progression-400.webp 400w" sizes="(max-width:860px) 80px, 190px" width="400" height="866" alt=""></div>
+      <button type="button" class="ph zoom c" data-z="02-course"><img fetchpriority=high src="captures/1.0-beta3/02-course-400.webp" srcset="captures/1.0-beta3/02-course-240.webp 240w, captures/1.0-beta3/02-course-400.webp 400w, captures/1.0-beta3/02-course-560.webp 560w, captures/1.0-beta3/02-course.webp 780w" sizes="(max-width:860px) 56vw, 300px" width="780" height="1688" alt="Course en cours dans Chrono FPV : grand chrono, écart avec le record, cartes de tours et courbe du signal" data-i-alt="t004"></button>
+      
+    </div>
+  </div>
+  <div class="trace">
+    <canvas id="trace" aria-hidden="true"></canvas>
+    <div class="wrap trace-in">
+      <p data-i="t055">Le récepteur est posé à la gate rouge. À chaque passage, le signal du drone culmine et le tour est compté.</p>
+      <button type="button" class="petit" id="pause">Pause</button>
+    </div>
+  </div>
 </section>
 
-<section style="border-top: 1px solid #141a20; border-bottom: 1px solid #141a20; background: #0a0d10">
-<div style="max-width: 1240px; margin: 0 auto; padding: 56px 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px">
-<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: #2bf59b; font-size: 14px">01</span><b style="font-size: 19px">Branche</b><span style="color: #9aa8b4; line-height: 1.5">Le récepteur C5 sur le téléphone, avec un câble ou un adaptateur USB-C OTG. Il est reconnu tout seul.</span></div>
-<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: #2bf59b; font-size: 14px">02</span><b style="font-size: 19px">Choisis</b><span style="color: #9aa8b4; line-height: 1.5">Les pilotes, leurs canaux vidéo, leurs drones, la piste et le mode de course.</span></div>
-<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: #2bf59b; font-size: 14px">03</span><b style="font-size: 19px">Vole</b><span style="color: #9aa8b4; line-height: 1.5">Chaque passage de gate est compté, annoncé à la voix et enregistré. Le reste se fait tout seul.</span></div>
+<!-- ============ EN BREF ============ -->
+<div class="brief">
+  <div class="wrap brief-in">
+    <ol class="steps">
+      <li><b data-i="t056">Branche</b><span data-i="t057">Le récepteur C5 sur le téléphone, avec un câble ou un adaptateur USB-C OTG. Il est reconnu tout seul.</span></li>
+      <li><b data-i="t058">Choisis</b><span data-i="t059">Les pilotes, leurs canaux vidéo, leurs drones, la piste et le mode de course.</span></li>
+      <li><b data-i="t060">Vole</b><span data-i="t061">Chaque passage de gate est compté, annoncé à la voix et enregistré. Le reste se fait tout seul.</span></li>
+    </ol>
+    <dl class="facts">
+      <div><dt data-i="t062">modes de course</dt><dd>5</dd></div>
+      <div><dt data-i="t063">thèmes d’affichage</dt><dd>6</dd></div>
+      <div><dt data-i="t064">du chronométrage hors ligne</dt><dd data-i="t065">100 %</dd></div>
+    </dl>
+  </div>
 </div>
+
+<!-- ============ FONCTIONNALITÉS ============ -->
+<section class="sec" id="fonctionnalites">
+  <div class="wrap">
+    <div class="head">
+      <h2 data-i="t066">Tout ce qu’il te faut au bord de la piste</h2>
+      <p data-i="t067">Branche le récepteur, et le téléphone devient ta tour de contrôle : il compte tes tours, anime tes courses, suit ta progression et te coache.</p>
+    </div>
+    <div class="index">
+      <div class="lignes">
+        <a class="ligne" href="#chrono" data-cap="02-course"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 42V22a16 16 0 0 1 32 0v20"/><path class="c" d="M24 32V22M24 32l7 4"/><circle class="c" cx="24" cy="32" r="1.5"/></svg><span><b data-i="t068">Chronométrage FPV</b><span data-i="t069">Cinq modes, plusieurs pilotes à la fois, un grand chrono lisible de loin et l’écart en direct avec ton record.</span></span></a>
+        <a class="ligne" href="#departs" data-cap="01-chrono"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 19h7l10-9v28l-10-9H8z"/><path class="c" d="M31 18c3 3 3 9 0 12M36 13c6 6 6 16 0 22"/></svg><span><b data-i="t070">Départs et annonces vocales</b><span data-i="t071">Feux de départ façon F1, temps annoncés à voix haute à chaque tour, vibrations.</span></span></a>
+        <a class="ligne" href="#commandes-vocales" data-cap="18-pause-vocale"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="18" y="6" width="12" height="22" rx="6"/><path d="M11 23a13 13 0 0 0 26 0M24 36v6M17 42h14"/><path class="c" d="M5 17v10M43 17v10"/></svg><span><b data-i="t072">Commandes vocales</b><span data-i="t073">Pause, reprise et arrêt à la voix, sans internet. En option.</span></span></a>
+        <a class="ligne" href="#coach" data-cap="06-coach"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="9"/><path class="c" d="M24 24 40 8M34 8h6v6"/></svg><span><b data-i="t074">Coach et entraînement</b><span data-i="t075">Un bilan après chaque session, des objectifs calculés sur tes vrais tours et des programmes de 4 séances.</span></span></a>
+        <a class="ligne" href="#historique" data-cap="11-comparateur"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M7 7v34h34"/><path class="c" d="m13 31 8-9 7 5 12-16"/><path d="M13 36v1M21 34v3M28 35v2M36 30v7"/></svg><span><b data-i="t076">Historique et statistiques</b><span data-i="t077">Progression, records par piste et comparateur de pilotes ou de drones, avec export CSV.</span></span></a>
+        <a class="ligne" href="#reception" data-cap="05-reception"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 36h10c5 0 5-25 9-25s4 25 9 25h10"/><path class="c" d="M5 22h6M16 22h5M27 22h5M37 22h6"/></svg><span><b data-i="t078">Analyse de réception RF</b><span data-i="t079">Qualité de mesure, marge de chaque passage et anomalies rattachées au bon tour.</span></span></a>
+        <a class="ligne" href="#materiel" data-cap="15-materiel"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="13" y="9" width="22" height="30" rx="2"/><path d="M13 16H8M13 24H8M13 32H8M35 16h5M35 24h5M35 32h5"/><path class="c" d="M19 15h10v8H19zM21 33h6"/></svg><span><b data-i="t080">Gestion du matériel</b><span data-i="t081">Firmware du récepteur mis à jour par USB, diagnostic, choix d’antenne et calibration de la gate.</span></span></a>
+      </div>
+      <div class="ph index-ph" id="index-ph" aria-hidden="true"><img loading="lazy" class=on data-n="02-course" src="captures/1.0-beta3/02-course-400.webp" width="400" height="866" alt=""><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="01-chrono" data-src="captures/1.0-beta3/01-chrono-400.webp" width="400" height="866" alt=""><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="18-pause-vocale" data-src="captures/1.0-beta3/18-pause-vocale-400.webp" width="400" height="866" alt=""><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="06-coach" data-src="captures/1.0-beta3/06-coach-400.webp" width="400" height="866" alt=""><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="11-comparateur" data-src="captures/1.0-beta3/11-comparateur-400.webp" width="400" height="866" alt=""><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="05-reception" data-src="captures/1.0-beta3/05-reception-400.webp" width="400" height="866" alt=""><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="15-materiel" data-src="captures/1.0-beta3/15-materiel-400.webp" width="400" height="866" alt=""></div>
+    </div>
+  </div>
 </section>
 
-<section id="chrono" style="max-width: 1240px; margin: 0 auto; padding: 112px 32px 48px">
-<div class="row">
-<div class="txt">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; letter-spacing: .1em">CHRONOMÉTRAGE</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">Lisible de loin, pensé pour la piste.</h2>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>5 modes :</b> entraînement libre, course en N tours, maximum de tours en temps limité, meilleur tour, meilleurs 3 tours consécutifs.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Plusieurs pilotes à la fois</b>, chacun sur son canal, avec son drone et ses seuils de détection.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Départ aux feux F1</b>, grand chrono, écart en direct avec ton record, cartes de tours, barres et courbe de signal.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Annonces vocales</b> des temps et du temps restant, vibrations, mode plein écran.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Temps dans les lunettes HDZero</b> (OSD) — nécessite une carte Seeed Studio XIAO ESP32-S3 — et tableau des résultats partageable en image.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Rien ne se perd :</b> la session est sauvegardée à chaque tour, et reprise si Android ferme l'appli.</span></div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/03-resultats.webp" alt="Résultats de la session : meilleur tour, moyenne, régularité"></div>
-</div>
-</div>
+<!-- ============ POURQUOI ============ -->
+<section class="sec s-pq" id="pourquoi">
+  <div class="wrap">
+    <div class="head"><h2 data-i="t082">Pourquoi choisir Chrono FPV ?</h2></div>
+    <ul class="pq">
+      <li><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M15 15 33 33M33 15 15 33"/><circle cx="11" cy="11" r="6"/><circle cx="37" cy="11" r="6"/><circle cx="11" cy="37" r="6"/><circle cx="37" cy="37" r="6"/><circle class="c" cx="24" cy="24" r="3"/></svg><h3 data-i="t083">Pensé pour le FPV</h3><p data-i="t084">Un chronométrage qui suit tes sessions de vol : chaque passage de gate est compté et enregistré. La pause te laisse changer de batterie sans fausser tes tours.</p></li>
+      <li><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><circle cx="17" cy="16" r="7"/><path d="M4 40c0-9 5-14 13-14s13 5 13 14"/><path class="c" d="M31 10a7 7 0 0 1 0 12M35 27c6 2 9 6 9 13"/></svg><h3 data-i="t085">Plusieurs pilotes, une seule application</h3><p data-i="t086">Chaque pilote a son canal, son drone et ses performances. Pas besoin de multiplier les outils.</p></li>
+      <li><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="13" y="5" width="22" height="38" rx="4"/><path d="M21 37h6"/><path class="c" d="m18 21 5 5 8-9"/></svg><h3 data-i="t087">Fonctionne hors ligne</h3><p data-i="t088">Chrono, historique et coach s’utilisent sans connexion, et tes données restent sur ton téléphone. Internet sert seulement à télécharger : mises à jour, firmware du récepteur, modèle vocal.</p></li>
+      <li class="plus-q"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 42V22a16 16 0 0 1 32 0v20"/><path class="c" d="M24 34V22M18 28h12"/></svg><h3 data-i="t089">Bien plus qu’un chronomètre</h3>
+        <ul>
+          <li><a href="#historique" data-i="t090">Historique des sessions</a></li>
+          <li><a href="#historique" data-i="t091">Records et statistiques</a></li>
+          <li><a href="#coach">FPV Coach</a></li>
+          <li><a href="#reception" data-i="t092">Analyse de la réception radio</a></li>
+          <li><a href="#materiel" data-i="t093">Gestion du matériel compatible</a></li>
+          <li><a href="#compatibilite" data-i="t094">Affichage OSD HDZero, avec la carte requise</a></li>
+        </ul></li>
+      <li><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="18" y="6" width="12" height="22" rx="6"/><path d="M11 23a13 13 0 0 0 26 0M24 36v6M17 42h14"/><path class="c" d="M5 17v10M43 17v10"/></svg><h3 data-i="t095">Commandes vocales optionnelles</h3><p data-i="t096">Contrôle le chrono sans toucher le téléphone. La reconnaissance se fait sur place avec <a href="#commandes-vocales">Vosk</a>. Le modèle vocal n’est téléchargé que si tu actives l’option.</p></li>
+      <li class="evolue"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40h32M8 40V8"/><path class="c" d="m14 32 9-9 6 5 11-14M33 14h7v7"/></svg><div><h3 data-i="t098">Une application qui évolue</h3><p data-i="t099">Chrono FPV avance avec les retours des pilotes, version après version. <a href="#actualites">Voir les nouveautés</a></p></div></li>
+    </ul>
+  </div>
 </section>
 
-<section id="coach" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 48px">
-<div class="row" style="flex-direction: row-reverse">
-<div class="txt">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #ffc531; letter-spacing: .1em">COACH FPV</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">Un coach qui apprend à te connaître.</h2>
-<p style="margin: 0; font-size: 18px; line-height: 1.55; color: #b4c0ca">Après chaque session, un bilan d'entraînement explique ce qui progresse, ce qui stagne et pourquoi — avec un niveau de confiance pour chaque constat. Jamais d'affirmation sans données.</p>
-<div class="li"><span style="color: #ffc531">▸</span><span><b>Objectifs sur mesure</b> — régularité, constance, progression, record, endurance — calculés sur tes vrais tours, en facile, intermédiaire ou ambitieux.</span></div>
-<div class="li"><span style="color: #ffc531">▸</span><span><b>Programmes de 4 séances</b> qui s'adaptent : plus dur quand tu réussis, plus accessible après deux échecs, sans pénalité.</span></div>
-<div class="li"><span style="color: #ffc531">▸</span><span><b>Points forts et axes de travail</b>, habitudes repérées (échauffement, fin de session, piste, drone) et recommandations concrètes et mesurables.</span></div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/06-coach.webp" alt="Tableau de bord du Coach FPV"></div>
-<div class="ph"><img loading="lazy" src="captures/04-bilan-entrainement.webp" alt="Bilan d'entraînement de fin de session"></div>
-</div>
-</div>
-<div style="display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; margin-top: 56px">
-<div class="ph" style="max-width: 250px"><img loading="lazy" src="captures/07-objectifs.webp" alt="Choix d'un objectif et de son niveau"></div>
-<div class="ph" style="max-width: 250px"><img loading="lazy" src="captures/08-programme.webp" alt="Programme d'entraînement en 4 séances"></div>
-<div class="ph" style="max-width: 250px"><img loading="lazy" src="captures/09-progression-coach.webp" alt="Progression par semaine et par mois"></div>
-</div>
+<!-- ============ EN DÉTAIL ============ -->
+<section class="sec s-chrono" id="chrono">
+  <div class="wrap">
+    <div class="head"><h2 data-i="t100">Lisible de loin, pensé pour la piste</h2></div>
+    <div class="anat">
+      <div class="anat-ph"><button type="button" class="ph zoom " data-z="02-course"><img loading="lazy" src="captures/1.0-beta3/02-course-400.webp" srcset="captures/1.0-beta3/02-course-240.webp 240w, captures/1.0-beta3/02-course-400.webp 400w, captures/1.0-beta3/02-course-560.webp 560w, captures/1.0-beta3/02-course.webp 780w" sizes="(max-width:860px) 56vw, 300px" width="780" height="1688" alt="Écran de course : grand chrono, écart avec le record, cartes de tours, barres et courbe du signal" data-i-alt="t005"></button><div class="pins" aria-hidden="true"><i style="left:0%;top:26%" data-p="1">1</i><i style="left:100%;top:26%" data-p="2">2</i><i style="left:0%;top:42.4%" data-p="3">3</i><i style="left:62%;top:51.5%" data-p="4">4</i><i style="left:100%;top:57.2%" data-p="5">5</i></div></div>
+      <div class="anat-txt">
+        <ol class="legende"><li data-p="1"><b data-i="t101">Grand chrono</b><span data-i="t102">lisible de loin, avec un mode plein écran</span></li><li data-p="2"><b data-i="t103">Écart en direct</b><span data-i="t104">avec ton record, pendant que tu voles</span></li><li data-p="3"><b data-i="t105">Cartes de tours</b><span data-i="t106">chaque temps, et ton record mis en évidence</span></li><li data-p="4"><b data-i="t107">Barres</b><span data-i="t108">tes tours comparés d’un coup d’œil</span></li><li data-p="5"><b data-i="t109">Courbe de signal</b><span data-i="t110">chaque passage de gate vu par le récepteur</span></li></ol>
+        <div class="modes" data-mode="libre">
+          <h3 data-i="t111">5 modes de course</h3>
+          <div class="seg" role="group" aria-label="Mode de course" data-i-aria-label="t006"><button type="button" data-mode="libre" aria-pressed="true" data-i="t112">Entraînement libre</button><button type="button" data-mode="tours" aria-pressed="false" data-i="t113">Course en N tours</button><button type="button" data-mode="temps" aria-pressed="false" data-i="t114">Maximum de tours</button><button type="button" data-mode="meilleur" aria-pressed="false" data-i="t115">Meilleur tour</button><button type="button" data-mode="trois" aria-pressed="false" data-i="t116">3 tours consécutifs</button></div>
+          <svg viewBox="0 0 560 150" aria-hidden="true"><path class="base" d="M10 131H550"/><rect class="b0" x="20" y="84" width="42" height="46"/><rect class="b1" x="78" y="56" width="42" height="74"/><rect class="b2" x="136" y="100" width="42" height="30"/><rect class="b3" x="194" y="78" width="42" height="52"/><rect class="b4" x="252" y="42" width="42" height="88"/><rect class="b5" x="310" y="90" width="42" height="40"/><rect class="b6" x="368" y="94" width="42" height="36"/><rect class="b7" x="426" y="86" width="42" height="44"/><rect class="b8" x="484" y="64" width="42" height="66"/><path class="fin" d="M368 14V142"/><path class="lim" d="M484 14V142"/></svg>
+          <div class="modes-t" aria-live="polite"><p data-m="libre" data-i="t117">Tu voles, chaque tour est compté et enregistré.</p><p data-m="tours" data-i="t118">Tu choisis le nombre de tours, la course s’arrête une fois le compte atteint.</p><p data-m="temps" data-i="t119">Autant de tours que possible dans un temps limité.</p><p data-m="meilleur" data-i="t120">Seul ton tour le plus rapide compte.</p><p data-m="trois" data-i="t121">Ce sont tes 3 meilleurs tours d’affilée qui comptent.</p></div>
+          <p class="fine" data-i="t122">Schéma : une barre par tour, en rouge les tours qui comptent.</p>
+        </div>
+      </div>
+    </div>
+    <ul class="trio">
+      <li data-i="t123"><b>Plusieurs pilotes à la fois</b>Chacun sur son canal, avec son drone et ses seuils de détection.</li>
+      <li data-i="t124"><b>Temps dans les lunettes HDZero</b>Affichage OSD avec une carte Seeed Studio XIAO ESP32-S3 en plus. Le tableau des résultats se partage en image.</li>
+      <li data-i="t125"><b>Rien ne se perd</b>La session est sauvegardée à chaque tour, et reprise si Android ferme l’appli.</li>
+    </ul>
+  </div>
 </section>
 
-<section id="historique" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 48px">
-<div class="row">
-<div class="txt">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; letter-spacing: .1em">HISTORIQUE ET STATISTIQUES</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">Chaque tour compte, chaque progrès se voit.</h2>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Vue générale</b> par pilote et par drone : meilleur, moyenne, médiane, écart-type, et une barre de dispersion qui montre la régularité d'un coup d'œil.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Comparateur</b> de deux pilotes ou de deux drones, sur la même piste, avec les écarts ligne par ligne.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Progression, records par piste, sessions</b> détaillées et export CSV. Filtres par pilote, drone, piste, période et type de course.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Identifiants permanents :</b> renommer un pilote ou un drone garde tout son historique.</span></div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/10-historique.webp" alt="Historique : vue générale par pilote"></div>
-<div class="ph"><img loading="lazy" src="captures/11-comparateur.webp" alt="Comparateur de deux pilotes"></div>
-</div>
-</div>
+<section class="sec s-feux" id="departs">
+  <div class="wrap">
+    <div class="gantry" id="feux">
+      <div class="pods" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <p class="pods-t" id="feux-t" role="status" data-i="t126">Prêt ?</p>
+      <button type="button" class="btn" id="feux-b" data-i="t127">Essayer le départ</button>
+      <p class="fine" data-i="t128">Démonstration jouée par cette page, au même rythme que dans l’appli.</p>
+    </div>
+    <div class="feux-txt">
+      <h2 data-i="t129">Cinq feux rouges, puis plus rien</h2>
+      <p class="p" data-i="t130">Le départ de course se fait façon F1 : cinq feux s’allument un par un, puis s’éteignent après un délai aléatoire. Impossible d’anticiper. La course se lance aussi avec un compte à rebours classique si tu préfères.</p>
+      <ul class="ticks">
+        <li data-i="t131"><b>Annonces vocales</b> des temps au tour et du temps restant : tu gardes les lunettes sur les yeux.</li>
+        <li data-i="t132"><b>Vibrations</b> et bips pour suivre le départ sans regarder l’écran.</li>
+      </ul>
+    </div>
+  </div>
 </section>
 
-<section id="reception" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 48px">
-<div class="row" style="flex-direction: row-reverse">
-<div class="txt">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; letter-spacing: .1em">ANALYSE DE LA RÉCEPTION</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">Sache si ton chrono a tout bien vu.</h2>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Bilan de réception</b> après chaque session : qualité de mesure seconde par seconde, marge de chaque passage au-dessus du seuil, courbe du signal.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Anomalies repérées et rattachées au bon tour</b> : pertes de mesure, interférences, passages faibles ou saturés, tour suspect.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Alertes facultatives</b> pendant la course et diagnostic avec un lien direct vers la calibration de la gate.</span></div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/05-reception.webp" alt="Bilan de réception : qualité, passages, courbe du signal"></div>
-<div class="ph"><img loading="lazy" src="captures/15-materiel.webp" alt="Matériel et firmware : état des mesures et lien vers le bilan de réception"></div>
-</div>
-</div>
+<section class="sec s-voix" id="commandes-vocales">
+  <div class="wrap">
+    <div class="head"><h2 data-i="t133">Parle, le chrono obéit</h2>
+      <p data-i="t134">Lunettes sur les yeux, mains sur la radio : plus besoin de toucher le téléphone. Pendant la session, il écoute tes commandes et te répond à voix haute.</p>
+    </div>
+    <div class="voix">
+      <ol class="ordres" id="ordres">
+        <li><button type="button" data-dit="18-pause-vocale" aria-pressed="false"><b data-i="t135">« Chrono pause »</b><svg viewBox="0 0 120 24" aria-hidden="true"><path d="M2 12h14M22 8v8M28 4v16M34 9v6M40 2v20M46 7v10M52 10v4M62 6v12M68 1v22M74 5v14M80 9v6M86 4v16M92 10v4M100 12h18"/></svg></button><span data-i="t136">Le temps de changer de batterie, en entraînement. Les passages ne sont plus comptés.</span></li>
+        <li><button type="button" data-dit="02-course" aria-pressed="false"><b data-i="t137">« Chrono go »</b><svg viewBox="0 0 120 24" aria-hidden="true"><path d="M2 12h14M22 8v8M28 4v16M34 9v6M40 2v20M46 7v10M52 10v4M62 6v12M68 1v22M74 5v14M80 9v6M86 4v16M92 10v4M100 12h18"/></svg></button><span data-i="t138">C’est reparti : le prochain passage lance un nouveau tour. « Chrono reprise » marche aussi.</span></li>
+        <li><button type="button" data-dit="03-resultats" aria-pressed="false"><b data-i="t139">« Chrono stop »</b><svg viewBox="0 0 120 24" aria-hidden="true"><path d="M2 12h14M22 8v8M28 4v16M34 9v6M40 2v20M46 7v10M52 10v4M62 6v12M68 1v22M74 5v14M80 9v6M86 4v16M92 10v4M100 12h18"/></svg></button><span data-i="t140">À dire deux fois en moins de 6 secondes : une phrase mal comprise n’arrête jamais ta session.</span></li>
+      </ol>
+      <div class="voix-ph"><div class="ph" id="voix-ph">
+        <img loading="lazy" class="on" data-n="02-course" src="captures/1.0-beta3/02-course-400.webp" width="400" height="866" alt="Session en cours" data-i-alt="t007">
+        <img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="18-pause-vocale" data-src="captures/1.0-beta3/18-pause-vocale-400.webp" width="400" height="866" alt="Session en pause après « Chrono pause », avec le bouton Reprendre" data-i-alt="t008">
+        <img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="03-resultats" data-src="captures/1.0-beta3/03-resultats-400.webp" width="400" height="866" alt="Résultats affichés après l’arrêt de la session" data-i-alt="t009">
+      </div><p class="fine" data-i="t141">Touche une commande pour voir l’écran correspondant.</p></div>
+    </div>
+    <h3 class="sous" data-i="t142">Une option, que tu actives si tu veux</h3>
+    <ol class="flux">
+      <li data-i="t143"><b>Désactivées à l’installation.</b> Tant que tu ne les actives pas, rien n’est téléchargé, aucune autorisation micro n’est demandée et le micro n’est jamais écouté. Tu les actives dans Réglages › Affichage et voix, et Android te demande alors l’accès au micro.</li>
+      <li data-i="t144"><b>Un fichier d’environ 42 Mo en plus, seulement à l’activation.</b> C’est le modèle de reconnaissance, dans la langue de ton téléphone (français ou anglais). Il se télécharge une seule fois, directement depuis l’appli. Le moteur, lui, est inclus dans l’appli (elle passe d’environ 4 à 11 Mo) mais reste inactif.</li>
+      <li data-i="t145"><b>Ensuite, 100 % hors ligne.</b> La reconnaissance se fait sur ton téléphone, sans internet.</li>
+      <li data-i="t146"><b>Désactivables et désinstallables à tout moment.</b> Un bouton supprime le modèle et libère la place.</li>
+    </ol>
+    <div class="voix-bas">
+      <p class="p" data-i="t147">Garde le téléphone à 1 ou 2 m de toi : juste à côté de la gate, le bruit des drones gêne la reconnaissance.</p>
+      <p class="vosk" data-i="t148">Propulsé par <a href="https://alphacephei.com/vosk/">Vosk</a>, le moteur de reconnaissance vocale open source d’Alpha Cephei. Le moteur et ses modèles français et anglais sont sous licence <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>.</p>
+    </div>
+  </div>
 </section>
 
-<section id="materiel" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 48px">
-<div class="row">
-<div class="txt">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; letter-spacing: .1em">MATÉRIEL, FIRMWARE ET DONNÉES</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">Tout se règle depuis le téléphone.</h2>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Mise à jour du firmware</b> du récepteur par USB, depuis les versions officielles publiées par l'auteur de FPVGate, avec vérification de chaque fichier. L'appli signale quand une nouvelle version est disponible.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Diagnostic USB</b>, choix d'antenne intégrée ou IPEX, calibration de la gate, sensibilité réglable.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Sauvegarde complète</b> dans un seul fichier vérifié : historique, pilotes, drones, pistes, réglages et coach. Pour changer de téléphone sans rien perdre.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Réglages clairs</b>, rangés en réglages courants, matériel, données, aide et maintenance.</span></div>
-<div style="margin-top: 6px; padding: 16px 18px; border: 1px solid #2bf59b; border-radius: 14px; background: #0c1a14; font-size: 16px; line-height: 1.55; color: #c9d3dc"><b style="color: #2bf59b">💡 Conseil : petit circuit et petites gates (type RaceGOW)</b><br>Je conseille de passer en <b style="color: #eef3f7">IPEX sans brancher d'antenne</b> et de régler la sensibilité sur <b style="color: #eef3f7">Moyenne</b> : ça devrait bien fonctionner. Sans antenne, le récepteur capte moins loin et ne détecte le drone qu'au passage de la gate. Aucun risque pour la carte : elle ne fait que recevoir, elle ne chauffe donc pas plus sans antenne.</div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/13-reglages.webp" alt="Accueil des Réglages"></div>
-<div class="ph"><img loading="lazy" src="captures/14-sauvegarde.webp" alt="Sauvegarde et restauration"></div>
-</div>
-</div>
+<section class="sec s-coach" id="coach">
+  <div class="wrap">
+    <div class="duo">
+      <div class="head">
+        <h2 data-i="t149">Un coach qui apprend à te connaître</h2>
+        <p data-i="t150">Après chaque session, un bilan d’entraînement explique ce qui progresse, ce qui stagne et pourquoi, avec un niveau de confiance pour chaque constat. Jamais d’affirmation sans données.</p>
+      </div>
+      <div class="paire"><button type="button" class="ph zoom " data-z="06-coach"><img loading="lazy" src="captures/1.0-beta3/06-coach-400.webp" srcset="captures/1.0-beta3/06-coach-240.webp 240w, captures/1.0-beta3/06-coach-400.webp 400w, captures/1.0-beta3/06-coach-560.webp 560w, captures/1.0-beta3/06-coach.webp 780w" sizes="(max-width:860px) 56vw, 300px" width="780" height="1688" alt="Tableau de bord du Coach FPV" data-i-alt="t010"></button><button type="button" class="ph zoom " data-z="04-bilan-entrainement"><img loading="lazy" src="captures/1.0-beta3/04-bilan-entrainement-400.webp" srcset="captures/1.0-beta3/04-bilan-entrainement-240.webp 240w, captures/1.0-beta3/04-bilan-entrainement-400.webp 400w, captures/1.0-beta3/04-bilan-entrainement-560.webp 560w, captures/1.0-beta3/04-bilan-entrainement.webp 780w" sizes="(max-width:860px) 56vw, 300px" width="780" height="1688" alt="Bilan d’entraînement de fin de session" data-i-alt="t011"></button></div>
+    </div>
+    <ul class="trio ill">
+      <li><svg viewBox="0 0 220 90" aria-hidden="true"><path class="base" d="M4 84H216"/><path d="M20 84V62h44v22M86 84V42h44v42"/><path class="r" d="M152 84V16h44v68"/></svg><p data-i="t151"><b>Objectifs sur mesure</b> (régularité, constance, progression, record, endurance) calculés sur tes vrais tours, en facile, intermédiaire ou ambitieux.</p></li>
+      <li><svg viewBox="0 0 220 90" aria-hidden="true"><path d="M20 66 76 50M92 46l46-24"/><path class="r" d="M150 22l42 26"/><circle cx="14" cy="68" r="8"/><circle cx="84" cy="48" r="8"/><circle class="r" cx="144" cy="18" r="8"/><circle cx="200" cy="52" r="8"/></svg><p data-i="t152"><b>Programmes de 4 séances</b> qui s’adaptent : plus dur quand tu réussis, plus accessible après deux échecs, sans pénalité.</p></li>
+      <li><svg viewBox="0 0 220 90" aria-hidden="true"><path class="base" d="M4 20H216M4 45H216M4 70H216"/><path d="M4 20H168M4 70H132"/><path class="r" d="M4 45H76"/></svg><p data-i="t153"><b>Points forts et axes de travail</b>, habitudes repérées (échauffement, fin de session, piste, drone) et recommandations concrètes et mesurables.</p></li>
+    </ul>
+  </div>
 </section>
 
-<section style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 48px">
-<div style="display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; letter-spacing: .1em">5 THÈMES</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">Choisis ton style.</h2>
-<p style="margin: 0; font-size: 18px; color: #b4c0ca; max-width: 640px; line-height: 1.55">Néon pour le soir, OLED pour l'écran noir, OSD façon lunettes, Plein soleil pour le terrain en plein jour, Classique pour la sobriété.</p>
-</div>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 20px; margin-top: 48px; justify-items: center">
-<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%"><div class="ph" style="max-width: 210px; border-radius: 26px"><img loading="lazy" src="captures/theme-neon.webp" alt="Thème Néon"></div><span style="font-weight: 600">Néon</span></div>
-<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%"><div class="ph" style="max-width: 210px; border-radius: 26px"><img loading="lazy" src="captures/theme-oled.webp" alt="Thème OLED"></div><span style="font-weight: 600">OLED</span></div>
-<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%"><div class="ph" style="max-width: 210px; border-radius: 26px"><img loading="lazy" src="captures/theme-osd.webp" alt="Thème OSD"></div><span style="font-weight: 600">OSD</span></div>
-<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%"><div class="ph" style="max-width: 210px; border-radius: 26px"><img loading="lazy" src="captures/theme-soleil.webp" alt="Thème Plein soleil"></div><span style="font-weight: 600">Plein soleil</span></div>
-<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%"><div class="ph" style="max-width: 210px; border-radius: 26px"><img loading="lazy" src="captures/theme-classique.webp" alt="Thème Classique"></div><span style="font-weight: 600">Classique</span></div>
-</div>
+<section class="sec s-hist" id="historique">
+  <div class="wrap duo inv">
+    <div class="unph"><button type="button" class="ph zoom " data-z="11-comparateur"><img loading="lazy" src="captures/1.0-beta3/11-comparateur-400.webp" srcset="captures/1.0-beta3/11-comparateur-240.webp 240w, captures/1.0-beta3/11-comparateur-400.webp 400w, captures/1.0-beta3/11-comparateur-560.webp 560w, captures/1.0-beta3/11-comparateur.webp 780w" sizes="(max-width:860px) 56vw, 300px" width="780" height="1688" alt="Comparateur de deux pilotes" data-i-alt="t012"></button></div>
+    <div class="txt">
+      <h2 data-i="t154">Chaque tour compte, chaque progrès se voit</h2>
+      <figure class="disp">
+        <div><b data-i="t155">Régulier</b><svg viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="M0 22H400"/><path class="w" d="M96 22H214"/><rect x="128" y="8" width="52" height="28"/><path class="m" d="M152 4V40"/></svg><i style="left:24%"></i></div>
+        <div><b data-i="t156">Irrégulier</b><svg viewBox="0 0 400 44" preserveAspectRatio="none" aria-hidden="true"><path class="base" d="M0 22H400"/><path class="w" d="M84 22H376"/><rect x="156" y="8" width="150" height="28"/><path class="m" d="M238 4V40"/></svg><i style="left:21%"></i></div>
+        <figcaption data-i="t157">La barre de dispersion : le point doré est le meilleur tour, la boîte contient la moitié des tours, le trait est la médiane. Plus la boîte est courte, plus le pilote est régulier.</figcaption>
+      </figure>
+      <details class="plus" open><summary data-i="t158">Ce que montre l’historique</summary><ul class="ticks">
+        <li data-i="t159"><b>Vue générale</b> par pilote et par drone : meilleur, moyenne, médiane, écart-type, et une barre de dispersion qui montre la régularité d’un coup d’œil.</li>
+        <li data-i="t160"><b>Comparateur</b> de deux pilotes ou de deux drones, sur la même piste, avec les écarts ligne par ligne.</li>
+        <li data-i="t161"><b>Progression, records par piste, sessions</b> détaillées et export CSV. Filtres par pilote, drone, piste, période et type de course.</li>
+        <li data-i="t162"><b>Identifiants permanents :</b> renommer un pilote ou un drone garde tout son historique.</li>
+      </ul></details>
+    </div>
+  </div>
 </section>
 
-<section id="evolution" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 0">
-<div style="border: 1px solid #1d3550; background: #0a121b; border-radius: 28px; padding: 48px; display: flex; flex-direction: column; gap: 28px">
-<div style="display: flex; flex-direction: column; gap: 14px; max-width: 760px">
-<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
-<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#4da3ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17"></path></svg>
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #4da3ff; letter-spacing: .1em">PROCHAINE ÉVOLUTION</span>
-<span style="font-size: 12px; font-weight: 700; color: #4da3ff; border: 1px solid #2b5f94; border-radius: 999px; padding: 3px 10px">En développement</span>
-</div>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.08">Bientôt, plus besoin de câble.</h2>
-<p style="margin: 0; font-size: 18px; line-height: 1.55; color: #b4c0ca">La prochaine version ajoutera un mode Bluetooth : une deuxième carte, une Seeed Studio XIAO ESP32-S3, fera le relais entre le récepteur C5 et ton téléphone. Plus de câble USB entre les deux : le téléphone peut rester dans ta poche ou sur la table, loin de la gate.</p>
-</div>
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
-<div style="flex: 1 1 180px; min-width: 0; border: 1px solid #22303a; background: #0d1318; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 17px">Récepteur C5</b><span style="font-size: 14px; color: #8a97a3">à la gate</span></div>
-<div style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #4da3ff; font-family: 'JetBrains Mono', monospace; font-size: 12px; min-width: 72px"><span></span><svg width="56" height="14" viewBox="0 0 56 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h50M46 2l6 5-6 5"></path></svg></div>
-<div style="flex: 1 1 180px; min-width: 0; border: 1px solid #22303a; background: #0d1318; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 17px">XIAO ESP32-S3</b><span style="font-size: 14px; color: #8a97a3">carte relais</span></div>
-<div style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #4da3ff; font-family: 'JetBrains Mono', monospace; font-size: 12px; min-width: 72px"><span>Bluetooth</span><svg width="56" height="14" viewBox="0 0 56 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h50M46 2l6 5-6 5"></path></svg></div>
-<div style="flex: 1 1 180px; min-width: 0; border: 1px solid #22303a; background: #0d1318; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 17px">Ton téléphone</b><span style="font-size: 14px; color: #8a97a3">Chrono FPV</span></div>
-</div>
-</div>
+<section class="sec s-rx" id="reception">
+  <div class="wrap">
+    <div class="head"><h2 data-i="t163">Sache si ton chrono a tout bien vu</h2></div>
+    <figure class="onde">
+      <svg viewBox="0 0 1000 250" role="img" aria-label="Schéma d’une course : un passage net, une interférence, un passage faible, une perte de mesure et un passage saturé" data-i-aria-label="t013"><path class="gr" d="M0 60H1000M0 115H1000M0 170H1000M0 225H1000"/><path class="seuil" d="M0 150H1000"/><path class="sig" d="M0 221.4 5 220.8 10 220.5 15 219.8 20 220.8 25 219.9 30 224.3 35 222.1 40 219.5 45 220.3 50 217.2 55 216.9 60 206.3 65 191.8 70 166.6 75 136.2 80 107.6 85 82.5 90 73.1 95 79.0 100 103.9 105 138.2 110 165.3 115 192.4 120 205.6 125 216.9 130 221.7 135 219.2 140 223.2 145 223.3 150 219.6 155 220.1 160 223.1 165 219.7 170 221.8 175 221.1 180 223.5 185 219.8 190 221.0 195 219.7 200 220.0 205 223.0 210 222.7 215 223.7 220 223.8 225 224.2 230 223.0 235 221.3 240 223.5 245 217.2 250 210.5 255 192.8 260 163.4 265 138.5 270 127.9 275 138.5 280 163.9 285 194.1 290 207.3 295 220.5 300 219.8 305 220.1 310 224.4 315 220.6 320 222.7 325 221.0 330 213.0 335 207.5 340 163.1 345 198.4 350 190.2 355 213.9 360 171.3 365 217.9 370 214.1 375 184.9 380 198.8 385 219.9 390 221.7 395 222.7 400 222.2 405 221.5 410 219.0 415 212.8 420 200.6 425 186.3 430 176.7 435 166.4 440 157.6 445 164.0 450 175.5 455 190.1 460 201.1 465 209.4 470 217.1 475 220.3 480 223.5 485 219.7 490 224.3 495 222.0 500 220.3 505 223.8 510 220.8 515 219.8 520 221.3 525 220.6 530 224.0 535 222.3 540 223.8 545 220.3 550 223.0 555 222.2 560 219.5 565 220.2 570 219.6 575 222.2 580 222.0 585 220.8 590 221.8 595 222.1 600 219.7 605 216.7 610 206.6 615 187.7 620 163.8 625 134.8 630 103.6 635 80.0 640 72.1 645 80.3 650 102.2 655 133.6 660 166.8 665 188.7 670 204.6 675 213.9 680 218.4 685 219.7 690 222.4 695 220.9 700 223.1"/><path class="sig" d="M770 221.2 775 220.5 780 222.6 785 220.9 790 219.9 795 218.3 800 218.3 805 211.4 810 203.5 815 192.0 820 172.6 825 149.1 830 123.4 835 94.2 840 70.1 845 57 850 57 855 57 860 67.5 865 93.3 870 122.3 875 153.0 880 173.6 885 192.5 890 204.5 895 213.5 900 217.0 905 218.6 910 220.4 915 220.6 920 224.2 925 223.7 930 222.3 935 221.2 940 223.4 945 221.1 950 221.3 955 224.3 960 222.1 965 223.4 970 224.2 975 223.8 980 222.9 985 223.6 990 223.5 995 224.3 1000 222.2"/><path class="trou" d="M700 221H770"/><g class="ok"><circle cx="90" cy="40" r="17"/><text x="90" y="46">1</text></g><g class="al"><circle cx="352" cy="128" r="17"/><text x="352" y="134">2</text></g><g class="al"><circle cx="440" cy="132" r="17"/><text x="440" y="138">3</text></g><g class="al"><circle cx="735" cy="200" r="17"/><text x="735" y="206">4</text></g><g class="al"><circle cx="850" cy="28" r="17"/><text x="850" y="34">5</text></g></svg>
+      <figcaption>
+        <ol><li data-i="t164">Passage net</li><li data-i="t165">Interférence</li><li data-i="t166">Passage faible</li><li data-i="t167">Perte de mesure</li><li data-i="t168">Passage saturé</li></ol>
+        <p class="fine" data-i="t169">Schéma explicatif. La ligne rouge est le seuil de détection.</p>
+      </figcaption>
+    </figure>
+    <div class="duo">
+      <details class="plus" open><summary data-i="t170">Ce que contient le bilan</summary><ul class="ticks grand">
+        <li data-i="t171"><b>Bilan de réception</b> après chaque session : qualité de mesure seconde par seconde, marge de chaque passage au-dessus du seuil, courbe du signal.</li>
+        <li data-i="t172"><b>Anomalies repérées et rattachées au bon tour</b> : pertes de mesure, interférences, passages faibles ou saturés, tour suspect.</li>
+        <li data-i="t173"><b>Alertes facultatives</b> pendant la course et diagnostic avec un lien direct vers la calibration de la gate.</li>
+      </ul></details>
+      <div class="unph"><button type="button" class="ph zoom " data-z="05-reception"><img loading="lazy" src="captures/1.0-beta3/05-reception-400.webp" srcset="captures/1.0-beta3/05-reception-240.webp 240w, captures/1.0-beta3/05-reception-400.webp 400w, captures/1.0-beta3/05-reception-560.webp 560w, captures/1.0-beta3/05-reception.webp 780w" sizes="(max-width:860px) 56vw, 300px" width="780" height="1688" alt="Bilan de réception : qualité, passages, courbe du signal" data-i-alt="t014"></button></div>
+    </div>
+  </div>
 </section>
 
-<section id="telecharger" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px">
-<div style="border: 1px solid #1f5c43; background: #0b1712; border-radius: 28px; padding: 48px; display: flex; flex-wrap: wrap; gap: 40px; justify-content: space-between; align-items: center">
-<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.08">Prêt à voler ?</h2>
-<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #2bf59b; border: 1px solid #1f5c43; border-radius: 12px; padding: 10px 14px">Version bêta : l'appli est encore en test. Si quelque chose ne marche pas comme prévu, signale-le sur GitHub — tes retours aident à l'améliorer.</p>
-<p style="margin: 0; font-size: 18px; line-height: 1.55; color: #b4c0ca">Gratuit, sans publicité, sans compte. Il te faut :</p>
-<div class="li"><span style="color: #2bf59b">✓</span><span>Un téléphone <b>Android 8.0 ou plus récent</b> avec USB-C (OTG).</span></div>
-<div class="li"><span style="color: #2bf59b">✓</span><span>Un récepteur <b>FPVGate C5MK</b> : Waveshare ESP32-C5-Zero, XIAO ESP32-C5 ou C5MK AIO.</span></div>
-<div class="li"><span style="color: #2bf59b">✓</span><span>Un câble ou un adaptateur <b>USB-C OTG</b>.</span></div>
-<div class="li"><span style="color: #8a97a3">+</span><span>En option, pour afficher les temps dans les lunettes HDZero : une carte <b>Seeed Studio XIAO ESP32-S3</b>.</span></div>
-</div>
-<div style="flex: 0 1 340px; display: flex; flex-direction: column; gap: 12px">
-<a href="https://github.com/Lesmafpv/chrono-fpv/releases" style="background: #2bf59b; color: #04120b; font-weight: 700; padding: 18px 26px; border-radius: 14px; text-decoration: none; font-size: 18px; text-align: center">Télécharger l'APK</a>
-<a href="https://github.com/Lesmafpv/chrono-fpv" style="border: 1px solid #2a333c; color: #eef3f7; font-weight: 600; padding: 16px 26px; border-radius: 14px; text-decoration: none; font-size: 16px; text-align: center">Code source</a>
-<span style="font-size: 13px; color: #7f8c97; text-align: center">Version 1.0 bêta 2 · fichier APK à installer · mises à jour proposées dans l'appli</span>
-</div>
-</div>
+<section class="sec s-mat" id="materiel">
+  <div class="wrap">
+    <div class="duo inv">
+      <div class="unph"><button type="button" class="ph zoom " data-z="15-materiel"><img loading="lazy" src="captures/1.0-beta3/15-materiel-400.webp" srcset="captures/1.0-beta3/15-materiel-240.webp 240w, captures/1.0-beta3/15-materiel-400.webp 400w, captures/1.0-beta3/15-materiel-560.webp 560w, captures/1.0-beta3/15-materiel.webp 780w" sizes="(max-width:860px) 56vw, 300px" width="780" height="1688" alt="Matériel et firmware : connexion, état du récepteur et diagnostic USB" data-i-alt="t015"></button></div>
+      <div class="txt">
+        <h2 data-i="t174">Le récepteur se gère depuis le téléphone</h2>
+        <details class="plus" open><summary data-i="t175">Firmware, diagnostic et antenne</summary><ul class="ticks grand">
+          <li data-i="t176"><b>Mise à jour du firmware</b> du récepteur par USB, depuis les versions officielles publiées par l’auteur de FPVGate, avec vérification de chaque fichier. L’appli signale quand une nouvelle version est disponible.</li>
+          <li data-i="t177"><b>Diagnostic USB</b>, choix d’antenne intégrée ou IPEX, calibration de la gate, sensibilité réglable.</li>
+        </ul></details>
+      </div>
+    </div>
+    <div class="portee" data-ant="sans">
+      <div class="portee-v">
+        <svg viewBox="0 0 500 230" role="img" aria-label="Schéma vu de dessus : avec antenne, la zone captée couvre une grande partie d’un petit circuit ; sans antenne, elle se limite à la gate" data-i-aria-label="t016"><path class="piste" d="M40 120C40 60 100 40 160 52S240 110 300 96 380 36 440 60 470 160 400 176 260 150 190 178 40 190 40 120Z"/><circle class="zone" cx="300" cy="96" r="130"/><path class="gate" d="M296 72l8 48"/><circle class="rx" cx="308" cy="126" r="6"/></svg>
+        <div class="seg" role="group" aria-label="Antenne du récepteur" data-i-aria-label="t017"><button type="button" data-ant="avec" aria-pressed="false" data-i="t178">Avec antenne</button><button type="button" data-ant="sans" aria-pressed="true" data-i="t179">IPEX sans antenne</button></div>
+        <p class="fine" data-i="t180">Schéma vu de dessus, sans échelle.</p>
+      </div>
+      <div class="tip">
+        <h3 data-i="t181">Conseil : petit circuit et petites gates (type RaceGOW)</h3>
+        <p data-i="t182">Je conseille de passer dès le départ en <b>IPEX sans brancher d’antenne</b>. Teste d’abord la <b>calibration de la gate</b> ; si elle ne te convient pas, règle la sensibilité sur <b>Moyenne</b> : ça devrait bien fonctionner. Sans antenne, le récepteur capte moins loin et ne détecte le drone qu’au passage de la gate. Aucun risque pour la carte : elle ne fait que recevoir, elle ne chauffe donc pas plus sans antenne.</p>
+      </div>
+    </div>
+  </div>
 </section>
 
-<footer style="border-top: 1px solid #141a20">
-<div style="max-width: 1240px; margin: 0 auto; padding: 40px 32px 56px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.6; color: #7f8c97">
-<p style="margin: 0"><b style="color: #b4c0ca">Chrono FPV est une application non officielle</b>, développée par LesmaFPV pour le récepteur FPVGate C5MK, avec l'accord de Louis Hitchcock, l'auteur de FPVGate.</p>
-<p style="margin: 0">Contact : <a href="mailto:LesmaFPV88@gmail.com" style="color: #2bf59b">LesmaFPV88@gmail.com</a> · <a href="https://github.com/Lesmafpv/chrono-fpv/issues" style="color: #2bf59b">signaler un problème</a></p>
-<p style="margin: 0">FPVGate C5MK © Louis Hitchcock — licence CC BY-NC-SA 4.0. Usage personnel, non commercial. Firmware du pont XIAO sous licence GPL-3.0, code source fourni.</p>
-</div>
+<section class="sec s-regl" id="reglages">
+  <div class="wrap duo">
+    <div class="txt">
+      <h2 data-i="t183">Tes réglages et tes données restent à toi</h2>
+      <div class="sauv" aria-hidden="true"><ul><li data-i="t184">Historique</li><li data-i="t185">Pilotes</li><li data-i="t186">Drones</li><li data-i="t187">Pistes</li><li data-i="t188">Réglages</li><li>Coach</li></ul><svg viewBox="0 0 60 160" preserveAspectRatio="none"><path d="M0 14C40 14 20 80 60 80M0 40C36 40 24 80 60 80M0 66C30 66 30 80 60 80M0 94C30 94 30 80 60 80M0 120C36 120 24 80 60 80M0 146C40 146 20 80 60 80"/></svg><p data-i="t189"><b>1 fichier</b>vérifié</p></div>
+      <details class="plus" open><summary data-i="t190">Réglages, sauvegarde et langues</summary><ul class="ticks">
+        <li data-i="t191"><b>Réglages clairs</b>, rangés en réglages courants, matériel, données, aide et maintenance.</li>
+        <li data-i="t192"><b>Sauvegarde complète</b> dans un seul fichier vérifié : historique, pilotes, drones, pistes, réglages et coach. Pour changer de téléphone sans rien perdre.</li>
+        <li data-i="t193"><b>Interface en français et en anglais</b>, voix comprises.</li>
+      </ul></details>
+    </div>
+    <div class="paire"><button type="button" class="ph zoom " data-z="13-reglages"><img loading="lazy" src="captures/1.0-beta3/13-reglages-400.webp" srcset="captures/1.0-beta3/13-reglages-240.webp 240w, captures/1.0-beta3/13-reglages-400.webp 400w, captures/1.0-beta3/13-reglages-560.webp 560w, captures/1.0-beta3/13-reglages.webp 780w" sizes="(max-width:860px) 56vw, 300px" width="780" height="1688" alt="Accueil des Réglages" data-i-alt="t018"></button><button type="button" class="ph zoom " data-z="14-sauvegarde"><img loading="lazy" src="captures/1.0-beta3/14-sauvegarde-400.webp" srcset="captures/1.0-beta3/14-sauvegarde-240.webp 240w, captures/1.0-beta3/14-sauvegarde-400.webp 400w, captures/1.0-beta3/14-sauvegarde-560.webp 560w, captures/1.0-beta3/14-sauvegarde.webp 780w" sizes="(max-width:860px) 56vw, 300px" width="780" height="1688" alt="Sauvegarde et restauration" data-i-alt="t019"></button></div>
+  </div>
+</section>
+
+<section class="sec s-th" id="themes">
+  <div class="wrap duo">
+    <div>
+      <h2 data-i="t194">Choisis ton style</h2>
+      <p class="p" data-i="t195">Touche un thème, puis fais glisser la ligne pour comparer avec le précédent.</p>
+      <div class="th-list" role="group" aria-label="Choisir un thème" data-i-aria-label="t020">
+        <button type="button" aria-pressed="true" data-th="theme-competition" style="--t:#2f7bff"><b data-i="t196">Compétition</b><span data-i="t197">bleu nuit et bleu électrique, nouveau en 1.0 bêta 3</span></button>
+        <button type="button" aria-pressed="false" data-th="theme-neon" style="--t:#3dff8f"><b data-i="t198">Néon</b><span data-i="t199">pour le soir</span></button>
+        <button type="button" aria-pressed="false" data-th="theme-oled" style="--t:#2f8bff"><b>OLED</b><span data-i="t200">pour l’écran noir</span></button>
+        <button type="button" aria-pressed="false" data-th="theme-osd" style="--t:#46d9ff"><b>OSD</b><span data-i="t201">façon lunettes</span></button>
+        <button type="button" aria-pressed="false" data-th="theme-soleil" style="--t:#ff6a1f"><b data-i="t202">Plein soleil</b><span data-i="t203">pour le terrain en plein jour</span></button>
+        <button type="button" aria-pressed="false" data-th="theme-classique" style="--t:#5aa2f0"><b data-i="t204">Classique</b><span data-i="t205">pour la sobriété</span></button>
+      </div>
+    </div>
+    <div class="cmp"><div class="ph th-ph" id="th-ph">
+      <img class="a" loading="lazy" data-n="theme-competition" src="captures/1.0-beta3/theme-competition-400.webp" width="400" height="866" alt="Écran Chrono avec le thème Compétition" data-i-alt="t021">
+      <img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="theme-neon" data-src="captures/1.0-beta3/theme-neon-400.webp" width="400" height="866" alt="Écran Chrono avec le thème Néon" data-i-alt="t022">
+      <img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="theme-oled" data-src="captures/1.0-beta3/theme-oled-400.webp" width="400" height="866" alt="Écran Chrono avec le thème OLED" data-i-alt="t023">
+      <img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="theme-osd" data-src="captures/1.0-beta3/theme-osd-400.webp" width="400" height="866" alt="Écran Chrono avec le thème OSD" data-i-alt="t024">
+      <img loading="lazy" class="b" data-n="theme-soleil" src="captures/1.0-beta3/theme-soleil-400.webp" width="400" height="866" alt="Écran Chrono avec le thème Plein soleil" data-i-alt="t025">
+      <img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" loading="lazy" data-n="theme-classique" data-src="captures/1.0-beta3/theme-classique-400.webp" width="400" height="866" alt="Écran Chrono avec le thème Classique" data-i-alt="t026">
+      <span class="barre" aria-hidden="true"></span>
+      <input type="range" id="th-r" min="0" max="100" value="50" aria-label="Comparer les deux thèmes" data-i-aria-label="t027">
+      </div><p class="cmp-n" aria-live="polite"><span id="th-a"></span><span id="th-b"></span></p></div>
+  </div>
+</section>
+
+<!-- ============ GALERIE ============ -->
+<section class="sec s-gal" id="galerie">
+  <div class="wrap">
+    <div class="head">
+      <h2 data-i="t206">L’appli, écran par écran</h2>
+      <p data-i="t207">Touche une capture pour l’agrandir.</p>
+      <p class="fine" data-i="t208">Captures de la 1.0 bêta 3, avec des données d’exemple.</p>
+    </div>
+    <div class="g-bar">
+      <div class="tabs" role="group" aria-label="Filtrer la galerie" data-i-aria-label="t028">
+        <button type="button" aria-pressed="true" data-cat="" data-i="t209">Tout</button>
+        <button type="button" aria-pressed="false" data-cat="chrono" data-i="t210">Chronométrage</button>
+        <button type="button" aria-pressed="false" data-cat="coach">FPV Coach</button>
+        <button type="button" aria-pressed="false" data-cat="stats" data-i="t211">Statistiques</button>
+        <button type="button" aria-pressed="false" data-cat="voix" data-i="t072">Commandes vocales</button>
+        <button type="button" aria-pressed="false" data-cat="reception" data-i="t212">Réception et matériel</button>
+        <button type="button" aria-pressed="false" data-cat="reglages" data-i="t213">Paramètres</button>
+        <button type="button" aria-pressed="false" data-cat="interface" data-i="t214">Interface et thèmes</button>
+      </div>
+    </div>
+  </div>
+  <div class="rail" id="rail" tabindex="0" role="region" aria-label="Captures d’écran" data-i-aria-label="t029">
+    <button type="button" class="shot" data-cat="chrono interface" data-full="captures/1.0-beta3/01-chrono.webp" data-mini="captures/1.0-beta3/01-chrono-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/01-chrono-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/01-chrono-400.webp" width="400" height="866" alt=""></noscript><span data-i="t215">Écran Chrono</span></button>
+    <button type="button" class="shot" data-cat="chrono" data-full="captures/1.0-beta3/02-course.webp" data-mini="captures/1.0-beta3/02-course-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/02-course-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/02-course-400.webp" width="400" height="866" alt=""></noscript><span data-i="t216">Course en cours</span></button>
+    <button type="button" class="shot" data-cat="chrono stats" data-full="captures/1.0-beta3/03-resultats.webp" data-mini="captures/1.0-beta3/03-resultats-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/03-resultats-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/03-resultats-400.webp" width="400" height="866" alt=""></noscript><span data-i="t217">Résultats de la session</span></button>
+    <button type="button" class="shot" data-cat="interface" data-full="captures/1.0-beta3/19-tutoriel.webp" data-mini="captures/1.0-beta3/19-tutoriel-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/19-tutoriel-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/19-tutoriel-400.webp" width="400" height="866" alt=""></noscript><span data-i="t218">Tutoriel guidé</span></button>
+    <button type="button" class="shot" data-cat="voix reglages" data-full="captures/1.0-beta3/16-voix-desactivee.webp" data-mini="captures/1.0-beta3/16-voix-desactivee-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/16-voix-desactivee-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/16-voix-desactivee-400.webp" width="400" height="866" alt=""></noscript><span data-i="t219">Commandes vocales désactivées, modèle à télécharger</span></button>
+    <button type="button" class="shot" data-cat="voix reglages" data-full="captures/1.0-beta3/17-commandes-vocales.webp" data-mini="captures/1.0-beta3/17-commandes-vocales-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/17-commandes-vocales-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/17-commandes-vocales-400.webp" width="400" height="866" alt=""></noscript><span data-i="t220">Commandes vocales activées</span></button>
+    <button type="button" class="shot" data-cat="voix chrono" data-full="captures/1.0-beta3/18-pause-vocale.webp" data-mini="captures/1.0-beta3/18-pause-vocale-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/18-pause-vocale-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/18-pause-vocale-400.webp" width="400" height="866" alt=""></noscript><span data-i="t221">Session mise en pause à la voix</span></button>
+    <button type="button" class="shot" data-cat="coach" data-full="captures/1.0-beta3/06-coach.webp" data-mini="captures/1.0-beta3/06-coach-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/06-coach-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/06-coach-400.webp" width="400" height="866" alt=""></noscript><span data-i="t222">Tableau de bord du coach</span></button>
+    <button type="button" class="shot" data-cat="coach" data-full="captures/1.0-beta3/04-bilan-entrainement.webp" data-mini="captures/1.0-beta3/04-bilan-entrainement-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/04-bilan-entrainement-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/04-bilan-entrainement-400.webp" width="400" height="866" alt=""></noscript><span data-i="t223">Bilan d’entraînement</span></button>
+    <button type="button" class="shot" data-cat="coach" data-full="captures/1.0-beta3/07-objectifs.webp" data-mini="captures/1.0-beta3/07-objectifs-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/07-objectifs-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/07-objectifs-400.webp" width="400" height="866" alt=""></noscript><span data-i="t224">Choix d’un objectif et de son niveau</span></button>
+    <button type="button" class="shot" data-cat="coach" data-full="captures/1.0-beta3/08-programme.webp" data-mini="captures/1.0-beta3/08-programme-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/08-programme-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/08-programme-400.webp" width="400" height="866" alt=""></noscript><span data-i="t225">Programme en 4 séances</span></button>
+    <button type="button" class="shot" data-cat="coach" data-full="captures/1.0-beta3/09-progression-coach.webp" data-mini="captures/1.0-beta3/09-progression-coach-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/09-progression-coach-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/09-progression-coach-400.webp" width="400" height="866" alt=""></noscript><span data-i="t226">Progression par semaine et par mois</span></button>
+    <button type="button" class="shot" data-cat="stats" data-full="captures/1.0-beta3/10-historique.webp" data-mini="captures/1.0-beta3/10-historique-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/10-historique-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/10-historique-400.webp" width="400" height="866" alt=""></noscript><span data-i="t227">Vue générale par pilote</span></button>
+    <button type="button" class="shot" data-cat="stats" data-full="captures/1.0-beta3/11-comparateur.webp" data-mini="captures/1.0-beta3/11-comparateur-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/11-comparateur-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/11-comparateur-400.webp" width="400" height="866" alt=""></noscript><span data-i="t012">Comparateur de deux pilotes</span></button>
+    <button type="button" class="shot" data-cat="stats" data-full="captures/1.0-beta3/12-progression.webp" data-mini="captures/1.0-beta3/12-progression-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/12-progression-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/12-progression-400.webp" width="400" height="866" alt=""></noscript><span data-i="t228">Progression du meilleur tour</span></button>
+    <button type="button" class="shot" data-cat="reception" data-full="captures/1.0-beta3/05-reception.webp" data-mini="captures/1.0-beta3/05-reception-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/05-reception-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/05-reception-400.webp" width="400" height="866" alt=""></noscript><span data-i="t229">Bilan de réception</span></button>
+    <button type="button" class="shot" data-cat="reception reglages" data-full="captures/1.0-beta3/15-materiel.webp" data-mini="captures/1.0-beta3/15-materiel-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/15-materiel-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/15-materiel-400.webp" width="400" height="866" alt=""></noscript><span data-i="t230">Matériel et firmware</span></button>
+    <button type="button" class="shot" data-cat="reglages" data-full="captures/1.0-beta3/13-reglages.webp" data-mini="captures/1.0-beta3/13-reglages-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/13-reglages-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/13-reglages-400.webp" width="400" height="866" alt=""></noscript><span data-i="t018">Accueil des Réglages</span></button>
+    <button type="button" class="shot" data-cat="reglages" data-full="captures/1.0-beta3/14-sauvegarde.webp" data-mini="captures/1.0-beta3/14-sauvegarde-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/14-sauvegarde-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/14-sauvegarde-400.webp" width="400" height="866" alt=""></noscript><span data-i="t019">Sauvegarde et restauration</span></button>
+    <button type="button" class="shot" data-cat="interface" data-full="captures/1.0-beta3/theme-competition.webp" data-mini="captures/1.0-beta3/theme-competition-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/theme-competition-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/theme-competition-400.webp" width="400" height="866" alt=""></noscript><span data-i="t231">Thème Compétition</span></button>
+    <button type="button" class="shot" data-cat="interface" data-full="captures/1.0-beta3/theme-neon.webp" data-mini="captures/1.0-beta3/theme-neon-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/theme-neon-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/theme-neon-400.webp" width="400" height="866" alt=""></noscript><span data-i="t232">Thème Néon</span></button>
+    <button type="button" class="shot" data-cat="interface" data-full="captures/1.0-beta3/theme-oled.webp" data-mini="captures/1.0-beta3/theme-oled-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/theme-oled-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/theme-oled-400.webp" width="400" height="866" alt=""></noscript><span data-i="t233">Thème OLED</span></button>
+    <button type="button" class="shot" data-cat="interface" data-full="captures/1.0-beta3/theme-osd.webp" data-mini="captures/1.0-beta3/theme-osd-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/theme-osd-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/theme-osd-400.webp" width="400" height="866" alt=""></noscript><span data-i="t234">Thème OSD</span></button>
+    <button type="button" class="shot" data-cat="interface" data-full="captures/1.0-beta3/theme-soleil.webp" data-mini="captures/1.0-beta3/theme-soleil-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/theme-soleil-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/theme-soleil-400.webp" width="400" height="866" alt=""></noscript><span data-i="t235">Thème Plein soleil</span></button>
+    <button type="button" class="shot" data-cat="interface" data-full="captures/1.0-beta3/theme-classique.webp" data-mini="captures/1.0-beta3/theme-classique-120.webp"><img src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" data-src="captures/1.0-beta3/theme-classique-560.webp" width="400" height="866" alt=""><noscript><img loading="lazy" src="captures/1.0-beta3/theme-classique-400.webp" width="400" height="866" alt=""></noscript><span data-i="t236">Thème Classique</span></button>
+  </div>
+  <p class="g-ap"></p>
+  <div class="wrap g-nav"><button type="button" id="g-prev" aria-label="Voir la capture précédente" data-i-aria-label="t030"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><p><b id="g-cap"></b><span id="g-n"></span></p><button type="button" id="g-next" aria-label="Voir la capture suivante" data-i-aria-label="t031"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+</section>
+
+<!-- ============ ACTUALITÉS ============ -->
+<section class="sec s-actu" id="actualites">
+  <div class="wrap">
+    <div class="head">
+      <h2 data-i="t237">Ce qui est sorti, ce qui arrive</h2>
+      <p data-i="t238">Les versions publiées sont lues directement sur GitHub. Ce qui est encore en test est indiqué comme tel.</p>
+    </div>
+    <div class="etats">
+      <section class="e-pub"><h3 data-i="t239">Publiée</h3><p class="gros"><span data-ver data-i="t240">1.0 bêta 3</span></p><p data-i="t241">Version disponible, à télécharger dès maintenant.</p><a data-apk href="https://github.com/Lesmafpv/chrono-fpv/releases/download/v1.0-beta3/Chrono-FPV-1.0-beta3.apk" data-i="t242">Télécharger l’APK</a></section>
+      <section class="e-test"><h3 data-i="t243">En test</h3><p data-i="t248">Rien en test pour le moment.</p></section>
+      <section class="e-dev"><h3 data-i="t249">En développement</h3><div><p class="gros">Bluetooth</p><p data-i="t250">Le chrono sans câble, avec une deuxième carte. Expérimental dans la 1.0 bêta 3 : pas encore testé sur le matériel. <a href="#bluetooth">Voir le principe</a></p></div></section>
+      <section class="e-prev"><h3 data-i="t251">Prévu</h3><p data-i="t252">Rien d’annoncé après la 1.0 bêta 3 pour le moment. Une idée ? <a href="https://github.com/Lesmafpv/chrono-fpv/issues">Propose-la sur GitHub</a>.</p></section>
+    </div>
+
+    <div class="log" id="versions">
+      <details class="rel" data-tag="v1.0-beta3" id="evolution" open>
+        <summary><h3 data-i="t264">Version 1.0 bêta 3</h3><time datetime="2026-12-15" data-i="t365">15 décembre 2026</time><span class="chip red" data-cur data-i="t255">Version disponible</span></summary>
+        <div class="rel-b">
+          <div><h4 data-i="t266">Nouveautés</h4>
+            <ul>
+              <li data-i="t267"><b>Commandes vocales</b> en option, reconnues sur le téléphone, sans internet (<a href="#commandes-vocales">comment ça marche</a>).</li>
+              <li data-i="t268"><b>Tutoriel guidé</b> et aides dans l’appli, jusqu’à l’installation du firmware sur une carte neuve.</li>
+              <li data-i="t269"><b>Nouveau thème Compétition</b>, bleu nuit et bleu électrique.</li>
+              <li data-i="t364"><b>Mode Bluetooth</b> pour le boîtier 2 cartes, <b>expérimental : pas encore testé sur le matériel</b> (<a href="#bluetooth">le principe</a>).</li>
+            </ul></div>
+          <div><h4 data-i="t270">Améliorations</h4>
+            <ul>
+              <li data-i="t271">Chronométrage plus fiable si le récepteur redémarre ou si la liaison est coupée : un tour qui ne peut pas être mesuré n’est jamais inventé.</li>
+              <li data-i="t272">Calibration de la gate plus sûre, qui explique pourquoi elle échoue.</li>
+              <li data-i="t273">Historique mieux protégé, avec une copie de sécurité permanente sur le téléphone.</li>
+            </ul></div>
+          <div><h4 data-i="t274">Corrections</h4>
+            <ul>
+              <li data-i="t275">Après un redémarrage du récepteur, les passages suivants pouvaient ne plus être comptés.</li>
+              <li data-i="t276">Une calibration pouvait être annoncée réussie alors que le centre de la gate ne déclenchait pas.</li>
+              <li data-i="t277">Une session mal enregistrée pouvait disparaître de l’historique sans prévenir.</li>
+            </ul></div>
+        </div>
+        <p class="rel-l" data-i="t278">Le <a href="#bluetooth">mode Bluetooth</a> est inclus mais <b>expérimental</b> : il n’a pas encore été testé sur le matériel. Il ne s’active que si la carte XIAO ESP32-S3 répond ; sinon l’appli reste en USB. Les commandes vocales ne s’installent que si tu les actives.</p>
+      </details>
+      <details class="rel" data-tag="v1.0-beta2">
+        <summary><h3 data-i="t253">Version 1.0 bêta 2</h3><time datetime="2026-12-13" data-i="t254">13 décembre 2026</time><span class="chip" data-i="t366">Remplacée par la bêta 3</span></summary>
+        <div class="rel-b">
+          <div><h4 data-i="t256">Nouveautés</h4>
+            <ul>
+              <li data-i="t257"><b>Mises à jour proposées dans l’appli :</b> une fois par jour, au démarrage, elle vérifie s’il existe une nouvelle version sur GitHub.</li>
+              <li data-i="t258">Une carte « Nouvelle version » sur l’écran Chrono et un point sur l’onglet Réglages te préviennent.</li>
+              <li data-i="t259">Conseil intégré pour les petits circuits : IPEX sans antenne, sensibilité Moyenne.</li>
+            </ul></div>
+          <div><h4 data-i="t260">Sécurité</h4>
+            <ul>
+              <li data-i="t261">L’APK est vérifié avant l’installation (même signature que l’appli installée) et tes données sont conservées.</li>
+              <li data-i="t262">Jamais de téléchargement sans un appui, jamais d’installation pendant une course.</li>
+            </ul></div>
+        </div>
+        <p class="rel-l"><a href="https://github.com/Lesmafpv/chrono-fpv/releases/tag/v1.0-beta2" data-i="t263">Notes complètes sur GitHub</a></p>
+      </details>
+      <details class="rel old" data-tag="v1.0-beta">
+        <summary><h3 data-i="t279">Version 1.0 bêta</h3><time datetime="2026-12-13" data-i="t254">13 décembre 2026</time><span class="chip" data-i="t280">Remplacée par la bêta 2</span></summary>
+        <div class="rel-b">
+          <div><h4 data-i="t281">Première version publique</h4>
+            <ul>
+              <li data-i="t282">Chronométrage USB avec le récepteur FPVGate C5MK : 5 modes, plusieurs pilotes, feux F1, voix, OSD HDZero.</li>
+              <li data-i="t283">Historique, statistiques, comparateur et records par piste.</li>
+              <li data-i="t284">Coach FPV : bilans, objectifs personnalisés et programmes adaptatifs.</li>
+            </ul></div>
+          <div class="nohd">
+            <ul>
+              <li data-i="t285">Analyse de la réception et diagnostic de calibration.</li>
+              <li data-i="t286">Mise à jour du firmware du récepteur depuis le téléphone.</li>
+              <li data-i="t287">Sauvegarde complète et reprise de session après interruption.</li>
+              <li data-i="t288">5 thèmes, français et anglais.</li>
+            </ul></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="bt" id="bluetooth">
+      <div class="bt-t">
+      <div class="bt-h">
+        <h3 data-i="t289">Bluetooth : plus besoin de câble</h3>
+        <span class="chip cyan" data-i="t290">Expérimental, pas encore testé sur le matériel</span>
+      </div>
+      <p data-i="t291">Une deuxième carte, une Seeed Studio XIAO ESP32-S3, fait le relais entre le récepteur C5 et ton téléphone. Plus de câble USB entre les deux : le téléphone peut rester dans ta poche ou sur la table, loin de la gate.</p>
+      </div>
+      <div class="chaines">
+        <p class="ch-t" data-i="t292">Avec un câble, aujourd’hui</p>
+        <ol class="chain"><li><b data-i="t293">Récepteur C5</b><span data-i="t294">à la gate</span></li><li><b data-i="t295">Ton téléphone</b><span data-i="t296">en USB-C</span></li></ol>
+        <p class="ch-t" data-i="t297">En Bluetooth</p>
+      <ol class="chain">
+        <li><b data-i="t293">Récepteur C5</b><span data-i="t294">à la gate</span></li>
+        <li><b>XIAO ESP32-S3</b><span data-i="t298">carte relais</span></li>
+        <li class="air"><b data-i="t295">Ton téléphone</b><span data-i="t299">en Bluetooth</span></li>
+      </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ COMPATIBILITÉ ============ -->
+<section class="sec s-compat" id="compatibilite">
+  <div class="wrap">
+    <div class="head">
+      <h2 data-i="t300">Un récepteur C5MK, un câble, ton téléphone</h2>
+      <p data-i="t301">FPVGate C5MK est un récepteur de chronométrage bâti sur une puce ESP32-C5. Posé à la gate, il mesure la force du signal vidéo 5,8 GHz de chaque drone. Rien à installer sur le drone.</p>
+    </div>
+    <div class="compat">
+      <figure class="scope">
+        <svg viewBox="0 0 560 300" role="img" aria-label="Schéma : le signal monte quand le drone approche, dépasse le seuil d’entrée dans la gate, puis repasse sous le seuil de sortie" data-i-aria-label="t032">
+          <g class="gr"><path d="M0 50H560M0 100H560M0 150H560M0 200H560M0 250H560M80 0V300M160 0V300M240 0V300M320 0V300M400 0V300M480 0V300"/></g>
+          <path class="in" d="M0 115H560"/><path class="out" d="M0 165H560"/>
+          <path class="sig-f" d="M0 252C60 246 100 255 140 247S200 236 225 165 262 44 285 44 322 95 345 165 380 240 420 248 500 244 560 252V300H0Z"/>
+          <path class="sig" d="M0 252C60 246 100 255 140 247S200 236 225 165 262 44 285 44 322 95 345 165 380 240 420 248 500 244 560 252"/>
+          <path class="pass" d="M285 20V300"/><circle class="dot" cx="285" cy="44" r="6"/>
+          <text x="12" y="106" data-i="t302">Seuil d’entrée</text><text x="12" y="187" data-i="t303">Seuil de sortie</text>
+          <text x="299" y="34" class="w" data-i="t304">Passage compté</text>
+        </svg>
+        <figcaption data-i="t305">Le signal grimpe quand le drone entre dans la gate. L’appli compte le passage au sommet, entre le seuil d’entrée et le seuil de sortie. La calibration règle ces deux seuils pour ta gate.</figcaption>
+      </figure>
+      <dl class="spec">
+        <div><dt data-i="t306">Téléphone</dt><dd data-i="t307"><b>Android 8.0 ou plus récent</b>, avec USB-C (OTG).</dd></div>
+        <div><dt data-i="t308">Récepteur</dt><dd data-i="t309"><b>FPVGate C5MK</b> : Waveshare ESP32-C5-Zero, Seeed XIAO ESP32-C5 ou C5MK AIO, avec son antenne 5,8 GHz.</dd></div>
+        <div><dt data-i="t310">Liaison</dt><dd data-i="t311">Un câble ou un adaptateur <b>USB-C OTG</b>.</dd></div>
+        <div><dt data-i="t312">En option</dt><dd data-i="t313">Pour afficher les temps dans les lunettes <b>HDZero</b> (OSD) ou, en expérimental, relier le récepteur en Bluetooth : une carte <b>Seeed Studio XIAO ESP32-S3</b>.</dd></div>
+        <div><dt data-i="t314">Langues</dt><dd data-i="t315">Français et anglais.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="sec" id="faq">
+  <div class="wrap faq-in">
+    <div class="head">
+      <h2 data-i="t316">Questions fréquentes</h2>
+      <p data-i="t317">Ta question n’est pas là ? <a href="mailto:LesmaFPV88@gmail.com">Écris-moi</a> ou <a href="https://github.com/Lesmafpv/chrono-fpv/issues">ouvre une issue sur GitHub</a>.</p>
+    </div>
+    <div class="qa">
+      <details open><summary data-i="t318">Comment installer l’appli ?</summary><p data-i="t319">Télécharge le fichier APK, ouvre-le sur ton téléphone et accepte l’installation depuis cette source quand Android le demande. Branche ensuite le récepteur et ouvre Chrono FPV.</p></details>
+      <details><summary data-i="t320">Où télécharger Chrono FPV ?</summary><p data-i="t321">Sur cette page, ou dans les <a href="https://github.com/Lesmafpv/chrono-fpv/releases">Releases GitHub</a> du projet. C’est gratuit, sans publicité et sans compte.</p></details>
+      <details><summary data-i="t322">Comment se font les mises à jour ?</summary><p data-i="t323">Depuis la 1.0 bêta 2, l’appli vérifie une fois par jour s’il existe une nouvelle version. Si oui, une carte « Nouvelle version » s’affiche : touche Voir, puis Mettre à jour, et confirme dans Android. Tes données sont conservées. Tout se règle dans Réglages › À propos et support › Mises à jour.</p><p data-i="t324">Si tu as la toute première 1.0 bêta, installe la 1.0 bêta 2 une fois à la main, par-dessus.</p></details>
+      <details><summary data-i="t325">L’appli fonctionne-t-elle sans internet ?</summary><p data-i="t326">Oui. Le chrono, l’historique et le coach fonctionnent entièrement sur le téléphone. Internet ne sert qu’à chercher une nouvelle version de l’appli, à télécharger un firmware officiel du récepteur et, à partir de la 1.0 bêta 3, à télécharger une fois le modèle des commandes vocales si tu les actives.</p></details>
+      <details><summary data-i="t327">Quel matériel est compatible ?</summary><p data-i="t328">Un téléphone Android 8.0 ou plus récent avec USB-C (OTG) et un récepteur FPVGate C5MK : Waveshare ESP32-C5-Zero, Seeed XIAO ESP32-C5 ou C5MK AIO. Le détail est dans la section <a href="#compatibilite">Compatibilité</a>.</p></details>
+      <details><summary data-i="t329">Comment régler la détection pour ma gate ?</summary><p data-i="t330">Lance la calibration de la gate, ou choisis un niveau de sensibilité dans Réglages › Chronométrage. Tu peux aussi y régler les seuils d’entrée et de sortie et le temps de tour minimum. Pour un petit circuit avec de petites gates, suis le <a href="#materiel">conseil IPEX sans antenne</a>.</p></details>
+      <details><summary data-i="t331">Mon récepteur ne se connecte pas, que faire ?</summary><p data-i="t332">Vérifie que ton câble ou ton adaptateur est bien compatible OTG, puis ouvre Diagnostic USB dans Réglages › Matériel et firmware : il affiche la détection, la permission, les interfaces et les octets reçus. Joins ces informations à ton signalement si le problème continue.</p></details>
+      <details><summary data-i="t333">Android refuse d’installer la mise à jour</summary><p data-i="t334">Tu as sans doute une ancienne version de test, dont la signature est différente. Enregistre d’abord une sauvegarde (Réglages › Sauvegarde et restauration › Enregistrer le fichier…), désinstalle l’ancienne appli, installe la nouvelle, puis restaure ta sauvegarde.</p></details>
+      <details><summary data-i="t335">Comment signaler un problème ?</summary><p data-i="t336">Ouvre une <a href="https://github.com/Lesmafpv/chrono-fpv/issues">issue sur GitHub</a> en décrivant ce que tu faisais, ton téléphone et ta carte C5. Tu peux aussi écrire à <a href="mailto:LesmaFPV88@gmail.com">LesmaFPV88@gmail.com</a>.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CRÉDITS ============ -->
+<section class="sec cred" id="credits">
+  <div class="wrap cred-in">
+    <div>
+      <h2 data-i="t337">À l’origine : FPVGate, par Louis Hitchcock</h2>
+      <p class="p" data-i="t338">Louis Hitchcock est le créateur original de FPVGate. Le firmware du récepteur FPVGate C5MK et la page de chronométrage dont Chrono FPV est issu sont son travail. Chrono FPV en est une adaptation Android non officielle, développée par LesmaFPV avec son accord. Merci à lui.</p>
+      <a class="lien" href="https://github.com/LouisHitchcock/FPVGateC5MK" data-i="t339">Voir le projet FPVGate C5MK</a>
+    </div>
+    <dl class="spec">
+      <div><dt>FPVGate C5MK</dt><dd data-i="t340">© Louis Hitchcock, licence <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</dd></div>
+      <div><dt>Chrono FPV</dt><dd data-i="t341">Adaptation Android par LesmaFPV, même licence CC BY-NC-SA 4.0 : usage personnel et non commercial, attribution, partage dans les mêmes conditions.</dd></div>
+      <div><dt data-i="t342">Pont XIAO ESP32-S3</dt><dd data-i="t343">Dérivé d’ExpressLRS, licence GPL-3.0, code source fourni dans l’appli.</dd></div>
+      <div><dt data-i="t072">Commandes vocales</dt><dd data-i="t344">Vosk © Alpha Cephei et ses modèles français et anglais, licence <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a> (à partir de la 1.0 bêta 3).</dd></div>
+      <div><dt data-i="t345">Polices</dt><dd>SIL Open Font License 1.1.</dd></div>
+    </dl>
+  </div>
+</section>
+<!-- ============ TÉLÉCHARGER ============ -->
+<section class="dl" id="telecharger">
+  <div class="wrap">
+    <div class="damier" aria-hidden="true"></div>
+    <div class="dl-box">
+      <div class="dl-main">
+        <div class="dl-h">
+          <img src="assets/img/icone.svg" width="84" height="84" alt="Logo Chrono FPV" data-i-alt="t033">
+          <div><h2 data-i="t346">Prêt à voler ?</h2><p>Chrono FPV <b data-ver data-i="t240">1.0 bêta 3</b>, <span data-size data-i="t347">10,7 Mo</span></p></div>
+        </div>
+        <p data-i="t348">Gratuit, sans publicité, sans compte. Version bêta : l’appli est encore en test. Si quelque chose ne marche pas comme prévu, signale-le sur GitHub, tes retours aident à l’améliorer.</p>
+        <div class="cta">
+          <a class="btn xl" data-apk href="https://github.com/Lesmafpv/chrono-fpv/releases/download/v1.0-beta3/Chrono-FPV-1.0-beta3.apk" data-i="t242">Télécharger l’APK</a>
+          <a class="lien" href="https://github.com/Lesmafpv/chrono-fpv/releases" data-i="t349">Toutes les versions sur GitHub</a>
+        </div>
+        <ol class="inst">
+          <li data-i="t351">Ouvre le fichier <b>.apk</b> sur ton téléphone.</li>
+          <li data-i="t352">Accepte l’installation depuis cette source quand Android le demande.</li>
+          <li data-i="t353">Branche le récepteur et ouvre Chrono FPV. Les mises à jour suivantes te seront proposées dans l’appli.</li>
+        </ol>
+        <details class="sha"><summary data-i="t354">Vérifier l’APK</summary><p data-i="t355">Empreinte SHA-256 du certificat de signature :</p><code>36:31:5D:00:9F:28:94:97:90:71:7B:10:2D:C5:91:9B:06:F1:29:A4:A6:5C:05:4C:79:5F:13:ED:8D:EE:FF:A2</code></details>
+      </div>
+      <aside class="qr">
+        <img loading="lazy" src="assets/img/qr-site.svg" width="200" height="200" alt="QR code vers lesmafpv.github.io/chrono-fpv" data-i-alt="t034">
+        <p data-i="t356">Tu es sur ordinateur ? Scanne ce code pour ouvrir cette page sur ton téléphone.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p><b data-i="t357">Chrono FPV est une application non officielle</b>, <span data-i="t358">développée par LesmaFPV pour le récepteur FPVGate C5MK, avec l’accord de Louis Hitchcock, l’auteur de FPVGate.</span></p>
+    <ul>
+      <li><a href="#accueil" data-i="t359">Retour en haut</a></li>
+      <li><a href="https://github.com/Lesmafpv/chrono-fpv" data-i="t360">Code source sur GitHub</a></li>
+      <li><a href="https://github.com/Lesmafpv/chrono-fpv/issues" data-i="t361">Signaler un problème</a></li>
+      <li><a href="mailto:LesmaFPV88@gmail.com">LesmaFPV88@gmail.com</a></li>
+      <li><a href="https://github.com/Lesmafpv/chrono-fpv/blob/main/LICENSE" data-i="t362">Licence</a></li>
+    </ul>
+    <div class="lang" role="group" aria-label="Langue" data-i-aria-label="t003">
+      <button type="button" data-set="fr" aria-pressed="true">Français</button>
+      <button type="button" data-set="en" aria-pressed="false">English</button>
+    </div>
+  </div>
 </footer>
-</div>
-<div class="lang-block" lang="en" data-lang="en" hidden>
-<header style="max-width: 1240px; margin: 0 auto; padding: 22px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
-<div style="display: flex; align-items: center; gap: 12px">
-<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2bf59b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2M9 2h6"></path></svg>
-<span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: .02em">Chrono FPV</span>
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: #2bf59b; border: 1px solid #2bf59b; border-radius: 6px; padding: 3px 7px">BETA</span>
-</div>
-<nav style="display: flex; gap: 22px; flex-wrap: wrap; font-size: 15px">
-<a href="#en-chrono" style="color: #9aa8b4; text-decoration: none">Timer</a>
-<a href="#en-coach" style="color: #9aa8b4; text-decoration: none">Coach</a>
-<a href="#en-historique" style="color: #9aa8b4; text-decoration: none">History</a>
-<a href="#en-reception" style="color: #9aa8b4; text-decoration: none">Reception</a>
-<a href="#en-materiel" style="color: #9aa8b4; text-decoration: none">Hardware</a>
-<a href="#en-telecharger" style="color: #2bf59b; text-decoration: none; font-weight: 600">Download</a>
-</nav>
-<div role="group" aria-label="Language" style="display: flex; gap: 4px; border: 1px solid #2a333c; border-radius: 999px; padding: 4px">
-<button type="button" class="lb" data-set="fr">FR</button>
-<button type="button" class="lb" data-set="en">EN</button>
-</div>
-</header>
 
-<section style="max-width: 1240px; margin: 0 auto; padding: 56px 32px 96px">
-<div class="row">
-<div class="txt" style="flex-basis: 480px">
-<span style="align-self: flex-start; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; border: 1px solid #1f5c43; background: #0c1d16; padding: 7px 12px; border-radius: 999px">Beta · free Android app · for the FPVGate C5MK receiver</span>
-<h1 class="hero-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 72px; line-height: 1.02; letter-spacing: -.02em">Your FPV lap timer<br><span style="color: #2bf59b">in your pocket.</span></h1>
-<p style="margin: 0; font-size: 20px; line-height: 1.55; color: #b4c0ca">Plug the FPVGate C5MK receiver into your phone over USB-C: Chrono FPV counts your laps, runs your races, tracks your progress and coaches you — no internet, no subscription.</p>
-<div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px">
-<a href="#en-telecharger" style="background: #2bf59b; color: #04120b; font-weight: 700; padding: 15px 26px; border-radius: 12px; text-decoration: none; font-size: 17px">Download the APK</a>
-<a href="#en-chrono" style="border: 1px solid #2a333c; color: #eef3f7; font-weight: 600; padding: 15px 26px; border-radius: 12px; text-decoration: none; font-size: 17px">Discover</a>
-</div>
-<div style="display: flex; gap: 28px; flex-wrap: wrap; margin-top: 18px">
-<div style="display: flex; flex-direction: column"><span style="font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; color: #ffc531">5</span><span style="font-size: 14px; color: #8a97a3">race modes</span></div>
-<div style="display: flex; flex-direction: column"><span style="font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; color: #ffc531">5</span><span style="font-size: 14px; color: #8a97a3">display themes</span></div>
-<div style="display: flex; flex-direction: column"><span style="font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; color: #ffc531">100 %</span><span style="font-size: 14px; color: #8a97a3">offline and private</span></div>
-</div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/01-chrono.webp" alt="Timer screen: personal best, Session card and Start button"></div>
-<div class="ph" style="margin-top: 64px"><img loading="lazy" src="captures/02-course.webp" alt="Race running: big timer, gap, lap cards and signal"></div>
-</div>
-</div>
-</section>
+<a class="dock" id="dock" href="#telecharger" aria-label="Aller au téléchargement" data-i-aria-label="t035"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>APK</span></a>
 
-<section style="border-top: 1px solid #141a20; border-bottom: 1px solid #141a20; background: #0a0d10">
-<div style="max-width: 1240px; margin: 0 auto; padding: 56px 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px">
-<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: #2bf59b; font-size: 14px">01</span><b style="font-size: 19px">Plug in</b><span style="color: #9aa8b4; line-height: 1.5">The C5 receiver into the phone with a USB-C OTG cable or adapter. It is detected automatically.</span></div>
-<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: #2bf59b; font-size: 14px">02</span><b style="font-size: 19px">Set up</b><span style="color: #9aa8b4; line-height: 1.5">Pilots, their video channels, their drones, the track and the race mode.</span></div>
-<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; color: #2bf59b; font-size: 14px">03</span><b style="font-size: 19px">Fly</b><span style="color: #9aa8b4; line-height: 1.5">Every gate pass is counted, called out and saved. The rest takes care of itself.</span></div>
-</div>
-</section>
+<dialog class="lb" id="lb" aria-label="Capture agrandie" data-i-aria-label="t036">
+  <div class="lb-in">
+    <button type="button" class="lb-x" id="lb-x" aria-label="Fermer" data-i-aria-label="t037"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button type="button" class="lb-p" id="lb-p" aria-label="Capture précédente" data-i-aria-label="t038"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+    <figure><img id="lb-img" src="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='866'/%3E" width="780" height="1688" alt=""><figcaption aria-live="polite"><span id="lb-cap"></span> <span id="lb-n"></span></figcaption></figure>
+    <button type="button" class="lb-s" id="lb-s" aria-label="Capture suivante" data-i-aria-label="t039"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    <div class="lb-v" id="lb-v"></div>
+  </div>
+</dialog>
 
-<section id="en-chrono" style="max-width: 1240px; margin: 0 auto; padding: 112px 32px 48px">
-<div class="row">
-<div class="txt">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; letter-spacing: .1em">LAP TIMING</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">Readable from afar, built for the field.</h2>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>5 modes:</b> free practice, N-lap race, most laps in a set time, best lap, best 3 consecutive laps.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Several pilots at once</b>, each on their own channel, with their own drone and detection thresholds.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>F1-style start lights</b>, big timer, live gap to your best, lap cards, bars and signal trace.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Voice call-outs</b> of lap times and time left, vibration, full-screen mode.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Times in your HDZero goggles</b> (OSD) — requires a Seeed Studio XIAO ESP32-S3 board — and a results board you can share as an image.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Nothing gets lost:</b> the session is saved on every lap and resumed if Android closes the app.</span></div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/03-resultats.webp" alt="Session results: best lap, average, consistency"></div>
-</div>
-</div>
-</section>
+<svg width="0" height="0" class="defs" aria-hidden="true"><symbol id="i-logo" viewBox="24 22 60 60"><path d="M34 80V48a20 20 0 0 1 40 0v32" fill="none" stroke="#ff2b45" stroke-width="6"/><path d="M54 64V46M54 64l11 6" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="54" cy="64" r="4" fill="#fff"/></symbol></svg>
 
-<section id="en-coach" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 48px">
-<div class="row" style="flex-direction: row-reverse">
-<div class="txt">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #ffc531; letter-spacing: .1em">COACH FPV</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">A coach that gets to know you.</h2>
-<p style="margin: 0; font-size: 18px; line-height: 1.55; color: #b4c0ca">After every session, a training report explains what is improving, what is stalling and why — with a confidence level for every finding. Never a claim without data.</p>
-<div class="li"><span style="color: #ffc531">▸</span><span><b>Tailored goals</b> — consistency, repeatability, progress, record, endurance — computed from your real laps, at easy, medium or ambitious level.</span></div>
-<div class="li"><span style="color: #ffc531">▸</span><span><b>4-session programmes</b> that adapt: harder when you succeed, easier after two misses, never a penalty.</span></div>
-<div class="li"><span style="color: #ffc531">▸</span><span><b>Strengths and areas to work on</b>, learned habits (warm-up, end of session, track, drone) and concrete, measurable recommendations.</span></div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/06-coach.webp" alt="FPV Coach dashboard"></div>
-<div class="ph"><img loading="lazy" src="captures/04-bilan-entrainement.webp" alt="End-of-session training report"></div>
-</div>
-</div>
-<div style="display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; margin-top: 56px">
-<div class="ph" style="max-width: 250px"><img loading="lazy" src="captures/07-objectifs.webp" alt="Choosing a goal and its level"></div>
-<div class="ph" style="max-width: 250px"><img loading="lazy" src="captures/08-programme.webp" alt="4-session training programme"></div>
-<div class="ph" style="max-width: 250px"><img loading="lazy" src="captures/09-progression-coach.webp" alt="Progress by week and by month"></div>
-</div>
-</section>
-
-<section id="en-historique" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 48px">
-<div class="row">
-<div class="txt">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; letter-spacing: .1em">HISTORY AND STATS</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">Every lap counts, every gain shows.</h2>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Overview</b> by pilot and by drone: best, average, median, standard deviation, and a spread bar that shows consistency at a glance.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Compare</b> two pilots or two drones on the same track, with the gap on every line.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Progress, records by track, detailed sessions</b> and CSV export. Filter by pilot, drone, track, period and race type.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Permanent IDs:</b> renaming a pilot or a drone keeps all their history.</span></div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/10-historique.webp" alt="History: overview by pilot"></div>
-<div class="ph"><img loading="lazy" src="captures/11-comparateur.webp" alt="Comparing two pilots"></div>
-</div>
-</div>
-</section>
-
-<section id="en-reception" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 48px">
-<div class="row" style="flex-direction: row-reverse">
-<div class="txt">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; letter-spacing: .1em">RECEPTION ANALYSIS</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">Know whether your timer saw everything.</h2>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Reception report</b> after every session: second-by-second measuring quality, each pass's margin over the threshold, signal trace.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Anomalies spotted and tied to the right lap</b>: lost readings, interference, weak or saturated passes, suspicious lap.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Optional alerts</b> during the race and a diagnosis with a direct link to gate calibration.</span></div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/05-reception.webp" alt="Reception report: quality, passes, signal trace"></div>
-<div class="ph"><img loading="lazy" src="captures/15-materiel.webp" alt="Hardware and firmware: reading status and link to the reception report"></div>
-</div>
-</div>
-</section>
-
-<section id="en-materiel" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 48px">
-<div class="row">
-<div class="txt">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; letter-spacing: .1em">HARDWARE, FIRMWARE AND DATA</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">Everything is set from the phone.</h2>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Receiver firmware updates</b> over USB, from the official releases published by the FPVGate author, with every file verified. The app tells you when a new version is out.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>USB diagnostics</b>, built-in or IPEX antenna choice, gate calibration, adjustable sensitivity.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Full backup</b> in a single verified file: history, pilots, drones, tracks, settings and coach. Switch phones without losing anything.</span></div>
-<div class="li"><span style="color: #2bf59b">▸</span><span><b>Clear settings</b>, grouped into everyday, hardware, data, and help and maintenance.</span></div>
-<div style="margin-top: 6px; padding: 16px 18px; border: 1px solid #2bf59b; border-radius: 14px; background: #0c1a14; font-size: 16px; line-height: 1.55; color: #c9d3dc"><b style="color: #2bf59b">💡 Tip: small track and small gates (RaceGOW type)</b><br>I recommend switching to <b style="color: #eef3f7">IPEX with no antenna plugged in</b> and setting the sensitivity to <b style="color: #eef3f7">Medium</b>: it should work well. Without an antenna, the receiver picks up a shorter range and only detects the quad as it goes through the gate. No risk for the board: it only receives, so it doesn't run any hotter without an antenna.</div>
-</div>
-<div class="phones">
-<div class="ph"><img loading="lazy" src="captures/13-reglages.webp" alt="Settings home"></div>
-<div class="ph"><img loading="lazy" src="captures/14-sauvegarde.webp" alt="Backup and restore"></div>
-</div>
-</div>
-</section>
-
-<section style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 48px">
-<div style="display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #2bf59b; letter-spacing: .1em">5 THEMES</span>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 48px; line-height: 1.08">Pick your style.</h2>
-<p style="margin: 0; font-size: 18px; color: #b4c0ca; max-width: 640px; line-height: 1.55">Neon for the evening, OLED for true black, OSD for a goggles look, Full sun for the field in daylight, Classic for a clean look.</p>
-</div>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 20px; margin-top: 48px; justify-items: center">
-<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%"><div class="ph" style="max-width: 210px; border-radius: 26px"><img loading="lazy" src="captures/theme-neon.webp" alt="Neon theme"></div><span style="font-weight: 600">Neon</span></div>
-<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%"><div class="ph" style="max-width: 210px; border-radius: 26px"><img loading="lazy" src="captures/theme-oled.webp" alt="OLED theme"></div><span style="font-weight: 600">OLED</span></div>
-<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%"><div class="ph" style="max-width: 210px; border-radius: 26px"><img loading="lazy" src="captures/theme-osd.webp" alt="OSD theme"></div><span style="font-weight: 600">OSD</span></div>
-<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%"><div class="ph" style="max-width: 210px; border-radius: 26px"><img loading="lazy" src="captures/theme-soleil.webp" alt="Full sun theme"></div><span style="font-weight: 600">Full sun</span></div>
-<div style="display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%"><div class="ph" style="max-width: 210px; border-radius: 26px"><img loading="lazy" src="captures/theme-classique.webp" alt="Classic theme"></div><span style="font-weight: 600">Classic</span></div>
-</div>
-</section>
-
-<section id="en-evolution" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px 0">
-<div style="border: 1px solid #1d3550; background: #0a121b; border-radius: 28px; padding: 48px; display: flex; flex-direction: column; gap: 28px">
-<div style="display: flex; flex-direction: column; gap: 14px; max-width: 760px">
-<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
-<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#4da3ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17"></path></svg>
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #4da3ff; letter-spacing: .1em">COMING NEXT</span>
-<span style="font-size: 12px; font-weight: 700; color: #4da3ff; border: 1px solid #2b5f94; border-radius: 999px; padding: 3px 10px">In development</span>
-</div>
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.08">Soon, no more cable.</h2>
-<p style="margin: 0; font-size: 18px; line-height: 1.55; color: #b4c0ca">The next version will add a Bluetooth mode: a second board, a Seeed Studio XIAO ESP32-S3, will relay between the C5 receiver and your phone. No more USB cable between them: your phone can stay in your pocket or on the table, away from the gate.</p>
-</div>
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
-<div style="flex: 1 1 180px; min-width: 0; border: 1px solid #22303a; background: #0d1318; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 17px">C5 receiver</b><span style="font-size: 14px; color: #8a97a3">at the gate</span></div>
-<div style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #4da3ff; font-family: 'JetBrains Mono', monospace; font-size: 12px; min-width: 72px"><span></span><svg width="56" height="14" viewBox="0 0 56 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h50M46 2l6 5-6 5"></path></svg></div>
-<div style="flex: 1 1 180px; min-width: 0; border: 1px solid #22303a; background: #0d1318; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 17px">XIAO ESP32-S3</b><span style="font-size: 14px; color: #8a97a3">relay board</span></div>
-<div style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #4da3ff; font-family: 'JetBrains Mono', monospace; font-size: 12px; min-width: 72px"><span>Bluetooth</span><svg width="56" height="14" viewBox="0 0 56 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h50M46 2l6 5-6 5"></path></svg></div>
-<div style="flex: 1 1 180px; min-width: 0; border: 1px solid #22303a; background: #0d1318; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 17px">Your phone</b><span style="font-size: 14px; color: #8a97a3">Chrono FPV</span></div>
-</div>
-</div>
-</section>
-
-<section id="en-telecharger" style="max-width: 1240px; margin: 0 auto; padding: 96px 32px">
-<div style="border: 1px solid #1f5c43; background: #0b1712; border-radius: 28px; padding: 48px; display: flex; flex-wrap: wrap; gap: 40px; justify-content: space-between; align-items: center">
-<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
-<h2 class="sec-h" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1.08">Ready to fly?</h2>
-<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #2bf59b; border: 1px solid #1f5c43; border-radius: 12px; padding: 10px 14px">Beta version: the app is still being tested. If something doesn't work as expected, please report it on GitHub — your feedback helps improve it.</p>
-<p style="margin: 0; font-size: 18px; line-height: 1.55; color: #b4c0ca">Free, no ads, no account. You need:</p>
-<div class="li"><span style="color: #2bf59b">✓</span><span>An <b>Android 8.0 or newer</b> phone with USB-C (OTG).</span></div>
-<div class="li"><span style="color: #2bf59b">✓</span><span>An <b>FPVGate C5MK</b> receiver: Waveshare ESP32-C5-Zero, XIAO ESP32-C5 or C5MK AIO.</span></div>
-<div class="li"><span style="color: #2bf59b">✓</span><span>A <b>USB-C OTG</b> cable or adapter.</span></div>
-<div class="li"><span style="color: #8a97a3">+</span><span>Optional, to show times in HDZero goggles: a <b>Seeed Studio XIAO ESP32-S3</b> board.</span></div>
-</div>
-<div style="flex: 0 1 340px; display: flex; flex-direction: column; gap: 12px">
-<a href="https://github.com/Lesmafpv/chrono-fpv/releases" style="background: #2bf59b; color: #04120b; font-weight: 700; padding: 18px 26px; border-radius: 14px; text-decoration: none; font-size: 18px; text-align: center">Download the APK</a>
-<a href="https://github.com/Lesmafpv/chrono-fpv" style="border: 1px solid #2a333c; color: #eef3f7; font-weight: 600; padding: 16px 26px; border-radius: 14px; text-decoration: none; font-size: 16px; text-align: center">Source code</a>
-<span style="font-size: 13px; color: #7f8c97; text-align: center">Version 1.0 beta 2 · APK file to install · updates offered in the app</span>
-</div>
-</div>
-</section>
-
-<footer style="border-top: 1px solid #141a20">
-<div style="max-width: 1240px; margin: 0 auto; padding: 40px 32px 56px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.6; color: #7f8c97">
-<p style="margin: 0"><b style="color: #b4c0ca">Chrono FPV is an unofficial app</b>, made by LesmaFPV for the FPVGate C5MK receiver, with the approval of Louis Hitchcock, the author of FPVGate.</p>
-<p style="margin: 0">Contact: <a href="mailto:LesmaFPV88@gmail.com" style="color: #2bf59b">LesmaFPV88@gmail.com</a> · <a href="https://github.com/Lesmafpv/chrono-fpv/issues" style="color: #2bf59b">report a problem</a></p>
-<p style="margin: 0">FPVGate C5MK © Louis Hitchcock — CC BY-NC-SA 4.0 licence. Personal, non-commercial use. XIAO bridge firmware under GPL-3.0, source code provided.</p>
-</div>
-</footer>
-</div>
-</div>
-<script>
-(function(){
-  var saved=null;try{saved=localStorage.getItem('chrono-fpv-lang')}catch(e){}
-  var q=new URLSearchParams(location.search).get('lang');
-  var lang=(q==='fr'||q==='en')?q:(saved==='fr'||saved==='en')?saved:(/^fr/i.test(navigator.language||'')?'fr':'en');
-  function apply(l){
-    document.documentElement.lang=l;
-    document.querySelectorAll('.lang-block').forEach(function(b){b.hidden=b.dataset.lang!==l});
-    document.querySelectorAll('.lb').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.set===l?'true':'false')});
-    document.title=l==='fr'?'Chrono FPV — le chrono FPV pour FPVGate C5MK':'Chrono FPV — the FPV lap timer for FPVGate C5MK';
-  }
-  document.addEventListener('click',function(e){var b=e.target.closest('.lb');if(!b)return;try{localStorage.setItem('chrono-fpv-lang',b.dataset.set)}catch(x){}apply(b.dataset.set)});
-  apply(lang);
-})();
-</script>
 </body>
 </html>
