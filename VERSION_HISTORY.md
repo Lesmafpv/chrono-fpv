@@ -26,4 +26,6 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
   XIAO (`ecfa33b`), chrono en arrière-plan + voix prioritaire (`29c4764`), accueil compact + thème Compétition (voir git log).
   Tests de l'accueil : `tests-ui/t56.py` 46/46 ; t47 sur 6 thèmes × 5 tailles : aucun débordement, aucun bouton trop petit ;
   anciens tests d'interface relancés et comparés à la version précédente : seules différences attendues.
+- Fenêtre de patch note avant la mise à jour : `c5-update.js` (`notesHtml`), `c5-extras.js`, `c5-themes.css` ;
+  tests `update.test.mjs`, `tests-ui/t67.py` (OK), `t50.py` adapté (OK), t56/t59/t64 relancés : OK.
 - APK : `Chrono-FPV-1.1.1-beta.apk`, signé (SHA-256 du certificat `36:31:5D:…:FF:A2`), versionCode 41.

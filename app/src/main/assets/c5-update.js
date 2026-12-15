@@ -103,5 +103,38 @@
     return t.length > max ? t.slice(0, max).replace(/\s+\S*$/, "") + " …" : t;
   }
 
-  return { REPO: REPO, DL_PREFIX: DL_PREFIX, CHECK_EVERY: CHECK_EVERY, parse: parse, compare: compare, isPre: isPre, label: label, pick: pick, due: due, plainNotes: plainNotes };
+  // Notes de version GitHub (Markdown) -> HTML sûr pour la fenêtre de patch note (1.1.1) : titres,
+  // listes, gras / italique, séparateurs ; liens et images réduits à leur texte, tout le reste échappé.
+  // lang "en" : seulement la partie anglaise si la note en a une (ligne commençant par « **English** » ou « *English*: »),
+  // "fr" : la partie avant. Sans partie anglaise, toute la note.
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function inline(t) {
+    return esc(t.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1"))
+      .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>").replace(/`([^`]+)`/g, "$1");
+  }
+  function notesHtml(md, lang) {
+    var t = String(md || "").replace(/\r/g, "").replace(/```[\s\S]*?```/g, "");
+    var m = /^\s*(?:-{3,}\s*\n\s*)?\*{1,2}English\*{1,2}\s*[—:-]?\s*/m.exec(t);
+    if (m) t = lang === "en" ? t.slice(m.index + m[0].length) : t.slice(0, m.index);
+    var out = [], list = false, prevP = false;
+    t.split("\n").forEach(function (line) {
+      var l = line.trim(), h = /^(#{1,6})\s+(.*)$/.exec(l), li = /^[-*+]\s+(.*)$/.exec(l);
+      if (list && l && !li && /^\s/.test(line)) {   // suite d'une ligne de liste coupée
+        out[out.length - 1] = out[out.length - 1].replace(/<\/li>$/, " " + inline(l) + "</li>"); return;
+      }
+      if (!li && list) { out.push("</ul>"); list = false; }
+      if (!h && /^\*\*[^*]+\*\*:?$/.test(l)) h = [l, "###", l.replace(/^\*\*|\*\*:?$/g, "")];   // intertitre en gras seul
+      if (!l) { prevP = false; return; }
+      if (h) out.push(h[1].length <= 2 ? "<h3>" + inline(h[2]) + "</h3>" : "<h4>" + inline(h[2]) + "</h4>");
+      else if (li) { if (!list) { out.push("<ul>"); list = true; } out.push("<li>" + inline(li[1]) + "</li>"); }
+      else if (/^-{3,}$/.test(l)) out.push("<hr>");
+      else if (prevP) out[out.length - 1] = out[out.length - 1].replace(/<\/p>$/, " " + inline(l) + "</p>");   // même paragraphe
+      else out.push("<p>" + inline(l) + "</p>");
+      prevP = /^<p>/.test(out[out.length - 1]);
+    });
+    if (list) out.push("</ul>");
+    return out.join("");
+  }
+
+  return { REPO: REPO, DL_PREFIX: DL_PREFIX, CHECK_EVERY: CHECK_EVERY, parse: parse, compare: compare, isPre: isPre, label: label, pick: pick, due: due, plainNotes: plainNotes, notesHtml: notesHtml };
 });

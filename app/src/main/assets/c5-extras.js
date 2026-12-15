@@ -2522,14 +2522,74 @@
       muted(L("Seule la liste des versions est lue sur GitHub ; aucune donnée personnelle n'est envoyée.", "Only the list of versions is read from GitHub; no personal data is sent."), 6);
     return h;
   }
+  // ---- Fenêtre de patch note (1.1.1) : affichée avant toute mise à jour --------------------------
+  // Ouverte une fois par nouvelle version au démarrage (si rien d'autre n'est à l'écran), par « Voir »
+  // sur la carte de l'accueil et par « Mettre à jour » dans les Réglages. Le téléchargement ne démarre
+  // qu'avec « Mettre à jour » dans cette fenêtre ; elle suit ensuite le téléchargement et l'installation.
+  function updDownload() {
+    if (!upd.info || updRunning()) return;
+    upd.state = "downloading"; upd.done = 0; upd.total = upd.info.size || 0; upd.msg = ""; updRender();
+    N.updateDownload(upd.info.url);
+  }
+  function updPatchOpen() {
+    if (!upd.info || updRunning()) return;
+    var w = $("c5xPatch");
+    if (!w) {
+      w = document.createElement("div"); w.id = "c5xPatch"; w.className = "c5x-thelpbox c5x-patch";
+      document.body.appendChild(w);
+    }
+    updPatchRender();
+  }
+  function updPatchClose() { var w = $("c5xPatch"); if (w) w.remove(); }
+  function updPatchRender() {
+    var w = $("c5xPatch"); if (!w) return;
+    var i = upd.info, st = upd.state;
+    if (!i) { updPatchClose(); return; }
+    var notes = i.notes ? C5Update.notesHtml(i.notes, window.C5LANG === "en" ? "en" : "fr") : "";
+    notes = notes.replace(/^<h3>[^<]*Chrono FPV[^<]*<\/h3>/i, "");   // titre de la note = titre de la fenêtre
+    var foot;
+    if (st === "downloading") {
+      var pc = upd.total ? Math.round(100 * upd.done / upd.total) : 0;
+      foot = '<div class="c5x-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '"><i style="width:' + pc + '%"></i></div>' +
+        '<p class="muted" style="margin:0">' + L("Téléchargement… ", "Downloading… ") + pc + " %" + (upd.total ? " · " + updMB(upd.done) + " / " + updMB(upd.total) : "") + "</p>" +
+        '<div class="c5x-tnav"><button class="ghost" id="c5xPatchLater">' + L("Fermer", "Close") + '</button><button id="c5xPatchCancel">' + L("Annuler", "Cancel") + "</button></div>";
+    } else if (st === "ready" || st === "perm") {
+      foot = (st === "perm" ? '<p class="c5x-betanote" style="margin:0">' + L("Android demande d'autoriser Chrono FPV à installer des applis : active l'option puis reviens ici, l'installation se lance.", "Android asks you to allow Chrono FPV to install apps: turn the option on and come back, the installation starts.") + "</p>" : "") +
+        '<p class="muted" style="margin:0">' + L("Téléchargée et vérifiée. Ton historique, tes pilotes et tes réglages sont conservés.", "Downloaded and checked. Your history, pilots and settings are kept.") + "</p>" +
+        '<div class="c5x-tnav"><button class="ghost" id="c5xPatchLater">' + L("Plus tard", "Later") + '</button><button class="primary" id="c5xPatchInstall">' + L("Installer", "Install") + "</button></div>";
+    } else {
+      foot = (st === "fail" && upd.msg ? '<p style="margin:0;color:var(--bad)">' + esc(upd.msg) + "</p>" : "") +
+        '<p class="muted" style="margin:0">' + (i.size ? updMB(i.size) + " · " : "") + L("Vérifiée (même signature que ton appli) avant l'installation.", "Checked (same signature as your app) before installing.") + "</p>" +
+        '<div class="c5x-tnav"><button class="ghost" id="c5xPatchLater">' + L("Plus tard", "Later") + '</button><button class="primary" id="c5xPatchGo">' + L("Mettre à jour", "Update") + "</button></div>";
+    }
+    w.innerHTML = '<div class="c5x-tshade"></div><div class="c5x-tbub mid" role="dialog" aria-modal="true" aria-labelledby="c5xPatchT">' +
+      '<div class="c5x-tbtop"><span class="c5x-tstep">' + L("Nouvelle version", "New version") + (i.prerelease ? " · " + L("bêta", "beta") : "") + "</span>" +
+      '<button class="c5x-tx" id="c5xPatchX" aria-label="' + L("Fermer", "Close") + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      '<h2 id="c5xPatchT">Chrono FPV ' + esc(updVer(i.version)) + "</h2>" +
+      '<div class="c5x-ttext c5x-patchnotes">' + (notes || '<p class="muted">' + L("Pas de notes pour cette version.", "No notes for this version.") + "</p>") + "</div>" +
+      foot + "</div>";
+    var later = function () { if (upd.state === "avail") { prefs.updSnooze = i.version; savePrefs(); } updPatchClose(); updRender(); };
+    w.querySelector(".c5x-tshade").onclick = function (e) { e.stopPropagation(); };
+    $("c5xPatchX").onclick = later;
+    if ($("c5xPatchLater")) $("c5xPatchLater").onclick = later;
+    if ($("c5xPatchGo")) $("c5xPatchGo").onclick = updDownload;
+    if ($("c5xPatchCancel")) $("c5xPatchCancel").onclick = function () { N.updateCancel(); };
+    if ($("c5xPatchInstall")) $("c5xPatchInstall").onclick = function () { if (!updRunning()) N.updateInstall(); };
+  }
+  // Au démarrage : une fois par version, si l'écran est libre (pas de session, de tutoriel, de guide…).
+  function updPatchAuto() {
+    if (upd.state !== "avail" || !upd.info || prefs.updShown === upd.info.version) return;
+    var busy = updRunning() || (window.C5Tuto && C5Tuto.isOpen()) || $("c5xTPropose") || $("c5xTHelp") || $("c5xPatch") ||
+      ($("calib") && !$("calib").hidden) || (window.C5Flash && C5Flash.isOpen && C5Flash.isOpen()) || ($("c5xRecov") && $("c5xRecov").offsetParent !== null);
+    if (busy) { setTimeout(updPatchAuto, 3000); return; }
+    prefs.updShown = upd.info.version; savePrefs();
+    updPatchOpen();
+  }
+
   function updBind() {
     var el = $("c5xUpd"); if (!el) return;
     var b = $("c5xUpdCheck"); if (b) b.onclick = function () { updCheck(true); };
-    b = $("c5xUpdGet"); if (b) b.onclick = function () {
-      if (!upd.info) return;
-      upd.state = "downloading"; upd.done = 0; upd.total = upd.info.size || 0; upd.msg = ""; updRender();
-      N.updateDownload(upd.info.url);
-    };
+    b = $("c5xUpdGet"); if (b) b.onclick = updPatchOpen;   // la fenêtre de patch note d'abord
     b = $("c5xUpdCancel"); if (b) b.onclick = function () { N.updateCancel(); };
     b = $("c5xUpdInstall"); if (b) b.onclick = function () { if (!updRunning()) N.updateInstall(); };
     b = $("c5xUpdAuto"); if (b) b.onchange = function () { prefs.updAuto = this.checked; savePrefs(); };
@@ -2553,12 +2613,14 @@
       if (show) {
         bar.innerHTML = '<span>' + L("Nouvelle version ", "New version ") + "<b>" + esc(updVer(upd.info.version)) + "</b></span>" +
           '<button class="primary" id="c5xUpdSee">' + L("Voir", "View") + '</button><button class="ghost" id="c5xUpdLater" aria-label="' + L("Plus tard", "Later") + '">' + L("Plus tard", "Later") + "</button>";
-        $("c5xUpdSee").onclick = function () { openCat("about"); };
+        $("c5xUpdSee").onclick = updPatchOpen;
         $("c5xUpdLater").onclick = function () { prefs.updSnooze = upd.info.version; savePrefs(); updRender(); };
       }
     }
     var st = document.querySelector('.c5x-cat[data-cat="about"] .st');
     if (st) st.textContent = catStatus("about");
+    updPatchRender();
+    if (upd.state === "avail") setTimeout(updPatchAuto, 800);
   }
 
   // Récepteur : version du firmware lue dans les réponses texte de la C5 (« … firmware 1.3.0 … »).
@@ -3556,6 +3618,7 @@
     syncQuick: function () { syncQuick(); renderSetupSum(); thrRender(); syncRegistry(); homeRender(); },
     // Bouton Retour d'Android : ferme d'abord nos écrans. Renvoie true si traité.
     back: function () {
+      if ($("c5xPatch")) { var px = $("c5xPatchX"); if (px) px.click(); else updPatchClose(); return true; }   // fenêtre de patch note
       if (window.C5Tuto && C5Tuto.back()) return true;   // tutoriel / aide / proposition
       if (closeSheet()) return true;
       if (window.C5Flash && C5Flash.isOpen()) { C5Flash.close(); return true; }

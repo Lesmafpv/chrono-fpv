@@ -24,6 +24,8 @@ Le détail technique est dans `CHANGELOG.md`.
   et explique quoi vérifier.
 
 **Améliorations**
+- Avant chaque mise à jour, une fenêtre affiche les nouveautés de la version (en français ou en anglais selon
+  la langue de l'appli) ; le téléchargement ne démarre que si tu appuies sur « Mettre à jour ».
 - Le chrono continue pendant une session même si tu passes sur une autre appli (musique, YouTube) ou si tu
   éteins l'écran : une notification « Chrono en cours » s'affiche jusqu'à la fin de la session.
 - Les annonces vocales passent devant la musique : le son des autres applis baisse le temps de chaque phrase
@@ -50,7 +52,7 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ---
 
-*English*: Offline voice commands (option): “Chrono pause”, “Chrono go”, “Chrono stop” (twice). Guided voice tour (9 steps on the real screens) and ⓘ help icons. New compact home screen and a "Competition" theme (your theme and colour are kept). Timing keeps running in the background during a session (music, YouTube, screen off), and voice
+*English*: Release notes window before each update (download only starts when you tap “Update”). Offline voice commands (option): “Chrono pause”, “Chrono go”, “Chrono stop” (twice). Guided voice tour (9 steps on the real screens) and ⓘ help icons. New compact home screen and a "Competition" theme (your theme and colour are kept). Timing keeps running in the background during a session (music, YouTube, screen off), and voice
 announcements lower the other apps' sound. Bluetooth mode for the 2-board box (beta, not yet tried on hardware). More reliable timing when the
 receiver restarts or the link drops (no invented lap times), safer gate calibration with clear reasons when it
 fails (first measurement now 2 m from the gate instead of 10 m, for small tracks), and a protected session history (damaged sessions are set aside, never deleted).

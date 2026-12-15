@@ -102,3 +102,27 @@ test("notes de version en texte simple", () => {
   assert.ok(!t.includes("code"));
   assert.ok(U.plainNotes("mot ".repeat(500), 100).length <= 102);
 });
+
+// 1.1.1 : fenêtre de patch note
+test("notesHtml : intertitre en gras seul et ligne de liste coupée", () => {
+  assert.equal(U.notesHtml("**Nouveau**\n- Une longue\n  ligne coupée\n- Deux", "fr"),
+    "<h4>Nouveau</h4><ul><li>Une longue ligne coupée</li><li>Deux</li></ul>");
+  assert.equal(U.notesHtml("Un\ndeux\n\nTrois", "fr"), "<p>Un deux</p><p>Trois</p>");
+});
+test("notesHtml : titres, listes, gras/italique, liens réduits au texte", () => {
+  const h = U.notesHtml("### Nouveau\n- **Accueil** compact\n- Voix *rapide* [ici](https://x)\n\nFin", "fr");
+  assert.equal(h, "<h4>Nouveau</h4><ul><li><b>Accueil</b> compact</li><li>Voix <i>rapide</i> ici</li></ul><p>Fin</p>");
+});
+test("notesHtml : HTML échappé, images et blocs de code retirés", () => {
+  const h = U.notesHtml("<img src=x onerror=alert(1)>\n![p](a.png)\n```\ncode\n```\n\"ok\"", "fr");
+  assert.ok(!h.includes("<img") && !h.includes("code") && h.includes("&lt;img") && h.includes("&quot;ok&quot;"));
+});
+test("notesHtml : partie française ou anglaise selon la langue", () => {
+  const md = "- Français\n\n---\n\n**English** — Intro\n- English";
+  assert.equal(U.notesHtml(md, "fr"), "<ul><li>Français</li></ul>");
+  assert.equal(U.notesHtml(md, "en"), "<p>Intro</p><ul><li>English</li></ul>");
+  assert.equal(U.notesHtml("- Seul", "en"), "<ul><li>Seul</li></ul>");
+  assert.equal(U.notesHtml("", "fr"), "");
+  assert.equal(U.notesHtml("- A\n\n---\n\n*English*: B", "en"), "<p>B</p>");   // format de RELEASE_NOTES.md
+  assert.equal(U.notesHtml("- A\n\n---\n\n*English*: B", "fr"), "<ul><li>A</li></ul>");
+});

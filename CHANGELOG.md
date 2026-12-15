@@ -18,6 +18,17 @@ Base : 1.1 bêta (branche `bluetooth-1.1`). Branche : `fiabilite-1.1.1`. version
 Audit préalable : 3 problèmes reproduits par des tests avant toute correction (voir « Corrections »).
 
 ### Nouvelles fonctionnalités
+- **Fenêtre de patch note avant la mise à jour** (demande de l'utilisateur). Quand une nouvelle version est
+  trouvée, une fenêtre affiche la version, « bêta », la taille et les notes de la release GitHub mises en forme
+  (`C5Update.notesHtml` : titres, intertitres en gras, listes, gras/italique ; liens et images réduits à leur
+  texte, blocs de code retirés, tout le reste échappé ; partie française ou anglaise selon la langue de l'appli,
+  séparées par une ligne « *English*: » ou « **English** »). Elle s'ouvre une fois par version au démarrage
+  (jamais pendant une course, un tutoriel, une calibration ou le guide firmware : elle attend), par « Voir » sur
+  la carte de l'accueil et par « Mettre à jour » dans Réglages › À propos. **Le téléchargement ne démarre que
+  par « Mettre à jour » dans la fenêtre**, qui suit ensuite la progression (Annuler) puis propose « Installer ».
+  « Plus tard » / ✕ / Retour ferment et masquent la carte pour cette version. Logique de mise à jour (vérification
+  de signature, installation) inchangée. Tests : `update.test.mjs` (+5), `t67.py` (36 vérifications : FR/EN,
+  5 thèmes × 320×568 / 360×640 / paysage 800×360), `t50.py` adapté et OK.
 - **Commandes vocales en anglais** (demande de l'utilisateur) : modèle `vosk-model-small-en-us-0.15`
   (Apache 2.0, 41 205 931 octets, SHA-256 vérifié). **Un seul modèle téléchargé**, choisi d'après la langue
   du téléphone (français -> français, autre -> anglais), modifiable dans les réglages (« Langue reconnue ») ;
