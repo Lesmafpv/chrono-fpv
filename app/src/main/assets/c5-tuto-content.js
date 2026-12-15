@@ -204,6 +204,62 @@
       } },
   ];
 
+  // 1.0 bêta 4 : tutoriel des commandes vocales, lancé à la fin de l'installation du modèle (et rejouable
+  // depuis Réglages › Affichage et voix). Les mots suivent la langue de reconnaissance choisie.
+  function vw() {
+    var en = false;
+    try { en = typeof C5Voice !== "undefined" && C5Voice.state().lang === "en"; } catch (e) {}
+    return en ? { go2: "Chrono resume", again: "Chrono restart" } : { go2: "Chrono reprise", again: "Chrono reprendre" };
+  }
+  var VOICE_STEPS = [
+    { id: "v-how", screen: "stay", target: function () { return ["#c5vSec"]; },
+      title: { fr: "Les commandes vocales sont prêtes", en: "Voice commands are ready" },
+      text: function (c, l) {
+        return l === "en"
+          ? "You can now drive the timer by voice, without touching the phone. Each command starts with the word “Chrono”, then the order, in that order: say “Chrono pause”, not “pause” alone. Recognition runs on the phone, with no internet. The app only listens during a session, and for a few minutes after a stop by voice. Keep the phone near you, one or two metres away: right by the gate, the quads' noise gets in the way. And wait for the app to finish speaking: it doesn't listen while it talks."
+          : "Vous pouvez maintenant piloter le chrono à la voix, sans toucher le téléphone. Chaque commande commence par le mot « Chrono », puis l'ordre, dans cet ordre : dites « Chrono pause », pas « pause » tout seul. La reconnaissance se fait sur le téléphone, sans Internet. L'appli n'écoute que pendant une session, et quelques minutes après un arrêt à la voix. Gardez le téléphone près de vous, à un ou deux mètres : juste à côté de la gate, le bruit des drones gêne. Et attendez que l'appli ait fini de parler : elle n'écoute pas pendant qu'elle parle.";
+      } },
+    { id: "v-pause", screen: "stay", target: function () { return ["#c5vSec"]; },
+      title: { fr: "Pause et reprise", en: "Pause and resume" },
+      text: function (c, l) {
+        var w = vw();
+        return l === "en"
+          ? "During a practice session, say “Chrono pause” to change batteries: passes are ignored and the lap in progress isn't counted. A PAUSE banner shows on screen. To carry on, say “Chrono go” or “" + w.go2 + "”, or tap “Resume”: the next pass starts a new lap. In a race, there's no pause: the app tells you so."
+          : "Pendant une session d'entraînement, dites « Chrono pause » pour changer de batterie : les passages sont ignorés et le tour en cours n'est pas compté. Un bandeau PAUSE s'affiche. Pour repartir, dites « Chrono go » ou « " + w.go2 + " », ou touchez « Reprendre » : le prochain passage lance un nouveau tour. En course, il n'y a pas de pause : l'appli vous le dit.";
+      } },
+    { id: "v-stop", screen: "stay", target: function () { return ["#c5vSec"]; },
+      title: { fr: "Arrêter la session", en: "Stopping the session" },
+      text: function (c, l) {
+        return l === "en"
+          ? "To stop, say “Chrono stop” twice, within six seconds. The first time, the app asks for confirmation and the session goes on: this avoids a stop by mistake. The second time, the session stops and is saved. You can also stop as usual by holding the “Hold to stop” button. These two ways of stopping don't do the same thing afterwards: that's the next step."
+          : "Pour arrêter, dites « Chrono stop » deux fois, en moins de six secondes. La première fois, l'appli demande confirmation et la session continue : ça évite un arrêt par erreur. La deuxième fois, la session s'arrête et elle est enregistrée. Vous pouvez aussi arrêter comme d'habitude en maintenant le bouton « Maintenir pour arrêter ». Ces deux façons d'arrêter n'ont pas la même suite : c'est l'étape suivante.";
+      } },
+    { id: "v-again", screen: "stay", target: function () { return ["#c5vSec"]; },
+      title: { fr: "Après un arrêt à la voix", en: "After a stop by voice" },
+      text: function (c, l) {
+        var w = vw();
+        return l === "en"
+          ? "After a stop by voice, with “Chrono stop” said twice, the app keeps listening for five minutes on the results screen. Say “" + w.again + "”: a new session starts with the same settings and the same pilots. A banner shows the time left, and its Stop button ends the listening sooner. Leaving the results screen ends it too."
+          : "Après un arrêt à la voix, avec « Chrono stop » dit deux fois, l'appli écoute encore cinq minutes sur l'écran des résultats. Dites « " + w.again + " » : une nouvelle session démarre, avec les mêmes réglages et les mêmes pilotes. Un bandeau affiche le temps restant, et son bouton Arrêter coupe l'écoute plus tôt. Quitter l'écran des résultats la coupe aussi.";
+      } },
+    { id: "v-touch", screen: "stay", target: function () { return ["#c5vSec"]; },
+      title: { fr: "Après un arrêt au doigt", en: "After a stop by touch" },
+      text: function (c, l) {
+        var w = vw();
+        return l === "en"
+          ? "After a stop by touch, with the “Hold to stop” button, listening ends at once: “" + w.again + "” then does nothing. To start again, tap “Go again” on the results screen. And during a pause, “" + w.again + "” simply resumes, like “Chrono go”."
+          : "Après un arrêt au doigt, avec le bouton « Maintenir pour arrêter », l'écoute s'arrête tout de suite : « " + w.again + " » ne fait alors plus rien. Pour repartir, touchez « Recommencer » sur l'écran des résultats. Et pendant une pause, « " + w.again + " » reprend simplement, comme « Chrono go ».";
+      } },
+    { id: "v-test", screen: "stay", target: function () { return ["#c5vTest", "#c5vSec"]; },
+      title: { fr: "Essayez", en: "Try it" },
+      text: function (c, l) {
+        var w = vw();
+        return l === "en"
+          ? "To check the phone understands you, tap “Test” and say “Chrono pause”: the app shows what it heard, without starting anything. To sum up: “Chrono pause”, “Chrono go”, “Chrono stop” twice, then “" + w.again + "” after a stop by voice. You can replay this tour from this section at any time. Have a good flight!"
+          : "Pour vérifier que le téléphone vous comprend, touchez « Tester » et dites « Chrono pause » : l'appli affiche ce qu'elle a entendu, sans rien déclencher. En résumé : « Chrono pause », « Chrono go », « Chrono stop » deux fois, puis « " + w.again + " » après un arrêt à la voix. Vous pouvez revoir ce tutoriel depuis cette section à tout moment. Bon vol !";
+      } },
+  ];
+
   // Aides contextuelles (icône ⓘ) : même contenu, une fonction à la fois.
   var HELP = {
     rx: { title: { fr: "Récepteur C5", en: "C5 receiver" }, text: T.rx },
@@ -223,7 +279,7 @@
     return String(text).split(/(?<=[.!?…])\s+(?=[A-ZÀ-ÖØ-Þ«“0-9])/).map(function (s) { return s.trim(); }).filter(Boolean);
   }
 
-  var api = { STEPS: STEPS, FW_STEPS: FW_STEPS, HELP: HELP, sentences: sentences };
+  var api = { STEPS: STEPS, FW_STEPS: FW_STEPS, VOICE_STEPS: VOICE_STEPS, HELP: HELP, sentences: sentences };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.C5TutoContent = api;
 })(this);

@@ -73,3 +73,19 @@ test("guide « Installer le firmware » : 3 étapes, FR / EN, n'invente rien", (
   assert.match(C.STEPS[1].text({ ...base, con: true, fwMissing: true }, "fr"), /aucun firmware FPVGate ne lui répond/);
   assert.doesNotMatch(C.STEPS[1].text({ ...base, con: true, fwMissing: true }, "fr"), /Bonne nouvelle/);
 });
+
+// 1.0 bêta 4 : tutoriel des commandes vocales
+test("tutoriel vocal : 6 étapes FR/EN, mots selon la langue de reconnaissance, règles d'arrêt et de relance", () => {
+  assert.equal(C.VOICE_STEPS.length, 6);
+  for (const lang of ["fr", "en"]) {
+    globalThis.C5Voice = { state: () => ({ lang }) };
+    for (const s of C.VOICE_STEPS) for (const l of ["fr", "en"]) {
+      const t = s.text({}, l);
+      assert.ok(s.title[l] && t.length > 80 && !/undefined|NaN|null/.test(t), s.id + " " + l);
+    }
+    const all = C.VOICE_STEPS.map(s => s.text({}, "fr")).join(" ");
+    assert.ok(all.includes(lang === "en" ? "Chrono restart" : "Chrono reprendre"), lang);
+    assert.ok(/deux fois/.test(all) && /cinq minutes/.test(all) && /au doigt/.test(all) && /Recommencer/.test(all));
+  }
+  delete globalThis.C5Voice;
+});

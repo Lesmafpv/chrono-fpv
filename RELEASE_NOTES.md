@@ -13,10 +13,13 @@ Le détail technique est dans `CHANGELOG.md`.
   résultats est affiché (bouton « Arrêter » pour couper l'écoute plus tôt), même écran éteint. Après un arrêt
   au doigt, l'écoute s'arrête tout de suite : la relance se fait au doigt.
   Pendant une pause, « Chrono reprendre » reprend aussi la session, comme « Chrono go ».
+- Tutoriel des commandes vocales : à la fin de l'installation du module vocal, un tutoriel lu à voix haute
+  explique les mots à dire et les règles (pause, arrêt à la voix ou au doigt, relance). Il se rejoue depuis
+  Réglages › Affichage et voix › « Comment ça marche ? ».
 
 ---
 
-*English*: Voice commands: after a stop by "Chrono stop", "Chrono restart" starts a new session with the same settings. The app keeps listening for 5 minutes while the results screen is shown (a "Stop" button ends it sooner), even with the screen off. After a stop by touch, listening ends at once: you restart by touch. During a pause, "Chrono restart" also resumes, like "Chrono go".
+*English*: Voice commands: after a stop by "Chrono stop", "Chrono restart" starts a new session with the same settings. The app keeps listening for 5 minutes while the results screen is shown (a "Stop" button ends it sooner), even with the screen off. After a stop by touch, listening ends at once: you restart by touch. During a pause, "Chrono restart" also resumes, like "Chrono go". A spoken tour of the voice commands starts once the voice module is installed (words to say, stopping by voice or by touch, restarting); replay it from Settings › Display and voice.
 
 ## Chrono FPV – Version 1.0 bêta 3
 

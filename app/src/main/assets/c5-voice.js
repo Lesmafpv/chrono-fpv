@@ -190,6 +190,7 @@
       '<div class="c5x-kvs" style="margin-top:8px"><div class="c5x-kv"><span>' + L("Modèle de reconnaissance", "Recognition model") + "</span><b id=\"c5vModel\">" + (fr ? "FR · " : "EN · ") + model + "</b></div>" +
       '<div class="c5x-kv"><span>' + L("Micro", "Microphone") + "</span><b>" + (st.mic ? L("autorisé", "allowed") : L("pas encore autorisé", "not allowed yet")) + "</b></div></div>" +
       (st.downloading ? '<div class="c5v-bar"><i style="width:' + st.progress + '%"></i></div><button id="c5vCancel" style="width:100%;margin-top:8px">' + L("Annuler", "Cancel") + "</button>" : "") +
+      (st.installed ? '<button class="ghost" id="c5vTuto" style="width:100%;margin-top:10px">' + L("Comment ça marche ? (tutoriel)", "How does it work? (tour)") + "</button>" : "") +
       (cfg.enabled && st.installed && st.mic ? '<button id="c5vTest" style="width:100%;margin-top:10px">' + (st.testing ? L("Arrêter le test", "Stop the test") : L("Tester (dites « Chrono pause »)", "Test (say “Chrono pause”)")) + "</button>" : "") +
       (st.testing ? '<p style="margin:8px 0 0;color:var(--soft)">' + L("Entendu : ", "Heard: ") + "<b>" + (st.lastHeard ? escapeHtml(st.lastHeard) : "…") + "</b></p>" : "") +
       (st.msg ? '<p style="margin:8px 0 0;color:var(--accent)" id="c5vMsg">' + escapeHtml(st.msg) + "</p>" : "") +
@@ -214,6 +215,7 @@
       st.msg = ""; try { N.voiceSetLang(b.dataset.v); } catch (x) {}
     };
     if ($("c5vCancel")) $("c5vCancel").onclick = function () { try { N.voiceCancel(); } catch (e) {} };
+    if ($("c5vTuto")) $("c5vTuto").onclick = function () { if (root.C5Tuto && C5Tuto.voiceGuide) C5Tuto.voiceGuide(); };
     if ($("c5vDelete")) $("c5vDelete").onclick = function () { cfg.enabled = false; save(); try { N.voiceDelete(); } catch (e) {} };
     if ($("c5vTest")) $("c5vTest").onclick = function () {
       if (st.testing) { st.testing = false; if (!running()) stopListen(); }
@@ -242,7 +244,10 @@
         st.msg = e.ok ? L("Modèle installé. Les commandes marcheront à la prochaine session.", "Model installed. Commands will work from the next session.")
           : e.deleted ? L("Modèle supprimé.", "Model deleted.") : L("Téléchargement impossible : ", "Download failed: ") + (e.m || "");
         if (!e.ok && !e.deleted) { cfg.enabled = false; save(); }
-        renderSettings(); if (e.ok && running()) startListen(); return;
+        renderSettings(); if (e.ok && running()) startListen();
+        // 1.0 bêta 4 : modèle installé -> tutoriel des commandes vocales (mots et règles d'arrêt / de relance)
+        if (e.ok && !running() && root.C5Tuto && C5Tuto.voiceGuide) setTimeout(function () { try { C5Tuto.voiceGuide(); } catch (x) {} }, 700);
+        return;
       case "mic":
         if (e.ok) { st.mic = true; ensureReady(); }
         else { cfg.enabled = false; save(); st.msg = L("Micro refusé : les commandes vocales restent désactivées.", "Microphone refused: voice commands stay off."); }

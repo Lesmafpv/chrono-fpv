@@ -22,6 +22,13 @@ Les dates des versions anciennes sont celles des commits du dépôt.
   mêmes pilotes) ; si le départ est refusé (récepteur débranché…), la voix le dit. Pendant une pause, elle reprend (comme
   « go ») ; en plein vol, elle est ignorée. Quitter les résultats coupe l'écoute. L'annonce d'arrêt dit maintenant
   « Session arrêtée. Dites chrono reprendre pour en relancer une. »
+- **Tutoriel des commandes vocales** (demande de l'utilisateur) : 6 étapes lues à voix haute (`VOICE_STEPS`, même
+  lecteur que le tutoriel principal), lancées à la fin de l'installation du modèle et rejouables (« Comment ça marche ?
+  (tutoriel) » dans la section). Contenu : mot d'appel « Chrono » + ordre, écoute seulement en session ; pause et reprise ;
+  « Chrono stop » deux fois en 6 s ou bouton « Maintenir pour arrêter » ; après un arrêt à la voix, 5 min d'écoute et
+  « Chrono reprendre » ; après un arrêt au doigt, écoute coupée et « Recommencer » ; essai avec « Tester ». Les mots suivent
+  la langue de reconnaissance (« Chrono restart » en anglais). Le tutoriel reste dans les réglages. Tests : `tuto.test.mjs`
+  (+1), `tests-ui/t70.py` (22 vérifications, FR/EN, 320 px, paysage).
 - Android : le service au premier plan (micro compris) n'est plus arrêté à la fin de la session quand l'écoute continue
   (`voiceWait`) ; seule sa notification change (« En attente de « Chrono reprendre » »). Le relancer depuis l'arrière-plan
   serait refusé par Android 12+. La page reste active écran éteint pendant l'attente.
