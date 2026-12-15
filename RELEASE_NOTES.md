@@ -19,7 +19,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Commandes vocales hors ligne, en option : « Chrono pause » pour changer de batterie en entraînement,
   « Chrono go » pour repartir, « Chrono stop » deux fois pour arrêter. En français ou en anglais selon la
   langue du téléphone.
-  **Le module vocal n'est ajouté que si tu l'acceptes** (Réglages › Affichage › Commandes vocales) : tant
+  **Le module vocal n'est ajouté que si tu l'acceptes** (Réglages › Affichage et voix › Commandes vocales) : tant
   que tu ne l'actives pas, rien n'est téléchargé, aucune autorisation micro n'est demandée et le micro
   n'est jamais écouté. À l'activation, l'appli télécharge une seule fois le modèle de ta langue (environ
   42 Mo) et demande l'accès au micro. Tu peux supprimer le modèle à tout moment.
