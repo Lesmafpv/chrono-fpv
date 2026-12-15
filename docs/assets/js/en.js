@@ -366,5 +366,6 @@ window.CF_EN = {
  "t364": "<b>Bluetooth mode</b> for the 2-board box, <b>experimental: not yet tested on hardware</b> (<a href=\"#bluetooth\">how it works</a>).",
  "t365": "15 December 2026",
  "t366": "Replaced by beta 3",
+ "t367": "<b>Your music keeps playing.</b> Start your playlist or YouTube: timing and announcements keep running in the background, even with the screen off, with a “Chrono en cours” notification. On each announcement, your music gets quieter for the length of the sentence, or pauses if you prefer, and the voice volume goes up to 300 % so it stays on top.",
  "t363": "<a href=\"#bluetooth\">Bluetooth</a>, experimental"
 };
