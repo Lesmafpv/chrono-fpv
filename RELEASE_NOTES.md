@@ -5,29 +5,42 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ---
 
-## Chrono FPV – Version 1.0 bêta 4 (en préparation, pas encore publiée)
+## Chrono FPV – Version 1.0 bêta 4
 
 **Nouveau**
-- Commandes vocales : après un arrêt par « Chrono stop », « Chrono reprendre » (en anglais « Chrono restart »)
-  relance une nouvelle session avec les mêmes réglages. L'appli écoute encore 5 minutes tant que l'écran des
-  résultats est affiché (bouton « Arrêter » pour couper l'écoute plus tôt), même écran éteint. Après un arrêt
-  au doigt, l'écoute s'arrête tout de suite : la relance se fait au doigt.
-  Pendant une pause, « Chrono reprendre » reprend aussi la session, comme « Chrono go ».
-- Nouveau firmware du récepteur signalé au démarrage : quand Louis Hitchcock publie une nouvelle version
-  officielle de FPVGate C5MK, une fenêtre l'annonce une fois, avec ses notes de version et ce que ça change
-  pour ta C5 (à jour, à mettre à jour depuis l'appli, ou firmware modifié Bluetooth à garder). Le bouton
-  « Mettre à jour la C5 » ouvre l'installateur.
-- Firmware : le firmware modifié inclus dans l'appli passe en 1.3.1-bp4, basé sur la nouvelle version
-  officielle FPVGate C5MK 1.3.1 de Louis Hitchcock (diagnostics de la liaison, correctifs). La 1.3.1
-  officielle intègre maintenant l'OSD par le boîtier (« bp ») et le choix d'antenne : le firmware modifié
-  ne sert plus qu'à la connexion Bluetooth du boîtier 2 cartes. Les textes de l'installateur le disent.
+- « Chrono reprendre » : après un arrêt par « Chrono stop », cette commande vocale relance une nouvelle
+  session avec les mêmes réglages, sans toucher le téléphone. L'appli continue d'écouter pendant 5 minutes
+  tant que l'écran des résultats est affiché, même écran éteint. Le bouton « Arrêter » coupe l'écoute plus
+  tôt.
+  Après un arrêt au doigt (« Maintenir pour arrêter »), l'écoute s'arrête tout de suite : la relance se fait
+  alors au doigt avec « Recommencer ».
+  Pendant une pause, « Chrono reprendre » fait repartir la session, comme « Chrono go ».
 - Tutoriel des commandes vocales : à la fin de l'installation du module vocal, un tutoriel lu à voix haute
-  explique les mots à dire et les règles (pause, arrêt à la voix ou au doigt, relance). Il se rejoue depuis
-  Réglages › Affichage et voix › « Comment ça marche ? ».
+  explique les mots à dire et les règles (pause, arrêt à la voix ou au doigt, relance). Il se rejoue à tout
+  moment depuis Réglages › Affichage et voix › « Comment ça marche ? ».
+- Nouveau firmware du récepteur annoncé au démarrage : quand Louis Hitchcock publie une nouvelle version
+  officielle de FPVGate C5MK, une fenêtre l'annonce une seule fois, avec ses notes de version et ce que ça
+  change pour ta C5 (déjà à jour, à mettre à jour, ou firmware modifié Bluetooth à garder). Le bouton
+  « Mettre à jour la C5 » ouvre directement l'installateur.
+
+**Améliorations**
+- Firmware modifié inclus dans l'appli : passage en 1.3.1-bp4, basé sur la nouvelle version officielle
+  FPVGate C5MK 1.3.1 de Louis Hitchcock (diagnostics de la liaison et correctifs).
+- La 1.3.1 officielle gère maintenant l'OSD par le boîtier et le choix d'antenne. Le firmware modifié ne
+  sert donc plus qu'au Bluetooth du boîtier 2 cartes : l'installateur et les guides le disent clairement.
+
+**À savoir**
+- Le mode Bluetooth du boîtier 2 cartes **n'a toujours pas été testé sur le matériel : il reste
+  expérimental**.
+- Les commandes vocales restent en option : rien n'est téléchargé et le micro n'est jamais écouté tant que
+  tu ne les actives pas.
+- Si tu as la 1.0 bêta 3, la mise à jour te sera proposée dans l'appli. Tes pilotes, ton historique et tes
+  réglages sont conservés.
+- Version bêta : merci de signaler tout problème dans les issues GitHub.
 
 ---
 
-*English*: Voice commands: after a stop by "Chrono stop", "Chrono restart" starts a new session with the same settings. The app keeps listening for 5 minutes while the results screen is shown (a "Stop" button ends it sooner), even with the screen off. After a stop by touch, listening ends at once: you restart by touch. During a pause, "Chrono restart" also resumes, like "Chrono go". A spoken tour of the voice commands starts once the voice module is installed (words to say, stopping by voice or by touch, restarting); replay it from Settings › Display and voice. A new official receiver firmware from Louis Hitchcock is now announced at startup, once per version, with his release notes and what it means for your C5. The bundled modified firmware moves to 1.3.1-bp4 (official FPVGate C5MK 1.3.1 + Bluetooth link); the official 1.3.1 now includes the OSD relay and antenna choice, so the modified one is only needed for the Bluetooth box.
+*English*: New voice command "Chrono restart": after a stop by "Chrono stop", it starts a new session with the same settings. The app keeps listening for 5 minutes while the results screen is shown, even with the screen off (a "Stop" button ends it sooner). After a stop by touch, listening ends at once and you restart by touch. During a pause, "Chrono restart" resumes, like "Chrono go". A spoken tutorial of the voice commands starts once the voice module is installed; replay it from Settings › Display and voice. A new official receiver firmware from Louis Hitchcock is now announced at startup, once per version, with his release notes and what it means for your C5. The bundled modified firmware moves to 1.3.1-bp4 (official FPVGate C5MK 1.3.1 + Bluetooth link); the official 1.3.1 now includes the OSD relay and antenna choice, so the modified one is only needed for the Bluetooth box. **Bluetooth mode is still untested on hardware: experimental.** Voice commands stay optional (nothing downloaded, microphone never used until you turn them on). Coming from 1.0 beta 3: the update is offered in the app and your data is kept.
 
 ## Chrono FPV – Version 1.0 bêta 3
 
