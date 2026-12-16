@@ -228,6 +228,20 @@ class MainActivity : Activity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private var intro: IntroView? = null
+    private var heavyStarted = false
+
+    /** Chargement de la page et du moteur de voix (tout de suite, ou après le départ de l'animation). */
+    private fun startHeavy() {
+        if (heavyStarted || isDestroyed) return
+        heavyStarted = true
+        initTts()
+        web.loadUrl("https://appassets.androidplatform.net/assets/timer.html")
+    }
+
+    override fun onEnterAnimationComplete() {
+        super.onEnterAnimationComplete()
+        intro?.windowReady()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -242,8 +256,6 @@ class MainActivity : Activity() {
         flasher = FirmwareFlasher(this, usb, ::runJs)
         flasher.register()
         updater = AppUpdater(this) { o -> runJs("window.C5X && C5X.updateEvent && C5X.updateEvent(" + o + ")") }
-        initTts()
-
         val root = FrameLayout(this)
         web = KeepAliveWebView(this)
         root.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -253,7 +265,9 @@ class MainActivity : Activity() {
         // Animation d'ouverture (1.0 RC), par-dessus la page qui se charge derrière ; désactivable dans
         // Réglages › Affichage et voix (pour les démarrages suivants).
         if (savedInstanceState == null && IntroView.enabled(this)) {
-            intro = IntroView(this) { intro = null }
+            // Le travail lourd du démarrage (page, moteur de voix) attend que la vidéo ait démarré, pour
+            // ne pas lui voler ses premières images sur un téléphone modeste ; la page a encore ~2,5 s.
+            intro = IntroView(this, onStarted = { ui.postDelayed({ startHeavy() }, 350L) }, onDone = { intro = null; startHeavy() })
             root.addView(intro, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
         setContentView(root)
@@ -290,7 +304,7 @@ class MainActivity : Activity() {
                 return true
             }
         }
-        web.loadUrl("https://appassets.androidplatform.net/assets/timer.html")
+        if (intro == null) startHeavy()
 
         // Lancée par le branchement du récepteur ?
         handleUsbIntent(intent)

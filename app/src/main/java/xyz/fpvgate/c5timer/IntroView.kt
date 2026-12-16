@@ -29,11 +29,13 @@ import android.widget.FrameLayout
  * - Jamais bloquante : erreur de lecture, appli mise en arrière-plan ou 6 s écoulées → retirée.
  */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
-class IntroView(private val act: Activity, private val onDone: () -> Unit) : FrameLayout(act), TextureView.SurfaceTextureListener {
+class IntroView(private val act: Activity, private val onStarted: () -> Unit, private val onDone: () -> Unit) : FrameLayout(act), TextureView.SurfaceTextureListener {
     companion object {
         private const val PREFS = "ui"
         private const val KEY = "intro"
-        private const val MAX_MS = 6000L
+        private const val MAX_MS = 8000L
+        /** Si Android ne signale pas la fin de l'animation d'ouverture de la fenêtre : départ quand même. */
+        private const val WINDOW_FALLBACK_MS = 700L
         fun enabled(a: Activity): Boolean = a.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).getBoolean(KEY, true)
         fun setEnabled(a: Activity, on: Boolean) = a.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
     }
@@ -47,6 +49,14 @@ class IntroView(private val act: Activity, private val onDone: () -> Unit) : Fra
     private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
     private var focus: AudioFocusRequest? = null
     private val watchdog = Runnable { finish("délai dépassé") }
+    // Départ seulement quand tout est prêt, pour que le début de la vidéo soit vu :
+    // lecteur préparé, première image déjà affichée (en pause), fenêtre de l'appli ouverte.
+    private var prepared = false
+    private var firstFrame = false
+    private var windowReady = false
+    private var started = false
+    private val windowFallback = Runnable { windowReady() }
+    private val frameFallback = Runnable { firstFrame = true; tryStart() }
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -56,6 +66,24 @@ class IntroView(private val act: Activity, private val onDone: () -> Unit) : Fra
         tv.alpha = 0f                                 // noir jusqu'à la première image (pas de flash)
         addView(tv, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         main.postDelayed(watchdog, MAX_MS)
+        main.postDelayed(windowFallback, WINDOW_FALLBACK_MS)
+    }
+
+    /** Appelé quand l'animation d'ouverture de la fenêtre (Android) est finie. */
+    fun windowReady() {
+        if (windowReady) return
+        windowReady = true
+        main.removeCallbacks(windowFallback)
+        tryStart()
+    }
+
+    private fun tryStart() {
+        val p = mp ?: return
+        if (done || started || !prepared || !firstFrame || !windowReady) return
+        started = true
+        try { focus?.let { am?.requestAudioFocus(it) } } catch (_: Exception) {}
+        try { p.start() } catch (e: Exception) { finish(e.toString()); return }
+        onStarted()
     }
 
     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
@@ -68,15 +96,20 @@ class IntroView(private val act: Activity, private val onDone: () -> Unit) : Fra
             p.setSurface(s)
             p.setAudioAttributes(attrs)
             focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs).build()
-            try { am?.requestAudioFocus(focus!!) } catch (_: Exception) {}
             p.setOnVideoSizeChangedListener { _, vw, vh -> crop(vw, vh) }
             p.setOnInfoListener { _, what, _ ->
-                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) tv.animate().alpha(1f).setDuration(120).start()
+                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) tv.alpha = 1f   // sans fondu : rien de caché
                 false
             }
             p.setOnCompletionListener { finish(null) }
             p.setOnErrorListener { _, a, b -> finish("erreur $a/$b"); true }
-            p.setOnPreparedListener { it.start() }
+            p.setOnPreparedListener {
+                prepared = true
+                // Première image décodée et affichée en pause (seekTo), puis départ : pas d'images
+                // sautées pendant que le décodeur démarre.
+                try { it.seekTo(0) } catch (_: Exception) {}
+                main.postDelayed(frameFallback, 400L)
+            }
             p.prepareAsync()
         } catch (e: Exception) { finish(e.toString()) }
     }
@@ -93,13 +126,20 @@ class IntroView(private val act: Activity, private val onDone: () -> Unit) : Fra
 
     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) { mp?.let { crop(it.videoWidth, it.videoHeight) } }
     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { release(); return true }
-    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+        if (!started && prepared && !firstFrame) {   // première image prête à l'écran
+            tv.alpha = 1f
+            firstFrame = true
+            main.removeCallbacks(frameFallback)
+            tryStart()
+        }
+    }
 
     /** Fin (normale ou non) : fondu court vers la page, puis retrait de la vue. */
     fun finish(why: String?, now: Boolean = false) {
         if (done) return
         done = true
-        main.removeCallbacks(watchdog)
+        main.removeCallbacks(watchdog); main.removeCallbacks(windowFallback); main.removeCallbacks(frameFallback)
         if (why != null) Diag.log("Animation d'ouverture arrêtée ($why)")
         val remove = {
             release()

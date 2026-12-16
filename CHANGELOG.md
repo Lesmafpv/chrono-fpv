@@ -55,6 +55,11 @@ RSSI, seuils, UUID, protocole NUS / UART et trames **inchangés**. **Aucun essai
 - `IntroView.kt` : lecture matérielle (MediaPlayer + TextureView), recadrage centré plein écran, noir jusqu'à la première
   image, fondu de 250 ms vers la page qui s'est chargée derrière. Impossible à passer (appuis et Retour ignorés). Jamais
   bloquante : erreur de lecture (téléphone qui ne décode pas ce format), appli mise en arrière-plan ou 6 s → retirée.
+- Début de la vidéo invisible sur téléphone (retour de l'utilisateur : léger lag au démarrage) : la lecture démarrait
+  pendant l'animation d'ouverture de la fenêtre Android, avec un fondu d'entrée de 120 ms, et pendant le chargement de la
+  page et du moteur de voix. Maintenant : première image décodée et affichée en pause, départ seulement quand la fenêtre
+  est ouverte (`onEnterAnimationComplete`, sinon 700 ms), sans fondu ; page et moteur de voix chargés 350 ms après le
+  départ de la vidéo (ou tout de suite sans animation).
 - Réglages › Affichage et voix › « Au démarrage » : case « Animation d'ouverture », pour les démarrages suivants
   (préférence native `ui/intro`). Test `tests-ui/t73.py` (FR/EN, 320 px) : OK.
 - **Non essayé sur un vrai téléphone.** Le 1080p 60 i/s High 4.2 demande un décodeur matériel récent : à vérifier sur un
