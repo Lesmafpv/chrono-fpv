@@ -437,5 +437,17 @@ window.CF_EN = {
  "t434": "Based on FPVGate by Louis Hitchcock, with his agreement. Open source code on GitHub. <a href=\"#credits\">Credits and licences</a>",
  "t435": "1.0 RC",
  "t436": "Feature",
- "t437": "Announced aloud, five race modes"
+ "t437": "Announced aloud, five race modes",
+ "t438": "Big timer readable from afar, with a full-screen mode.",
+ "t439": "Live gap to your best lap while you fly.",
+ "t440": "Every lap announced aloud, even over your music.",
+ "t441": "Five modes: free practice, race over N laps, most laps, best lap, 3 consecutive laps.",
+ "t442": "F1-style start: five red lights, then lights out.",
+ "t443": "Several pilots at once, each on their own video channel.",
+ "t444": "Live ranking and records per track.",
+ "t445": "Pilot and drone comparison in the history.",
+ "t446": "A review after every session: what is improving, what is stalling, and why.",
+ "t447": "Goals based on your real laps, at three levels.",
+ "t448": "Four-session programmes that adapt.",
+ "t449": "Your progress by week or by month."
 };

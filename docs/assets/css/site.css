@@ -583,7 +583,7 @@ h1{font-style:italic;font-size:clamp(2.3rem,6.2vw,6rem);line-height:.98;text-tra
 .qui>li{display:grid;align-content:start;gap:12px;padding:28px 26px 30px;background:var(--anth);border:1px solid var(--trait);color:var(--texte-2);line-height:1.55}
 .qui-n{font:700 2.6rem/1 var(--titre);color:var(--rouge)}
 .qui h3{font-size:1.4rem;color:#fff}
-.qui a{justify-self:start;min-height:44px;display:inline-flex;align-items:center;font-weight:600}
+
 .coach-plus{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;margin-top:clamp(44px,6vw,84px)}
 .six{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .six li{display:grid;gap:6px;padding:18px 20px;border-left:3px solid var(--cyan);background:var(--anth);color:var(--texte-2);line-height:1.5}
@@ -624,3 +624,14 @@ h1{font-style:italic;font-size:clamp(2.3rem,6.2vw,6rem);line-height:.98;text-tra
 }
 .cmpt2 .cmpt-r{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
 @media (max-width:560px){.cmpt2 .cmpt-r{grid-template-columns:minmax(0,1fr)}.cmpt2 .cmpt-h{display:none}.cmpt2 .cmpt-r>span:first-child{padding-bottom:0}}
+.qui-d{border-top:1px solid var(--trait);margin-top:4px}
+.qui-d>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;color:var(--cyan);font-weight:600}
+.qui-d>summary::-webkit-details-marker{display:none}
+.qui-d>summary::after{content:"";width:10px;height:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-3px);transition:transform .2s;flex:none}
+.qui-d[open]>summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+.qui-x{display:grid;grid-template-columns:84px minmax(0,1fr);gap:16px;align-items:start;padding:6px 0 4px}
+.qui-x img{width:84px;height:auto;border:1px solid var(--trait2);border-radius:10px}
+.qui-x ul{display:grid;gap:8px;font-size:.97rem}
+.qui-x li{position:relative;padding-left:16px}
+.qui-x li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;background:var(--rouge);transform:rotate(45deg)}
+.qui>li{align-content:start}
