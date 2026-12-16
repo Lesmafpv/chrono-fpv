@@ -1424,6 +1424,8 @@
       "<dt>" + L("Ce que tu peux faire", "What you can do") + "</dt><dd>" + esc(r.action) + "</dd>" +
       "<dt>" + L("Comment mesurer", "How to measure it") + "</dt><dd>" + esc(r.measure) + "</dd></dl></div>";
   }
+  // Texte d'un objectif dans la langue actuelle (recalculé depuis ses chiffres ; sinon le texte enregistré).
+  function goalTxt(g) { try { return (g && g.type && C5Coach.goalText(g)) || (g && g.text) || ""; } catch (e) { return (g && g.text) || ""; } }
   function renderCoach() {
     var box = $("c5xCoachBody"); if (!box) return;
     if (!window.C5Coach) { box.innerHTML = '<div class="card">' + L("Module Coach absent.", "Coach module missing.") + "</div>"; return; }
@@ -1497,7 +1499,7 @@
       '<div class="card c5x-kpi"><span>' + L("Record", "Best") + '</span><b class="gold">' + s2c(pr.pb) + "</b><i>" + pr.sessions + " sessions · " + pr.laps + L(" tours valides", " valid laps") + "</i></div>" +
       "</div>";
     html += '<div class="card"><h2>' + L("Objectif actuel", "Current goal") + "</h2>" +
-      (goal ? '<p class="c5x-goal"><b>' + C5Coach.GOAL_NAME[goal.type] + " · " + C5Coach.LEVEL_NAME[goal.level] + "</b>" + esc(goal.text) + "</p>" + (goal.attempts ? '<p class="muted c5x-small">' + goal.attempts + L(" tentative(s) comptée(s)", " attempt(s) counted") + "</p>" : "")
+      (goal ? '<p class="c5x-goal"><b>' + C5Coach.GOAL_NAME[goal.type] + " · " + C5Coach.LEVEL_NAME[goal.level] + "</b>" + esc(goalTxt(goal)) + "</p>" + (goal.attempts ? '<p class="muted c5x-small">' + goal.attempts + L(" tentative(s) comptée(s)", " attempt(s) counted") + "</p>" : "")
         : '<p class="muted">' + L("Aucun objectif. Le coach propose : ", "No goal. The coach suggests: ") + "<b>" + C5Coach.GOAL_NAME[reco.type] + '</b>.</p><button data-gopick="' + reco.type + '" class="primary" style="width:100%;margin-top:8px">' + L("Choisir un objectif", "Choose a goal") + "</button>") + "</div>";
     html += '<div class="card"><h2>' + L("Dernière analyse", "Latest analysis") + "</h2>" +
       (last ? '<p class="muted c5x-small">' + esc(dateFmt.format(new Date(last.at))) + "</p><p>" + esc(last.conclusion || "") + "</p>" : '<p class="muted">' + L("Elle apparaîtra après ta prochaine session.", "It will appear after your next session.") + "</p>") + "</div>";
@@ -1506,7 +1508,7 @@
     if (prog) {
       var stp = C5Coach.PROGRAMS[prog.kind].steps[prog.step], pg = pst.goals.filter(function (g) { return g.id === prog.goal; })[0];
       nextHtml = '<p><b>' + esc(prog.name) + " · " + L("séance ", "session ") + (prog.step + 1) + "/4</b></p><ul class=\"c5x-tips\">" + stp.tips.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" +
-        (pg ? '<p class="c5x-goal"><b>' + L("Cible", "Target") + "</b>" + esc(pg.text) + "</p>" : "");
+        (pg ? '<p class="c5x-goal"><b>' + L("Cible", "Target") + "</b>" + esc(goalTxt(pg)) + "</p>" : "");
     } else nextHtml = '<p class="muted">' + L("Pas de programme en cours. Programme conseillé : ", "No programme running. Suggested: ") + "<b>" + esc(C5Coach.PROGRAMS[reco.type === "record" ? "progression" : reco.type].name) + '</b>.</p><button data-prog="' + (reco.type === "record" ? "progression" : reco.type) + '" style="width:100%;margin-top:8px">' + L("Commencer ce programme", "Start this programme") + "</button>";
     html += '<div class="card"><h2>' + L("Prochaine séance proposée", "Next suggested session") + "</h2>" + nextHtml + "</div>";
     if (pr.radioSessions) html += '<p class="muted c5x-small">' + pr.radioSessions + L(" session(s) perturbée(s) par la réception sont comptées à part (moins représentatives).", " session(s) disturbed by reception are kept apart (less representative).") + "</p>";
@@ -1544,7 +1546,7 @@
     var prev = C5Coach.makeGoal(co.gType, co.gLevel, ref, pr.ctx);
     var act = pst.goals.filter(function (g) { return g.ctx === pr.ctx; });
     var html = '<div class="card"><h2>' + L("Objectifs en cours", "Active goals") + "</h2>" + (act.length ? act.map(function (g) {
-      return '<div class="c5x-goalrow"><p class="c5x-goal"><b>' + C5Coach.GOAL_NAME[g.type] + " · " + C5Coach.LEVEL_NAME[g.level] + (g.program ? L(" · programme", " · programme") : "") + "</b>" + esc(g.text) + "</p>" +
+      return '<div class="c5x-goalrow"><p class="c5x-goal"><b>' + C5Coach.GOAL_NAME[g.type] + " · " + C5Coach.LEVEL_NAME[g.level] + (g.program ? L(" · programme", " · programme") : "") + "</b>" + esc(goalTxt(g)) + "</p>" +
         '<p class="muted c5x-small">' + (g.attempts ? g.attempts + L(" tentative(s) comptée(s)", " attempt(s) counted") : L("pas encore tenté", "not tried yet")) + "</p>" +
         (g.program ? "" : '<button class="ghost" data-gdel="' + g.id + '">' + L("Retirer", "Remove") + "</button>") + "</div>";
     }).join("") : '<p class="muted">' + L("Aucun.", "None.") + "</p>") + "</div>";
@@ -1560,7 +1562,7 @@
         "No penalty: an unmet goal stays. After two clear successes the suggested level goes up; after two misses it goes down. A session disturbed by reception never counts as a miss.") + "</p></div>";
     var done = pst.done.filter(function (g) { return g.ctx === pr.ctx; }).slice(-15).reverse();
     html += '<div class="card"><h2>' + L("Objectifs atteints", "Goals reached") + " (" + pst.done.filter(function (g) { return g.ctx === pr.ctx; }).length + ")</h2>" + (done.length ? done.map(function (g) {
-      return '<div class="c5x-sw ok"><span><b>' + C5Coach.GOAL_NAME[g.type] + " · " + C5Coach.LEVEL_NAME[g.level] + "</b> — " + esc(g.text) + "</span><i class=\"muted c5x-small\">" + (g.doneAt ? esc(dateFmt.format(new Date(g.doneAt))) : "") + "</i></div>";
+      return '<div class="c5x-sw ok"><span><b>' + C5Coach.GOAL_NAME[g.type] + " · " + C5Coach.LEVEL_NAME[g.level] + "</b> — " + esc(goalTxt(g)) + "</span><i class=\"muted c5x-small\">" + (g.doneAt ? esc(dateFmt.format(new Date(g.doneAt))) : "") + "</i></div>";
     }).join("") : '<p class="muted">' + L("Pas encore.", "Not yet.") + "</p>") + "</div>";
     return html;
   }
@@ -1573,7 +1575,7 @@
         return '<div class="c5x-step' + (i < p.step ? " done" : i === p.step ? " cur" : "") + '"><b>' + (i < p.step ? "✓" : i + 1) + "</b><span>" + (st.type === "eval" ? L("Bilan", "Review") : C5Coach.GOAL_NAME[st.type]) + "</span></div>";
       }).join("") + "</div>" +
         "<h3 class=\"c5x-h3\">" + L("Séance ", "Session ") + (p.step + 1) + "</h3><ul class=\"c5x-tips\">" + steps[p.step].tips.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" +
-        (pg ? '<p class="c5x-goal"><b>' + L("Cible mesurée", "Measured target") + " · " + C5Coach.LEVEL_NAME[pg.level] + "</b>" + esc(pg.text) + "</p>" : steps[p.step].type === "eval" ? "" : '<p class="muted">' + L("La cible sera calculée dès qu'il y aura assez de tours de référence.", "The target comes once there are enough reference laps.") + "</p>") +
+        (pg ? '<p class="c5x-goal"><b>' + L("Cible mesurée", "Measured target") + " · " + C5Coach.LEVEL_NAME[pg.level] + "</b>" + esc(goalTxt(pg)) + "</p>" : steps[p.step].type === "eval" ? "" : '<p class="muted">' + L("La cible sera calculée dès qu'il y aura assez de tours de référence.", "The target comes once there are enough reference laps.") + "</p>") +
         '<p class="muted c5x-small">' + L("Si la cible n'est pas atteinte deux fois, elle est revue à la baisse. Aucune pénalité.", "If the target is missed twice it is eased. No penalty.") + "</p>" +
         (p.history.length ? '<h3 class="c5x-h3">' + L("Séances faites", "Sessions done") + "</h3>" + p.history.slice(-6).reverse().map(function (e) {
           var R = { done: L("cible atteinte → séance suivante", "target reached → next session"), notYet: L("pas encore atteinte", "not reached yet"), eased: L("cible revue à la baisse", "target eased"), notCounted: L("non comptée (réception)", "not counted (reception)"), evaluated: L("bilan fait", "reviewed") };

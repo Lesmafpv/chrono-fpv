@@ -38,9 +38,9 @@
     [". Unofficial Android app (original page modified: native USB), personal non-commercial use.", ". Appli Android non officielle (page d'origine modifiée : USB natif), usage personnel non commercial."],
     ["Source code", "Code source"],
     // en-tête, connexion
-    ["Lap Timer", "Chrono FPV"], ["Not connected", "Non connecté"], ["Not connected (USB beta)", "Non connecté"],
+    ["Not connected", "Non connecté"], ["Not connected (USB beta)", "Non connecté"],
     ["Connected", "Connecté"], ["Connecting…", "Connexion…"],
-    ["FPV lap timer in your browser", "Chrono FPV"],
+    ["Chrono FPV", "Chrono FPV"],
     ["Plug a C5MK receiver into an Android phone or computer, pick your quad's channel and fly. Every pass through the gate is a lap.",
      "Branche un récepteur C5MK sur ton téléphone, choisis le canal de ton drone et vole. Chaque passage dans la gate compte un tour."],
     ["Flash C5MK onto an ESP32-C5", "Flashe C5MK sur un ESP32-C5"], ["With the", "Avec le"], ["C5 flasher", "flasheur C5"],

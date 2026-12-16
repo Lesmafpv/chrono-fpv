@@ -70,6 +70,15 @@ RSSI, seuils, UUID, protocole NUS / UART et trames **inchangés**. **Aucun essai
 - **Non essayé sur un vrai téléphone.** Le 1080p 60 i/s High 4.2 demande un décodeur matériel récent : à vérifier sur un
   téléphone modeste (si le décodage échoue, l'animation est simplement sautée).
 
+### Anglais (demande de l'utilisateur, avant les captures anglaises du site)
+- **Nom de l'appli en anglais** : l'en-tête affichait « LAP TIMER » / « FPV LAP TIMER IN YOUR BROWSER » (titres de la page
+  d'origine, traduits seulement en français). `timer.html` : « Chrono FPV » ; `c5-i18n.js` : paires adaptées.
+- **Coach traduit** : tous les textes du moteur (`c5-coach.js` : constats, synthèse, forces et axes de travail, objectifs,
+  mesures, programmes et conseils, observations, recommandations) existent en anglais (`tr(fr, en)`, langue de l'appli) ;
+  nombres « 4.31 s » / « 7% » en anglais. Calculs, seuils et structure des programmes inchangés (test). Objectifs affichés
+  recalculés dans la langue courante (`goalTxt`) ; les recommandations et observations déjà enregistrées restent dans la
+  langue où elles ont été écrites. Test `coach-en.test.mjs` (4 tests). Script de captures : `tests-ui/captures_appli.py`.
+
 ### Android et projet
 - `usb.host` plus obligatoire (manifeste) ; sans effet sur l'installation de l'APK, utile pour une boutique.
 - Sauvegarde Android : le modèle vocal (~42 Mo) et le cache des firmwares sont exclus ; avant, ils dépassaient le quota de
