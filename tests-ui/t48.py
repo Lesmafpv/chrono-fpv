@@ -19,7 +19,7 @@ async def main():
         await ctx.add_init_script("if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');localStorage.setItem('c5x.history',%s);localStorage.setItem('c5x.prefs',%s);localStorage.setItem('c5x.schema','2');localStorage.setItem('c5x.pilots',%s);localStorage.setItem('c5x.drones',%s);localStorage.setItem('c5x.tracks',%s);localStorage.setItem('c5mk.timer',%s)}" % tuple(json.dumps(json.dumps(x)) for x in [hist,{"theme":theme,"track":"t1"},[{"id":"pA","name":"Mathieu"}],[{"id":"d1","name":"Tinyhawk"}],[{"id":"t1","name":"Salon"}],{"pilots":[{"id":"pA","name":"Mathieu","mhz":5658,"drone":"d1"}]}]))
         pg = await ctx.new_page(); pg.errs=[]
         pg.on("pageerror", lambda e: pg.errs.append(str(e)+" @ "+(e.stack or "")[:300]))
-        await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500)
+        await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500)
         E=pg.evaluate
         await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(1500)
         st=json.loads(await E("localStorage.getItem('c5x.coach')"))
@@ -27,7 +27,7 @@ async def main():
         await E("document.querySelector('#c5xTabs [data-tab=coach]').click()"); await pg.wait_for_timeout(400)
         await pg.screenshot(path=f"c_dash_{theme}.png", full_page=True)
         print("dash:", (await E("document.getElementById('c5xCoachBody').innerText")).replace("\n"," | ")[:500])
-        for t in ["analysis","goals","program","progress","recos"]:
+        for t in ["analysis","goals","progress"]:   # 1.0 RC : 4 onglets (programme avec les objectifs, recommandations avec l'analyse)
             await E(f"document.querySelector('[data-cotab={t}]').click()"); await pg.wait_for_timeout(250)
             await pg.screenshot(path=f"c_{t}_{theme}.png", full_page=True)
         # choose a goal
@@ -37,7 +37,7 @@ async def main():
         print("goal preview:", await E("document.querySelector('.c5x-goal:last-of-type')?.innerText"))
         await E("document.getElementById('coGSet').click()"); await pg.wait_for_timeout(300)
         # start a program
-        await E("document.querySelector('[data-cotab=program]').click()"); await pg.wait_for_timeout(200)
+        await E("document.querySelector('[data-cotab=goals]').click()"); await pg.wait_for_timeout(200)   # programme : dans Objectifs
         await E("document.querySelector('[data-prog=regularity]').click()"); await pg.wait_for_timeout(300)
         await pg.screenshot(path=f"c_program2_{theme}.png", full_page=True)
         st=json.loads(await E("localStorage.getItem('c5x.coach')")); ps=st['pilots']['pA']

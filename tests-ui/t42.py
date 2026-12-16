@@ -13,7 +13,7 @@ async def main():
         await pg.close()
         pg = await ctx.new_page(); pg.errs=[]
         pg.on("pageerror", lambda e: pg.errs.append(str(e)))
-        await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500)
+        await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500)
         E=pg.evaluate
         print("dialog:", await E("document.getElementById('c5xRecov')?.innerText.replace(/\\n+/g,' | ')"))
         await pg.screenshot(path="r_dialog_off.png")
@@ -33,7 +33,7 @@ async def main():
         await E("document.getElementById('btnStart').click()"); await pg.wait_for_timeout(12000)
         await pg.close(); pg = await ctx.new_page(); pg.errs=[]
         pg.on("pageerror", lambda e: pg.errs.append(str(e)))
-        await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500)
+        await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500)
         E=pg.evaluate
         await E("document.getElementById('c5xRecKeep').click()"); await pg.wait_for_timeout(300)
         await E("document.getElementById('c5xRecKeep')?.click()"); await pg.wait_for_timeout(300)

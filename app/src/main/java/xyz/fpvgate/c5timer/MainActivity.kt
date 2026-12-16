@@ -333,7 +333,7 @@ class MainActivity : Activity() {
         voice.shutdown()
         flasher.shutdown()
         usb.shutdown()
-        ble.close()
+        ble.destroy()
         SessionService.stop(this)
         abandonFocus()
         try { enhancer?.release() } catch (_: Exception) {}
@@ -487,6 +487,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun bleBox(): String = JSONObject().put("addr", ble.remembered() ?: "").put("name", ble.rememberedName()).put("perms", ble.hasPerms()).toString()
         @JavascriptInterface fun bleForget() { ble.forget() }
         @JavascriptInterface fun bleProbe() { ble.probe() }
+        @JavascriptInterface fun bleState(): String = ble.stateJson()
+        @JavascriptInterface fun bleRetryNow() { ble.retryNow() }
 
         @JavascriptInterface fun speak(text: String, rate: Float, pitch: Float, lang: String) {
             val t = tts

@@ -13,7 +13,7 @@ async def page0(b, init, store=None, prefs=None):
     if prefs: st["c5x.prefs"]=prefs
     await ctx.add_init_script("if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');" + "".join("localStorage.setItem(%s,%s);" % (json.dumps(k), json.dumps(json.dumps(v))) for k,v in st.items()) + "}")
     pg=await ctx.new_page(); pg.errs=[]; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
-    await pg.goto("http://127.0.0.1:8766/timer.html"); await pg.wait_for_timeout(1500)
+    await pg.goto(URL); await pg.wait_for_timeout(1500)
     return ctx,pg
 ST="document.getElementById('c5xRxState').innerText.trim()"
 async def main():

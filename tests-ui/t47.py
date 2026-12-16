@@ -27,7 +27,7 @@ async def main():
                 await ctx.add_init_script("if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');localStorage.setItem('c5x.history',%s);localStorage.setItem('c5x.prefs',%s);localStorage.setItem('c5x.schema','2');localStorage.setItem('c5x.pilots',%s);localStorage.setItem('c5x.drones',%s);localStorage.setItem('c5x.tracks',%s);localStorage.setItem('c5mk.timer',%s)}" % tuple(json.dumps(json.dumps(x)) for x in [hist,{"theme":th},[{"id":"pA","name":"Mathieu"},{"id":"pB","name":"Léo"}],[{"id":"d1","name":"Tinyhawk"},{"id":"d2","name":"Meteor"}],[{"id":"t1","name":"Salon"}],{"pilots":[{"id":"pA","name":"Mathieu","mhz":5658,"drone":"d1"},{"id":"pB","name":"Léo","mhz":5732,"drone":"d2"}]}]))
                 pg = await ctx.new_page(); pg.errs=[]
                 pg.on("pageerror", lambda e: pg.errs.append(str(e)))
-                await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1200)
+                await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1200)
                 E=pg.evaluate
                 await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(1300)
                 tag=f"{th}-{w}x{h}"
@@ -41,7 +41,7 @@ async def main():
                     await E(f"document.querySelector('[data-htab={t}]').click()"); await pg.wait_for_timeout(150); smalls.update(await check(pg, tag+"-h-"+t))
                     if (w,h)==(360,780) and t in ("overview","compare"): await pg.screenshot(path=f"u_{t}_{th}.png", full_page=True)
                 await E("document.querySelector('#c5xTabs [data-tab=coach]').click()"); await pg.wait_for_timeout(250)
-                for t in ["dash","analysis","goals","program","progress","recos"]:
+                for t in ["dash","analysis","goals","progress"]:
                     await E(f"document.querySelector('[data-cotab={t}]').click()"); await pg.wait_for_timeout(150); smalls.update(await check(pg, tag+"-c-"+t))
                     if (w,h)==(360,780) and t in ("dash","goals"): await pg.screenshot(path=f"u_c{t}_{th}.png", full_page=True)
                 await E("document.querySelector('#c5xTabs [data-tab=timer]')?.click() || C5X.back()"); await pg.wait_for_timeout(300)

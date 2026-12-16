@@ -18,7 +18,7 @@ async def main():
             await ctx.add_init_script("if(!sessionStorage.getItem('__p')){sessionStorage.setItem('__p','1');localStorage.setItem('c5x.prefs', %s)}" % json.dumps(json.dumps({"uiLang":lang,"voiceLang":lang})))
             pg = await ctx.new_page(); pg.errs=[]
             pg.on("pageerror", lambda e: pg.errs.append(str(e)))
-            await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500)
+            await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500)
             E=pg.evaluate
             await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(1500)
             check(await E("!document.getElementById('c5xHsPreset').hidden && document.getElementById('c5xHsGate').hidden"),f"{lang} : sans gate, la sensibilité est affichée")

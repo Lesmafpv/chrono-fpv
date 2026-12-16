@@ -16,7 +16,7 @@ async def page0(b, prefs=None, w=400, h=860, init=None, store=None, connect=Fals
     if st: await ctx.add_init_script("if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');" + "".join("localStorage.setItem(%s,%s);" % (json.dumps(k), json.dumps(json.dumps(v))) for k,v in st.items()) + "}")
     pg = await ctx.new_page(); pg.errs=[]
     pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("console", lambda m: m.type=="error" and pg.errs.append(m.text))
-    await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500)
+    await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500)
     if connect: await pg.evaluate("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(1300)
     return ctx, pg
 TUTO="JSON.parse(localStorage.getItem('c5x.tuto')||'null')"

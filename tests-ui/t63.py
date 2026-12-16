@@ -6,7 +6,7 @@ async def main():
         b=await p.chromium.launch()
         for lang,w in [("fr",400),("en",320)]:
             ctx,pg=await page(b,{"uiLang":lang,"voiceLang":lang},w=w,h=860); E=pg.evaluate
-            idx=open("/home/claude/chrono-fpv/app/src/main/assets/firmwares/index.json").read()
+            idx=open(project_file("app/src/main/assets/firmwares/index.json")).read()
             await E("(j)=>{ C5Native.flashBundled=()=>j; }", idx)
             await E("C5Flash.open({board:'c5zero'})"); await pg.wait_for_timeout(800)
             t=await E("document.getElementById('c5fCustomTip').innerText")

@@ -1,6 +1,6 @@
 import asyncio, json
 from base import *
-IDX=open("/tmp/c5idx.json").read()
+IDX=open(os.path.join(HERE,"c5idx.json")).read()
 EXTRA = """
 (()=>{ const IDX=%s; let key='', cached={};
 const fire=o=>setTimeout(()=>window.C5Flash&&C5Flash._ev(JSON.stringify(o)),30);
@@ -18,7 +18,7 @@ Object.assign(window.C5Native,{
      window.__lastFile=JSON.stringify({t:'file',api:true,multi:true,bundled:true,name:'FPVGate C5MK '+v+' · '+IDX.versions[v].boards[b].name,size:parts.reduce((a,x)=>a+x.size,0),md5:'abc',chip:23,chipName:'ESP32-C5',complete:true,flashMB:4,parts}); C5Flash._ev(window.__lastFile); } },200); },
  flashLoadBundled(f){}, flashStart(){window.__started=true}, appVersion(){return '3.9'}
 });})();
-""" % (IDX, open("/home/claude/app/app/src/main/assets/firmwares/index.json").read())
+""" % (IDX, open(project_file("app/src/main/assets/firmwares/index.json")).read())
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -27,7 +27,7 @@ async def main():
         await ctx.add_init_script("localStorage.setItem('c5x.prefs', JSON.stringify({theme:'neon'}))")
         pg = await ctx.new_page(); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
         E=pg.evaluate
-        await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500)
+        await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500)
         await E("C5Flash.open()"); await pg.wait_for_timeout(600)
         await pg.screenshot(path="f_nokey.png", full_page=True)
         print("disabled boards (no key):", await E("[...document.querySelectorAll('button.fwapi')].map(b=>b.dataset.b+':'+b.disabled)"))

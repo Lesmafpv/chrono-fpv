@@ -14,7 +14,7 @@ async def page0(b, prefs=None, w=400, h=860, init=None, keep=None):
     if prefs is not None: await ctx.add_init_script("if(!sessionStorage.getItem('__p')){sessionStorage.setItem('__p','1');localStorage.setItem('c5x.prefs', %s)}" % json.dumps(json.dumps(prefs)))
     pg = await ctx.new_page(); pg.errs=[]
     pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("console", lambda m: m.type=="error" and pg.errs.append(m.text))
-    await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1800)
+    await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1800)
     return ctx, pg
 CFG="JSON.parse(localStorage.getItem('c5mk.timer')||'{}')"
 async def main():

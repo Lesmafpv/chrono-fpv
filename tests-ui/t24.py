@@ -19,7 +19,7 @@ async def main():
             await ctx.add_init_script("localStorage.setItem('c5x.prefs', JSON.stringify({uiLang:'%s', voiceLang:'%s', accent:'violet'}))"%(lang,lang))
             pg = await ctx.new_page(); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
             E=pg.evaluate
-            await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500)
+            await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500)
             await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(800)
             await E("document.getElementById('btnCalib').click()"); await pg.wait_for_timeout(200)
             await E("document.getElementById('calGo').click()")

@@ -697,8 +697,23 @@
     };
     return '<p class="muted" style="margin:4px 0 10px;font-size:13px">' + L("Barre : point doré = meilleur tour, boîte = la moitié des tours, trait = médiane. Une boîte courte = un pilote régulier. « Proches du record » : tours à moins de 5 % du meilleur.",
       "Bar: gold dot = best lap, box = the middle half of laps, line = median. A short box = a consistent pilot. “Near best”: laps within 5% of the best.") + "</p>" +
-      '<h3 class="c5x-h3">' + L("Pilotes", "Pilots") + "</h3>" + groups.map(card).join("") +
+      '<h3 class="c5x-h3">' + L("Pilotes", "Pilots") + "</h3>" + groups.map(card).join("") + byTrackHtml(h) +
       (dg.length ? '<h3 class="c5x-h3">' + L("Drones", "Drones") + "</h3>" + dg.map(card).join("") : "");
+  }
+  // 1.0 RC : un pilote choisi, toutes pistes : ses performances piste par piste (les temps ne se
+  // comparent qu'à piste égale, d'où un tableau par piste plutôt qu'une moyenne mélangée).
+  function byTrackHtml(h) {
+    if (!hf.pid || hf.track !== "*") return "";
+    var keys = [], lbl = {};
+    h.slice().reverse().forEach(function (s) { var k = s.track || ""; if (keys.indexOf(k) < 0) { keys.push(k); lbl[k] = s.trackName || L("Sans piste", "No track"); } });
+    if (keys.length < 2) return "";
+    var rows = keys.map(function (k) {
+      var a = C5Data.aggregate(C5Data.rows(h, filterFor({ track: k })));
+      return a.nLaps ? '<div class="c5x-kv"><span>' + esc(lbl[k]) + '<br><span class="muted c5x-small">' + a.nSessions + " session" + (a.nSessions > 1 ? "s" : "") +
+        (a.stats.cv != null ? " · " + regularityWord(a.stats) : "") + "</span></span><b style=\"white-space:nowrap\">" +
+        '<span class="gold">★ ' + fmt(a.stats.best) + "</span> · " + L("méd. ", "med. ") + fmt(a.stats.median) + "</b></div>" : "";
+    }).join("");
+    return rows ? '<h3 class="c5x-h3">' + L("Par piste", "By track") + '</h3><div class="c5x-kvs c5x-bytrack">' + rows + "</div>" : "";
   }
 
   // -- Progression : une mesure par session, tendance seulement si elle est fiable --
@@ -1418,8 +1433,12 @@
     var pr = C5Coach.profile(h, co.pid, co.ctx);
     co.ctx = pr.ctx;
     var pst = C5Coach.pilotState(st, co.pid);
-    var tabs = [["dash", L("Tableau de bord", "Dashboard")], ["analysis", L("Analyse", "Analysis")], ["goals", L("Objectifs", "Goals")],
-                ["program", L("Programme", "Programme")], ["progress", L("Progression", "Progress")], ["recos", L("Recommandations", "Recommendations")]];
+    // 1.0 RC : 4 onglets au lieu de 6, sans rien retirer. Le programme est avec les objectifs, l'historique
+    // des recommandations avec l'analyse.
+    if (co.tab === "program") co.tab = "goals";
+    else if (co.tab === "recos") co.tab = "analysis";
+    var tabs = [["dash", L("Vue d'ensemble", "Overview")], ["analysis", L("Analyse", "Analysis")], ["goals", L("Objectifs", "Goals")],
+                ["progress", L("Progression", "Progress")]];
     var html = '<div class="c5x-flts">' +
       '<label class="c5x-flt"><span>' + L("Pilote", "Pilot") + '</span><select id="coPid">' + pids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === co.pid ? " selected" : "") + ">" + esc(pilotName(id)) + "</option>"; }).join("") + "</select></label>" +
       (pr.contexts.length ? '<label class="c5x-flt"><span>' + L("Piste · drone", "Track · drone") + '</span><select id="coCtx">' + pr.contexts.map(function (c) { return '<option value="' + esc(c.key) + '"' + (c.key === pr.ctx ? " selected" : "") + ">" + esc(ctxLabel(c)) + " (" + c.sessions + ")</option>"; }).join("") + "</select></label>" : "") +
@@ -1427,11 +1446,9 @@
       '<div class="c5x-htabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-cotab="' + t[0] + '" class="' + (co.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("") + "</div>";
     if (!pr.sessions) html += '<div class="card"><p>' + L("Pas encore de session exploitable pour ce pilote (au moins 3 tours valides).", "No usable session yet for this pilot (at least 3 valid laps).") + "</p></div>";
     else if (co.tab === "dash") html += coachDash(h, pr, pst);
-    else if (co.tab === "analysis") html += coachAnalysis(pr, pst);
-    else if (co.tab === "goals") html += coachGoals(h, pr, pst);
-    else if (co.tab === "program") html += coachProgram(h, pr, pst);
-    else if (co.tab === "progress") html += coachProgress(pr);
-    else html += coachRecos(pr, pst);
+    else if (co.tab === "analysis") html += coachAnalysis(pr, pst) + coachRecos(pr, pst);
+    else if (co.tab === "goals") html += coachGoals(h, pr, pst) + coachProgram(h, pr, pst);
+    else html += coachProgress(pr);
     box.innerHTML = html;
     box.querySelectorAll("[data-cotab]").forEach(function (b) { b.onclick = function () { co.tab = b.dataset.cotab; co.armed = null; renderCoach(); }; });
     var e;
@@ -1453,7 +1470,7 @@
     box.querySelectorAll("[data-prog]").forEach(function (b) { b.onclick = function () {
       var st2 = coachLoad(), r = C5Coach.startProgram(st2, history(), co.pid, co.ctx, b.dataset.prog, Date.now());
       coachSave(st2); toast(r && r.goal ? "✓ " + L("Programme commencé", "Programme started") : L("Programme commencé : la première cible sera calculée après une session de référence.", "Programme started: the first target comes after a reference session."), 2600);
-      co.tab = "program"; renderCoach();
+      co.tab = "goals"; renderCoach();
     }; });
     if ((e = $("coProgStop"))) e.onclick = function () {
       if (co.armed !== "prog") { co.armed = "prog"; this.textContent = L("Confirmer l'arrêt", "Confirm stop"); return; }
@@ -2235,12 +2252,22 @@
   // ---- Connexion au récepteur : câble USB ou boîtier 2 cartes en Bluetooth (1.1) ----------------
   // Le natif route les mêmes appels (requestDevice, open, read, write) vers l'USB ou le Bluetooth :
   // la page du chrono ne voit pas la différence. Le pont XIAO répond lui-même aux lignes « ! ».
-  var lk = { info: null, asked: 0, hooked: false, wasCon: false, probing: false, msg: null };
+  var lk = { info: null, asked: 0, hooked: false, wasCon: false, probing: false, msg: null, ble: null, bleAt: 0 };
   function linkKind() {
     try { if (N && N.getTransport) return N.getTransport() === "ble" ? "ble" : "usb"; } catch (e) {}
     return prefs.link === "ble" ? "ble" : "usb";
   }
   function linkBox() { try { return N && N.bleBox ? JSON.parse(N.bleBox()) : null; } catch (e) { return null; } }
+  // État du lien Bluetooth envoyé par le natif à chaque changement (1.0 RC), relu sinon à la demande.
+  function bleSt() {
+    if (lk.ble && Date.now() - lk.bleAt < 1500) return lk.ble;
+    try { if (N && N.bleState) { lk.ble = JSON.parse(N.bleState()); lk.bleAt = Date.now(); } } catch (e) {}
+    return lk.ble;
+  }
+  window.__c5bleState = function (j) {
+    try { lk.ble = JSON.parse(j); lk.bleAt = Date.now(); } catch (e) { return; }
+    try { if (typeof homeRxRender === "function") homeRxRender(); if (prefsCat === "hw") linkRender(); } catch (e) {}
+  };
   // 1.1.1 : le mode Bluetooth n'est accepté que si la carte XIAO ESP32-S3 du boîtier répond (courte
   // recherche Bluetooth, ~5 s). Sinon la connexion reste en USB et la raison est affichée.
   function linkProbeMsg(r) {
@@ -2309,16 +2336,36 @@
   function linkSectionHtml() {
     return seg("c5xLink", { usb: L("Câble USB", "USB cable"), ble: "Bluetooth" }, linkKind()) + '<div id="c5xLinkInfo"></div>';
   }
+  function bleStateWord(b) {
+    var k = b && b.state || "idle";
+    return k === "scan" ? L("recherche…", "searching…") : k === "connecting" ? L("connexion…", "connecting…")
+      : k === "reconnecting" ? L("reconnexion (essai ", "reconnecting (attempt ") + (b.attempt || 1) + ")"
+      : k === "btoff" ? L("Bluetooth du téléphone désactivé", "phone Bluetooth off") : k === "lost" ? L("boîtier introuvable", "box not found")
+      : k === "error" ? L("erreur", "error") + (b.msg ? " : " + esc(b.msg) : "") : L("non connecté", "not connected");
+  }
+  function bleDiagRow(b) {
+    if (!b) return "";
+    var bits = [];
+    if (b.mtu) bits.push("MTU " + b.mtu);
+    if (b.reconnects) bits.push(b.reconnects + L(" reconnexion", " reconnection") + (b.reconnects > 1 ? "s" : ""));
+    if (b.txRetried) bits.push(b.txRetried + L(" envoi(s) répété(s)", " send(s) retried"));
+    if (b.txFailed) bits.push(b.txFailed + L(" envoi(s) perdu(s)", " send(s) lost"));
+    return '<div class="c5x-kv"><span>' + L("Diagnostic", "Diagnostic") + "</span><b" + (b.txFailed ? ' class="warn"' : "") + ">" + bits.join(" · ") + "</b></div>";
+  }
   function linkRender() {
     var el = $("c5xLinkInfo"); if (!el) return;
     var ble = linkKind() === "ble", con = !!(hooks.c5Connected && hooks.c5Connected()), h = "";
     if (!ble) {
-      h = linkStateHtml() + muted(L("La C5 est branchée au téléphone avec un câble ou un adaptateur USB-C OTG.", "The C5 is plugged into the phone with a USB-C OTG cable or adapter."), 8);
+      h = linkStateHtml() + '<div class="c5x-kvs" style="margin-top:8px"><div class="c5x-kv"><span>' + L("État", "Status") + "</span><b" + (con ? ' class="ok"' : "") + ">" +
+        (con ? L("C5 connectée en USB", "C5 connected over USB") : L("non connecté", "not connected")) + "</b></div></div>" +
+        muted(L("La C5 est branchée au téléphone avec un câble ou un adaptateur USB-C OTG.", "The C5 is plugged into the phone with a USB-C OTG cable or adapter."), 8);
     } else {
       var box = linkBox(), i = lk.info;
       h = '<div class="c5x-kvs" style="margin-top:8px">' +
         '<div class="c5x-kv"><span>' + L("Boîtier", "Box") + "</span><b>" + (box && box.addr ? esc(box.name || box.addr) : L("aucun (choisis-le avec « Connecter »)", "none (pick it with “Connect”)")) + "</b></div>" +
-        '<div class="c5x-kv"><span>' + L("État", "Status") + "</span><b" + (con ? ' class="ok"' : "") + ">" + (con ? L("connecté", "connected") : L("non connecté", "not connected")) + "</b></div>" +
+        '<div class="c5x-kv"><span>' + L("État", "Status") + "</span><b" + (con ? ' class="ok"' : "") + ">" + (con ? L("connecté", "connected") : bleStateWord(bleSt())) + "</b></div>" +
+        (con && i ? '<div class="c5x-kv"><span>' + L("Firmware XIAO", "XIAO firmware") + "</span><b>" + L("pont Bluetooth v", "Bluetooth bridge v") + i.v + "</b></div>" : "") +
+        bleDiagRow(bleSt()) +
         (con && i ? '<div class="c5x-kv"><span>' + L("Mesures transmises", "Readings sent") + "</span><b>" +
           (i.recIn && i.recOut ? (i.recOut >= i.recIn ? L("toutes", "all") : L("1 sur ", "1 in ") + Math.round(i.recIn / i.recOut)) : "–") + " · " + (i.rate === "auto" ? L("débit auto", "auto rate") : i.rate === "all" ? L("toutes", "all") : i.rate + " Hz") +
           (i.drops ? " · " + i.drops + L(" perdues", " lost") : "") + "</b></div>" : "") +
@@ -2430,7 +2477,9 @@
     if (window.C5Update && C5Update.parse(v)) return C5Update.label(v, window.C5LANG === "en");
     return v.replace(/-beta(\d*)$/i, function (m, n) { return L(" bêta", " beta") + (n && n !== "1" ? " " + n : ""); });
   }
-  function isBeta() { return /-beta\d*$/i.test(appVersion()); }
+  // Versions de test : bêta et Release Candidate (1.0 RC) ; elles reçoivent les versions de test suivantes.
+  function isBeta() { return /-(beta|rc)\d*$/i.test(appVersion()); }
+  function isRc() { return /-rc\d*$/i.test(appVersion()); }
 
   // ---- mises à jour de l'appli (1.0 bêta 2) ----------------------------------------------------
   // L'appli native lit les releases GitHub du projet ; c5-update.js choisit la version à proposer.
@@ -2979,7 +3028,8 @@
           '<div class="c5x-kv"><span>' + L("Application", "App") + "</span><b>Chrono FPV</b></div>" +
           '<div class="c5x-kv"><span>Version</span><b>' + esc(versionLabel() || "–") + "</b></div>" +
           '<div class="c5x-kv"><span>' + L("Récepteur", "Receiver") + "</span><b>FPVGate C5MK" + (rx.fw ? " " + esc(rx.fw) : "") + "</b></div></div>" +
-          (isBeta() ? '<p class="c5x-betanote">' + L("Version bêta : l'appli est encore en test. Si quelque chose ne marche pas comme prévu, signale-le sur GitHub.", "Beta version: the app is still being tested. If something doesn't work as expected, please report it on GitHub.") + "</p>" +
+          (isBeta() ? '<p class="c5x-betanote">' + (isRc() ? L("Release Candidate : version candidate à la 1.0, en dernière vérification. Si quelque chose ne marche pas comme prévu, signale-le sur GitHub.", "Release Candidate: candidate for 1.0, in final checks. If something doesn't work as expected, please report it on GitHub.")
+            : L("Version bêta : l'appli est encore en test. Si quelque chose ne marche pas comme prévu, signale-le sur GitHub.", "Beta version: the app is still being tested. If something doesn't work as expected, please report it on GitHub.")) + "</p>" +
             linkBtn("https://github.com/Lesmafpv", L("Chrono FPV sur GitHub ↗", "Chrono FPV on GitHub ↗")) : "") +
           muted(L("Appli Android non officielle autour du chronomètre FPVGate C5MK de Louis Hitchcock : USB natif, voix française, historique, calibration de la gate, OSD HDZero et flash des firmwares sans ordinateur.",
             "Unofficial Android app built around Louis Hitchcock's FPVGate C5MK lap timer: native USB, French voice, history, gate calibration, HDZero OSD and firmware flashing without a computer."), 10)) +
@@ -3314,7 +3364,7 @@
     // Badge « BÊTA » à côté du titre, tant que la version porte « -beta ».
     if (isBeta()) {
       var ttl = document.querySelector("header .title");
-      if (ttl && !$("c5xBeta")) { var bb = document.createElement("span"); bb.id = "c5xBeta"; bb.className = "c5x-beta"; bb.textContent = L("BÊTA", "BETA"); bb.title = L("Version bêta", "Beta version"); ttl.insertAdjacentElement("afterend", bb); }
+      if (ttl && !$("c5xBeta")) { var bb = document.createElement("span"); bb.id = "c5xBeta"; bb.className = "c5x-beta"; bb.textContent = isRc() ? "RC" : L("BÊTA", "BETA"); bb.title = isRc() ? "Release Candidate" : L("Version bêta", "Beta version"); ttl.insertAdjacentElement("afterend", bb); }
     }
     $("c5xPrefsBack").onclick = function () { if (!backToHub()) closePanels(); };
     initHosts();   // pilotes, sensibilité, temps minimum, voix, calibration : vers les Réglages
@@ -3609,13 +3659,25 @@
     if (!st) return;
     var recv = con && Date.now() - home.sigAt < 2500, nofw = con && rx.nofw && !rx.rebooting;
     document.body.classList.toggle("c5x-nofw", nofw);
-    var ttl = nofw ? L("Firmware absent", "No firmware") : con ? L("Connecté", "Connected") : L("Non connecté", "Not connected");
-    var hs = '<i class="c5x-hdot' + (nofw ? " idle" : con ? (recv ? " ok" : " idle") : " off") + '"></i>' + ttl;
+    // 1.0 RC : état du lien lisible d'un coup d'œil (USB, Bluetooth, recherche, reconnexion, coupé, erreur).
+    var bs = ble && !con ? bleSt() : null, bk = bs && bs.state || "";
+    var mute = con && !nofw && home.sigAt > 0 && Date.now() - home.sigAt > 10000;   // liaison ouverte mais muette
+    var ttl = nofw ? L("Firmware absent", "No firmware") : con ? (mute ? L("Liaison muette", "No readings") : L("Connecté", "Connected"))
+      : bk === "scan" ? L("Recherche Bluetooth…", "Searching (Bluetooth)…") : bk === "connecting" ? L("Connexion…", "Connecting…")
+      : bk === "reconnecting" ? L("Reconnexion…", "Reconnecting…") : bk === "btoff" ? L("Bluetooth désactivé", "Bluetooth off")
+      : bk === "error" ? L("Erreur Bluetooth", "Bluetooth error") : bk === "lost" ? L("Boîtier introuvable", "Box not found") : L("Non connecté", "Not connected");
+    var busy = bk === "scan" || bk === "connecting" || bk === "reconnecting";
+    var hs = '<i class="c5x-hdot' + (nofw || mute || busy ? " idle" : con ? (recv ? " ok" : " idle") : " off") + '"></i>' + ttl;
     if (st.innerHTML !== hs) st.innerHTML = hs;
-    var parts = [L("Récepteur C5", "C5 receiver"), ble ? "Bluetooth" : L("câble USB", "USB cable")];
+    var box = ble ? linkBox() : null;
+    var parts = [L("Récepteur C5", "C5 receiver"), ble ? "Bluetooth" + (box && box.name ? " · " + box.name : "") : L("câble USB", "USB cable")];
     if (rx.rebooting) parts.push(L("redémarrage de la carte…", "restarting the board…"));
     else if (nofw) parts.push(L("carte détectée, le firmware ne répond pas", "board found, the firmware isn't answering"));
+    else if (mute) parts.push(L("plus de mesures depuis ", "no readings for ") + Math.round((Date.now() - home.sigAt) / 1000) + L(" s : la C5 est-elle allumée ?", " s: is the C5 on?"));
     else if (con) parts.push(recv ? L("réception en cours", "receiving") : L("en attente de mesures", "waiting for readings"));
+    else if (bk === "reconnecting") parts.push(L("essai ", "attempt ") + (bs.attempt || 1) + (bs.nextInMs > 900 ? L(", suivant dans ", ", next in ") + Math.ceil(bs.nextInMs / 1000) + " s" : ""));
+    else if (bk === "btoff") parts.push(L("active le Bluetooth du téléphone", "turn on the phone's Bluetooth"));
+    else if ((bk === "error" || bk === "lost") && bs.msg) parts.push(bs.msg);
     var t = parts.join(" · ");
     if (sub.textContent !== t) sub.textContent = t;
     var h = "";
@@ -3627,6 +3689,8 @@
         '<p class="muted" style="font-size:13px">' + L("Vous venez d'installer le firmware ou de maintenir BOOT ? La carte est peut-être restée en mode installation : redémarrez-la.",
           "Just installed the firmware or held BOOT? The board may still be in install mode: restart it.") + "</p>" +
         '<button class="ghost" id="c5xNoFwHow">' + L("Comment faire ?", "How?") + "</button></div>";
+    } else if (bk === "reconnecting" || bk === "lost" || bk === "error") {
+      h = '<div class="c5x-hchips"><button class="ghost" id="c5xBleRetry" style="width:100%">' + L("Rechercher le boîtier maintenant", "Search for the box now") + "</button></div>";
     } else if (con) {
       var f = fwStatus(), a = ant.state;
       var chips = [];
@@ -3641,6 +3705,7 @@
         $("c5xNoFwReboot").onclick = function () { fwReboot(true); };
         $("c5xNoFwHow").onclick = function () { if (window.C5Tuto && C5Tuto.fwGuide) C5Tuto.fwGuide(false); };
       }
+      if ($("c5xBleRetry")) $("c5xBleRetry").onclick = function () { try { N.bleRetryNow(); } catch (e) {} toast(L("Recherche du boîtier…", "Searching for the box…"), 1800); };
     }
   }
   function homeRenderNow() {

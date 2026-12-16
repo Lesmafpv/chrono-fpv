@@ -1,7 +1,7 @@
 # 1.0 bêta 4 : nouveau firmware FPVGate C5MK signalé au démarrage (une fois par version).
 import asyncio, json
 from base import *
-IDX0=json.load(open("/tmp/c5idx.json"))
+IDX0=json.load(open(os.path.join(HERE,"c5idx.json")))
 ok=True
 def check(c,m):
     global ok
@@ -26,7 +26,7 @@ async def run(b, latest, fw, prefs=True, notesOk=True, lang=None, w=400, h=860, 
     if prefs: init+="if(!localStorage.getItem('c5x.prefs')) localStorage.setItem('c5x.prefs', %s);" % json.dumps(json.dumps(p0))
     await ctx.add_init_script(init)
     pg = await ctx.new_page(); pg.errs=[]; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
-    await pg.goto("http://127.0.0.1:8766/timer.html"); await pg.wait_for_timeout(1500)
+    await pg.goto(URL); await pg.wait_for_timeout(1500)
     if connect: await pg.evaluate("document.getElementById('btnConnect') && document.getElementById('btnConnect').click()")
     await pg.wait_for_timeout(4500 if connect else 9000)   # sans C5 : la fenêtre attend 8 s une connexion
     return ctx, pg

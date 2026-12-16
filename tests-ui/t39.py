@@ -1,6 +1,6 @@
 import asyncio, json, sys
 from base import *
-IDX=json.load(open("/tmp/c5idx.json"))
+IDX=json.load(open(os.path.join(HERE,"c5idx.json")))
 latest = sys.argv[1] if len(sys.argv)>1 else "v1.3.0"
 fw = sys.argv[2] if len(sys.argv)>2 else "1.3.0+c5zero"
 if latest!="v1.3.0":
@@ -17,7 +17,7 @@ async def main():
         await ctx.add_init_script("localStorage.setItem('c5x.prefs', JSON.stringify({theme:'neon'}))")
         pg = await ctx.new_page(); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
         E=pg.evaluate
-        await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500)
+        await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500)
         print("connect line:", await E("(document.getElementById('c5xFwLatest')||{}).textContent"))
         await pg.screenshot(path=f"u_connect.png")
         await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(2500)

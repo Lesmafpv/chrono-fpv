@@ -8,7 +8,7 @@ async def main():
         await E("window.__peak=15; document.getElementById('btnStart').click()"); await pg.wait_for_timeout(20000)
         L=json.loads(await E("localStorage.getItem('__nativeLive')")); print("elapsed", L['elapsedS'], "laps", len(L['pilots'][0]['laps']), "clock", await E("document.getElementById('runClock').textContent"))
         await pg.close(); pg=await ctx.new_page(); pg.errs=[]; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
-        await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500); E=pg.evaluate
+        await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500); E=pg.evaluate
         await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(2500)
         await E("document.getElementById('c5xRecRes').click()"); await pg.wait_for_timeout(1500)
         print("resumed clock", await E("document.getElementById('runClock').textContent"), "mode title", await E("document.getElementById('runWhat').textContent"))

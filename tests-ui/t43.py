@@ -23,7 +23,7 @@ async def main():
         await ctx.add_init_script("if(!localStorage.getItem('__seeded')){localStorage.setItem('__seeded','1');localStorage.setItem('c5x.history',%s);localStorage.setItem('c5mk.timer',%s);localStorage.setItem('c5x.drones',%s);localStorage.setItem('c5x.tracks',%s);localStorage.setItem('c5x.prefs',%s)}" % tuple(json.dumps(json.dumps(x)) for x in [hist,cfg,[{"id":"d1","name":"Tinyhawk"},{"id":"d2","name":"Meteor"}],[{"id":"t1","name":"Salon"},{"id":"t2","name":"Garage"}],{"theme":theme}]))
         pg = await ctx.new_page(); pg.errs=[]
         pg.on("pageerror", lambda e: pg.errs.append(str(e)+" @ "+(e.stack or "")[:300]))
-        await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500)
+        await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500)
         E=pg.evaluate
         print("schema", await E("localStorage.getItem('c5x.schema')"), "registry", await E("localStorage.getItem('c5x.pilots')"))
         print("cfg ids", await E("JSON.parse(localStorage.getItem('c5mk.timer')).pilots.map(p=>p.id)"))

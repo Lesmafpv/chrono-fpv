@@ -13,8 +13,8 @@ android {
         applicationId = "xyz.fpvgate.c5timer"
         minSdk = 26
         targetSdk = 34
-        versionCode = 42
-        versionName = "1.0-beta4"
+        versionCode = 43
+        versionName = "1.0-rc1"
         // Clé de l'API firmware FPVGate (https://fpvgate.xyz/firmware-api-key) : lue dans
         // fpvgate-api.properties (fichier à ne pas publier), sinon vide. Elle peut aussi
         // être saisie dans l'appli (Réglages › Matériel et firmware).
