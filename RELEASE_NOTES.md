@@ -8,7 +8,7 @@ Le détail technique est dans `CHANGELOG.md`.
 ## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
 
 **Nouveau**
-- Animation d'ouverture de 3 secondes au lancement de l'appli, sans son (ta musique continue). Elle peut se désactiver
+- Animation d'ouverture de 3 secondes au lancement de l'appli, avec son (ta musique baisse le temps de l'animation). Elle peut se désactiver
   pour les démarrages suivants dans Réglages › Affichage et voix › « Au démarrage ».
 
 **Améliorations**
@@ -38,7 +38,7 @@ Le détail technique est dans `CHANGELOG.md`.
 *English*
 
 **New**
-- 3-second opening animation when the app starts, without sound (your music keeps playing). It can be turned off for the
+- 3-second opening animation with sound when the app starts (your music is lowered meanwhile). It can be turned off for the
   next launches in Settings › Display and voice › "At startup".
 
 **Improvements**

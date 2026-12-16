@@ -48,16 +48,17 @@ RSSI, seuils, UUID, protocole NUS / UART et trames **inchangés**. **Aucun essai
 - Badge « RC » et note « Release Candidate » ; une RC reçoit les versions de test suivantes comme une bêta.
 
 ### Animation d'ouverture (demande de l'utilisateur, ajoutée à la RC1)
-- Vidéo de 3 s fournie par l'utilisateur (1080×1920, 60 i/s, son, 11,5 Mo) réencodée en 720×1280, 30 i/s, H.264 Main
-  3.1, **sans son**, 0,68 Mo (`res/raw/intro.mp4`) : APK +0,66 Mo. Pas de son : rien à décoder en plus, et aucune demande
-  de focus audio, donc la musique des autres applis n'est jamais coupée à l'ouverture.
+- Vidéo de 3 s fournie par l'utilisateur, intégrée **à l'identique** à sa demande (`res/raw/intro.mp4`, même empreinte
+  SHA-256 que l'original) : 1080×1920, 60 i/s, H.264 High niveau 4.2, son AAC stéréo, 11,5 Mo → APK +11,5 Mo environ.
+  (Une version 720p 30 i/s sans son, 0,68 Mo, a été proposée puis écartée par l'utilisateur.)
+- Son : en média ; la musique des autres applis baisse pendant les 3 s puis reprend (focus audio transitoire « peut baisser »).
 - `IntroView.kt` : lecture matérielle (MediaPlayer + TextureView), recadrage centré plein écran, noir jusqu'à la première
-  image, fondu de 250 ms vers la page qui s'est chargée derrière pendant ce temps (pas de temps d'ouverture ajouté).
-  Impossible à passer (appuis et touche Retour ignorés). Jamais bloquante : erreur, appli mise en arrière-plan ou 6 s
-  écoulées → retirée.
+  image, fondu de 250 ms vers la page qui s'est chargée derrière. Impossible à passer (appuis et Retour ignorés). Jamais
+  bloquante : erreur de lecture (téléphone qui ne décode pas ce format), appli mise en arrière-plan ou 6 s → retirée.
 - Réglages › Affichage et voix › « Au démarrage » : case « Animation d'ouverture », pour les démarrages suivants
-  (préférence native `ui/intro`, lue avant la page). Test `tests-ui/t73.py` (FR/EN, 320 px) : OK.
-- **Non essayé sur un vrai téléphone** (pas d'émulateur ici) : fluidité sur un téléphone modeste à vérifier.
+  (préférence native `ui/intro`). Test `tests-ui/t73.py` (FR/EN, 320 px) : OK.
+- **Non essayé sur un vrai téléphone.** Le 1080p 60 i/s High 4.2 demande un décodeur matériel récent : à vérifier sur un
+  téléphone modeste (si le décodage échoue, l'animation est simplement sautée).
 
 ### Android et projet
 - `usb.host` plus obligatoire (manifeste) ; sans effet sur l'installation de l'APK, utile pour une boutique.

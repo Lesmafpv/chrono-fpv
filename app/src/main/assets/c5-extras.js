@@ -2974,7 +2974,7 @@
           seg("c5xDuck", { duck: L("Baisse", "Lowers"), pause: L("Se met en pause", "Pauses") }, prefs.voiceDuck === "pause" ? "pause" : "duck") +
           '<button id="c5xTest" style="width:100%;margin-top:8px">Tester la voix</button>') +
         (N && N.introGet ? sec(L("Au démarrage", "At startup"), '<label class="check"><input type="checkbox" id="c5xIntroChk"' + (introOn() ? " checked" : "") + ">" +
-          L("Animation d'ouverture (3 secondes, sans son)", "Opening animation (3 seconds, no sound)") + "</label>" +
+          L("Animation d'ouverture (3 secondes)", "Opening animation (3 seconds)") + "</label>" +
           muted(L("Décoche pour ouvrir l'appli directement à partir du prochain démarrage.", "Untick to open the app straight away from the next launch."), 4)) : "") +
         (window.C5Voice ? sec(L("Commandes vocales", "Voice commands"), C5Voice.settingsHtml()) : "") +
         sec("Pendant la session", '<label class="check"><input type="checkbox" id="c5xBigChk"' + (prefs.bigClock ? " checked" : "") +
