@@ -622,3 +622,5 @@ h1{font-style:italic;font-size:clamp(2.3rem,6.2vw,6rem);line-height:.98;text-tra
   .cmpt-h>span:first-child{display:none}
   .cmpt-h>span{font-size:.95rem}
 }
+.cmpt2 .cmpt-r{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+@media (max-width:560px){.cmpt2 .cmpt-r{grid-template-columns:minmax(0,1fr)}.cmpt2 .cmpt-h{display:none}.cmpt2 .cmpt-r>span:first-child{padding-bottom:0}}
