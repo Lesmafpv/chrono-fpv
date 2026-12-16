@@ -492,3 +492,6 @@ body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 
 .c5x-yawlive button { min-height: 40px; padding: 0 12px; }
 .c5x-yawok { color: var(--ok); font-weight: 700; white-space: nowrap; }
 .c5x-yawhint { color: var(--muted); white-space: nowrap; }
+/* 1.0 RC : nom du pilote jamais coupé (« Lé / a ») quand l'état à droite est long (« En attente du premier passage »). */
+.lane .name { flex: none; white-space: nowrap; }
+.lane .lapno { min-width: 0; text-align: right; }

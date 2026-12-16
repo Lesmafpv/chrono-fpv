@@ -17,10 +17,11 @@ cfg={"pilots":[{"id":"pA","name":"Max","mhz":5658,"drone":"d1"},{"id":"pB","name
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        async def mk(theme, h=844):
+        async def mk(theme, h=844, extra=None):
             ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":390,"height":h}, device_scale_factor=2)
             await ctx.add_init_script(MOCK)
-            await ctx.add_init_script("localStorage.setItem('c5x.tuto',JSON.stringify({state:'skipped',v:2}))")
+            await ctx.add_init_script("window.__appv='1.0'; localStorage.setItem('c5x.tuto',JSON.stringify({state:'skipped',v:2}))")
+            if extra: await ctx.add_init_script(extra)
             await ctx.add_init_script("if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');localStorage.setItem('c5x.history',%s);localStorage.setItem('c5x.prefs',%s);localStorage.setItem('c5x.schema','2');localStorage.setItem('c5x.pilots',%s);localStorage.setItem('c5x.drones',%s);localStorage.setItem('c5x.tracks',%s);localStorage.setItem('c5mk.timer',%s)}" % tuple(json.dumps(json.dumps(x)) for x in [hist,{"theme":theme,"track":"t1","uiLang":LANG,"voiceLang":LANG},[{"id":"pA","name":"Max"},{"id":"pB","name":"Léa"}],[{"id":"d1","name":"Mobula 7"},{"id":"d2","name":"Meteor 75"}],[{"id":"t1","name":TRK}],cfg]))
             pg = await ctx.new_page(); pg.errs=[]
             pg.on("pageerror", lambda e: pg.errs.append(str(e)))
@@ -58,5 +59,28 @@ async def main():
         for th in ["oled","osd","soleil","classique","competition"]:
             ctx,pg = await mk(th); await pg.screenshot(path=f"{OUT}/theme-{th}.png"); print(th, pg.errs); await ctx.close()
         ctx,pg = await mk("neon"); await pg.screenshot(path=f"{OUT}/theme-neon.png"); await ctx.close()
+
+        # 16-19 : commandes vocales, pause vocale, tutoriel
+        async def S2(pg, n):
+            await pg.evaluate("document.getElementById('c5xToast')?.classList.remove('on')"); await pg.wait_for_timeout(250)
+            await pg.screenshot(path=f"{OUT}/{n}.png")
+        VOICE_ON = "localStorage.setItem('c5x.voicecmd', JSON.stringify({enabled:true})); window.__v={installed:true,mic:true,listening:false,downloading:false,lang:'%s',phoneLang:'%s',bytes:42233323};" % (LANG, LANG)
+        ctx,pg = await mk("competition"); E=pg.evaluate
+        await E("C5X.openSettings('display')"); await pg.wait_for_timeout(500)
+        await E("var e=document.getElementById('c5vSec'); window.scrollTo(0, e.getBoundingClientRect().top+scrollY-90)"); await pg.wait_for_timeout(300)
+        await S2(pg, "16-voix-desactivee"); await ctx.close()
+        ctx,pg = await mk("competition", extra=VOICE_ON); E=pg.evaluate
+        await E("C5X.openSettings('display')"); await pg.wait_for_timeout(500)
+        await E("var e=document.getElementById('c5vSec'); window.scrollTo(0, e.getBoundingClientRect().top+scrollY-90)"); await pg.wait_for_timeout(300)
+        await S2(pg, "17-commandes-vocales"); await ctx.close()
+        ctx,pg = await mk("competition", extra=VOICE_ON); E=pg.evaluate
+        await E("window.__peak=18; document.getElementById('btnStart').click()"); await pg.wait_for_timeout(16000)
+        await E("C5Voice._ev(JSON.stringify({t:'heard',text:'%s pause'}))" % ("chronos" if LANG=="en" else "chrono")); await pg.wait_for_timeout(1200)
+        await E("window.scrollTo(0,0)"); await S2(pg, "18-pause-vocale"); await ctx.close()
+        ctx,pg = await mk("competition"); E=pg.evaluate
+        await E("C5Tuto.start()"); await pg.wait_for_timeout(1500)
+        for _ in range(3):
+            await E("document.getElementById('c5xTNext').click()"); await pg.wait_for_timeout(1600)
+        await S2(pg, "19-tutoriel"); await ctx.close()
         await b.close()
 asyncio.run(main())
