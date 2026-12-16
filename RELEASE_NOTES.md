@@ -40,7 +40,37 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ---
 
-*English*: New voice command "Chrono restart": after a stop by "Chrono stop", it starts a new session with the same settings. The app keeps listening for 5 minutes while the results screen is shown, even with the screen off (a "Stop" button ends it sooner). After a stop by touch, listening ends at once and you restart by touch. During a pause, "Chrono restart" resumes, like "Chrono go". A spoken tutorial of the voice commands starts once the voice module is installed; replay it from Settings › Display and voice. A new official receiver firmware from Louis Hitchcock is now announced at startup, once per version, with his release notes and what it means for your C5. The bundled modified firmware moves to 1.3.1-bp4 (official FPVGate C5MK 1.3.1 + Bluetooth link); the official 1.3.1 now includes the OSD relay and antenna choice, so the modified one is only needed for the Bluetooth box. **Bluetooth mode is still untested on hardware: experimental.** Voice commands stay optional (nothing downloaded, microphone never used until you turn them on). Coming from 1.0 beta 3: the update is offered in the app and your data is kept.
+*English*
+
+**New**
+- "Chrono restart": after a stop by "Chrono stop", this voice command starts a new session with the same
+  settings, without touching the phone. The app keeps listening for 5 minutes while the results screen is
+  shown, even with the screen off. The "Stop" button ends listening sooner.
+  After a stop by touch ("Hold to stop"), listening ends at once: you then restart by touch with
+  "Go again".
+  During a pause, "Chrono restart" resumes the session, like "Chrono go".
+- Voice commands tutorial: once the voice module is installed, a spoken tutorial explains the words to say
+  and the rules (pause, stopping by voice or by touch, restarting). Replay it at any time from
+  Settings › Display and voice › "How does it work?".
+- New receiver firmware announced at startup: when Louis Hitchcock publishes a new official FPVGate C5MK
+  version, a window announces it once, with his release notes and what it means for your C5 (already up to
+  date, to be updated, or modified Bluetooth firmware to keep). The "Update the C5" button opens the
+  installer directly.
+
+**Improvements**
+- Modified firmware bundled with the app: moves to 1.3.1-bp4, based on Louis Hitchcock's new official
+  FPVGate C5MK 1.3.1 (link diagnostics and fixes).
+- The official 1.3.1 now handles the OSD through the box and the antenna choice. The modified firmware is
+  therefore only needed for the Bluetooth of the 2-board box: the installer and guides now say so clearly.
+
+**Good to know**
+- The Bluetooth mode of the 2-board box **has still not been tested on hardware: it remains
+  experimental**.
+- Voice commands stay optional: nothing is downloaded and the microphone is never used until you turn them
+  on.
+- If you have 1.0 beta 3, the update will be offered in the app. Your pilots, history and settings are
+  kept.
+- Beta version: please report any problem in the GitHub issues.
 
 ## Chrono FPV – Version 1.0 bêta 3
 
