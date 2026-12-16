@@ -56,7 +56,7 @@
 </head>
 <body>
 <script>
-/* Animation d'ouverture (comme dans l'appli) : une fois par visite, sans bouton pour la passer.
+/* Animation d'ouverture (comme dans l'appli) : à chaque ouverture de la page, sans bouton pour la passer.
    Téléphone (portrait) : vidéo verticale. Ordinateur (paysage) : vidéo horizontale quand elle sera prête
    (renseigner « paysage » ci-dessous) ; d'ici là, pas d'animation. Jamais bloquante : si la vidéo n'a pas
    démarré en 2,5 s (réseau lent) ou après 6 s de lecture, elle s'efface. Le son n'est joué que si le
@@ -68,16 +68,14 @@
       portrait: { src: "assets/video/intro-verticale.mp4", poster: "assets/video/intro-verticale.jpg" },
       paysage: null   // à venir : { src: "assets/video/intro-horizontale.mp4", poster: "assets/video/intro-horizontale.jpg" }
     };
-    var q = new URLSearchParams(location.search).get("intro"), K = "chrono-fpv-intro";
+    var q = new URLSearchParams(location.search).get("intro");
     if (q !== "1") {
-      var vu = null; try { vu = sessionStorage.getItem(K); } catch (x) {}
-      if (q === "0" || navigator.webdriver || vu) return;
+      if (q === "0" || navigator.webdriver) return;   // robots d'indexation et tests automatiques
       if (w.matchMedia && w.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       if (navigator.connection && navigator.connection.saveData) return;
     }
     var c = w.innerHeight >= w.innerWidth ? V.portrait : V.paysage;
     if (!c) return;
-    try { sessionStorage.setItem(K, "1"); } catch (x) {}
     var o = d.createElement("div"), v = d.createElement("video"), html = d.documentElement, fin = false, t1, t2;
     o.id = "intro"; o.setAttribute("aria-hidden", "true");
     o.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#000;transition:opacity .25s";
