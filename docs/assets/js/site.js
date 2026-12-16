@@ -17,7 +17,7 @@
   function finir() { document.documentElement.classList.remove("attend"); }
   function langue(l) {
     if (l === "en" && !window.CF_EN) {
-      var sc = document.createElement("script"); sc.src = "assets/js/en.js?v=20261216h";
+      var sc = document.createElement("script"); sc.src = "assets/js/en.js?v=20261217a";
       sc.onload = function () { if (window.CF_EN) langue("en"); else finir(); }; sc.onerror = finir;
       document.head.appendChild(sc); return;
     }
@@ -46,6 +46,28 @@
       });
     });
   }
+  /* ---- vidéo de présentation : chargée seulement à l'ouverture, jamais lancée toute seule ---- */
+  (function () {
+    var d = $("pv"), v = $("pv-v"), o = $("pv-open"), x = $("pv-x"), viaHist = false;
+    if (!d || !v || !o || typeof d.showModal !== "function") { if (o) o.hidden = true; return; }
+    function fermer(depuisHist) {
+      if (!d.open) return;
+      try { v.pause(); } catch (e) {}
+      d.close(); document.body.style.overflow = "";
+      if (viaHist && !depuisHist) { viaHist = false; history.back(); } else viaHist = false;
+      o.focus();
+    }
+    o.addEventListener("click", function () {
+      if (!v.getAttribute("src")) { v.src = v.dataset.src; v.preload = "metadata"; }
+      document.body.style.overflow = "hidden"; d.showModal();
+      try { history.pushState({ pv: 1 }, ""); viaHist = true; } catch (e) {}
+    });
+    x.addEventListener("click", function () { fermer(false); });
+    d.addEventListener("cancel", function (e) { e.preventDefault(); fermer(false); });
+    d.addEventListener("click", function (e) { if (e.target === d || e.target.classList.contains("pv-in")) fermer(false); });
+    addEventListener("popstate", function () { if (d.open) fermer(true); });
+  })();
+
   window.CF = { langue: function () { return lang; } };
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-set]"); if (!b) return;

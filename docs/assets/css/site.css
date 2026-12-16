@@ -655,3 +655,17 @@ h1{font-style:italic;font-size:clamp(2.3rem,6.2vw,6rem);line-height:.98;text-tra
 .carte{display:flex;align-items:center;gap:12px;margin:10px 0 0}
 .carte img{width:130px;height:auto;flex:none;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))}
 .carte figcaption{font:700 1rem/1.25 var(--titre);color:#fff}
+/* ---- vidéo de présentation (fenêtre) ---- */
+.pv-lien{display:inline-flex;align-items:center;gap:12px;min-height:48px;margin-top:14px;padding:0;border:0;background:none;color:#fff;font:700 1.06rem/1.25 var(--titre);cursor:pointer}
+.pv-ic{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:2px solid var(--rouge);transition:background .18s}
+.pv-ic svg{width:18px;height:18px;fill:var(--rouge);margin-left:2px;transition:fill .18s}
+.pv-lien:hover .pv-ic{background:var(--rouge)}.pv-lien:hover .pv-ic svg{fill:#fff}
+.pv-d{font:500 .875rem/1 var(--texte);color:var(--gris)}
+.pv{border:0;padding:0;background:none;max-width:none;max-height:none;width:100vw;height:100vh;height:100dvh;margin:0;overflow:hidden}
+.pv::backdrop{background:rgba(3,4,6,.94)}
+.pv[open]{animation:fade .22s}
+.pv-in{--pt:56px;--pb:12px;position:relative;width:100%;height:100%;display:grid;place-items:center;padding:var(--pt) 12px var(--pb)}
+.pv video{display:block;width:min(100%,calc((100vh - var(--pt) - var(--pb)) * 9 / 16));width:min(100%,calc((100dvh - var(--pt) - var(--pb)) * 9 / 16));height:auto;aspect-ratio:9/16;object-fit:contain;background:#000;border-radius:18px;box-shadow:0 0 0 1px #2c3440}
+.pv .pv-x{position:absolute;top:8px;right:12px;z-index:2}
+@media (min-width:861px){.pv-in{--pt:64px;--pb:24px;padding:var(--pt) 24px var(--pb)}}
+@media (max-width:860px){.hero .pv-lien{display:flex;margin:10px auto 0}}

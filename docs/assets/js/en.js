@@ -475,5 +475,8 @@ window.CF_EN = {
  "t472": "Its firmware installs from the app.",
  "t473": "The same board is used for Bluetooth mode, still experimental.",
  "t462": "An ESP32-C5 board for a few dollars",
- "t463": "Waveshare ESP32-C5-Zero board"
+ "t463": "Waveshare ESP32-C5-Zero board",
+ "t464": "Watch the presentation video",
+ "t465": "Chrono FPV presentation video",
+ "t466": "Close the video"
 };

@@ -32,7 +32,7 @@
 <link rel="apple-touch-icon" href="assets/img/icone-180.png">
 <link rel="preload" href="assets/fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/site.css?v=20261216h">
+<link rel="stylesheet" href="assets/css/site.css?v=20261217a">
 <script>
 /* Avant l'affichage : choisit la langue. Les textes anglais ne sont chargés que si on en a besoin. */
 (function (d) {
@@ -44,9 +44,9 @@
   if (e.dataset.l === "en") { e.classList.add("attend"); setTimeout(function () { e.classList.remove("attend"); }, 1500); }
 })(document);
 </script>
-<script defer src="assets/js/site.js?v=20261216h"></script>
-<script defer src="assets/js/versions.js?v=20261216h"></script>
-<script defer src="assets/js/vol.js?v=20261216h"></script>
+<script defer src="assets/js/site.js?v=20261217a"></script>
+<script defer src="assets/js/versions.js?v=20261217a"></script>
+<script defer src="assets/js/vol.js?v=20261217a"></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Chrono FPV","operatingSystem":"Android 8.0+","applicationCategory":"SportsApplication","softwareVersion":"1.0-beta4","inLanguage":["fr","en"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"LesmaFPV","url":"https://github.com/Lesmafpv"},"license":"https://creativecommons.org/licenses/by-nc-sa/4.0/","url":"https://lesmafpv.github.io/chrono-fpv/","image":"https://lesmafpv.github.io/chrono-fpv/assets/img/partage.jpg","downloadUrl":"https://github.com/Lesmafpv/chrono-fpv/releases"}
 </script>
@@ -138,6 +138,7 @@
         <a class="btn" href="#telecharger" data-i="t051">Télécharger Chrono FPV</a>
         <a class="lien" href="#fonctionnalites" data-i="t052">Découvrir les fonctionnalités</a>
       </div>
+      <button type="button" class="pv-lien" id="pv-open" aria-haspopup="dialog"><span class="pv-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6.5v11l9-5.5z"/></svg></span><span data-i="t464">Voir la vidéo de présentation</span><span class="pv-d" aria-hidden="true">0:18</span></button>
       <ul class="hero-tr" aria-label="En bref" data-i-aria-label="t369"><li data-i="t370">Gratuite</li><li data-i="t371">Sans publicité</li><li data-i="t372">Sans compte</li><li data-i="t373">Chrono hors ligne</li></ul>
       <p class="hero-note" data-i="t053">Appli Android pour le récepteur FPVGate C5MK.</p>
     </div>
@@ -753,6 +754,12 @@
 
 <a class="dock" id="dock" href="#telecharger" aria-label="Aller au téléchargement" data-i-aria-label="t035"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>APK</span></a>
 
+<dialog class="pv" id="pv" aria-label="Vidéo de présentation de Chrono FPV" data-i-aria-label="t465">
+  <div class="pv-in">
+    <video id="pv-v" controls playsinline preload="none" poster="assets/video/presentation-verticale.jpg" data-src="assets/video/presentation-verticale.mp4" width="1080" height="1920"></video>
+    <button type="button" class="lb-x pv-x" id="pv-x" aria-label="Fermer la vidéo" data-i-aria-label="t466"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+</dialog>
 <dialog class="lb" id="lb" aria-label="Capture agrandie" data-i-aria-label="t036">
   <div class="lb-in">
     <button type="button" class="lb-x" id="lb-x" aria-label="Fermer" data-i-aria-label="t037"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
