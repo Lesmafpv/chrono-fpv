@@ -17,7 +17,7 @@
   function finir() { document.documentElement.classList.remove("attend"); }
   function langue(l) {
     if (l === "en" && !window.CF_EN) {
-      var sc = document.createElement("script"); sc.src = "assets/js/en.js?v=20261216e";
+      var sc = document.createElement("script"); sc.src = "assets/js/en.js?v=20261216f";
       sc.onload = function () { if (window.CF_EN) langue("en"); else finir(); }; sc.onerror = finir;
       document.head.appendChild(sc); return;
     }
@@ -31,8 +31,20 @@
     document.title = T.titre[l];
     desc.content = T.desc[l];
     all("[data-set]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.set === l)); });
+    captures(l);
     document.dispatchEvent(new CustomEvent("cf-langue", { detail: l }));
     finir();
+  }
+  // Captures de l'appli dans la langue du site : captures/1.0/ (français) ou captures/1.0/en/ (anglais).
+  function captures(l) {
+    var AT = ["src", "srcset", "data-src", "data-full", "data-mini"];
+    all("[src*='captures/1.0/'],[srcset*='captures/1.0/'],[data-src*='captures/1.0/'],[data-full*='captures/1.0/'],[data-mini*='captures/1.0/']").forEach(function (e) {
+      AT.forEach(function (a) {
+        var v = e.getAttribute(a); if (!v || v.indexOf("captures/1.0/") < 0) return;
+        var w = l === "en" ? v.replace(/captures\/1\.0\/(?!en\/)/g, "captures/1.0/en/") : v.replace(/captures\/1\.0\/en\//g, "captures/1.0/");
+        if (w !== v) e.setAttribute(a, w);
+      });
+    });
   }
   window.CF = { langue: function () { return lang; } };
   document.addEventListener("click", function (e) {
