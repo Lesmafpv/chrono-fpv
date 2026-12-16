@@ -70,13 +70,14 @@
     };
     var q = new URLSearchParams(location.search).get("intro"), K = "chrono-fpv-intro";
     if (q !== "1") {
-      if (q === "0" || navigator.webdriver || sessionStorage.getItem(K)) return;
+      var vu = null; try { vu = sessionStorage.getItem(K); } catch (x) {}
+      if (q === "0" || navigator.webdriver || vu) return;
       if (w.matchMedia && w.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       if (navigator.connection && navigator.connection.saveData) return;
     }
     var c = w.innerHeight >= w.innerWidth ? V.portrait : V.paysage;
     if (!c) return;
-    sessionStorage.setItem(K, "1");
+    try { sessionStorage.setItem(K, "1"); } catch (x) {}
     var o = d.createElement("div"), v = d.createElement("video"), html = d.documentElement, fin = false, t1, t2;
     o.id = "intro"; o.setAttribute("aria-hidden", "true");
     o.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#000;transition:opacity .25s";
