@@ -9,3 +9,4 @@ keystore.properties
 
 # Journaux du compilateur Kotlin
 .kotlin/
+__pycache__/
