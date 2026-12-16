@@ -397,7 +397,7 @@ class BleBridge(
             if (!g.setCharacteristicNotification(tx, true)) { failOpen("abonnement impossible"); return@post }
             val d = tx.getDescriptor(CCCD)
             if (d == null) { ready(g); return@post }
-            val ok = if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothGatt.GATT_SUCCESS
+            val ok = if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == android.bluetooth.BluetoothStatusCodes.SUCCESS
                      else @Suppress("DEPRECATION") run { d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE; g.writeDescriptor(d) }
             if (!ok) failOpen("abonnement impossible")
         }.let { }
@@ -516,7 +516,7 @@ class BleBridge(
         writing = true
         val ok = try {
             if (Build.VERSION.SDK_INT >= 33)
-                g.writeCharacteristic(c, b, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothGatt.GATT_SUCCESS
+                g.writeCharacteristic(c, b, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == android.bluetooth.BluetoothStatusCodes.SUCCESS
             else @Suppress("DEPRECATION") run { c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT; c.value = b; g.writeCharacteristic(c) }
         } catch (e: Exception) { false }
         if (!ok) {   // pile Bluetooth occupée : on réessaie un peu plus tard

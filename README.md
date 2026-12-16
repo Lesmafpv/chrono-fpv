@@ -58,7 +58,7 @@ Seule la liste des versions est lue sur GitHub ; le chrono lui-même fonctionne 
 
 Journal des évolutions : [CHANGELOG.md](CHANGELOG.md) · notes de la prochaine version : [RELEASE_NOTES.md](RELEASE_NOTES.md) · suivi : [VERSION_HISTORY.md](VERSION_HISTORY.md).
 
-## Mode Bluetooth (1.0 bêta 3, en test)
+## Mode Bluetooth (expérimental : pas encore essayé sur le matériel)
 
 Boîtier 2 cartes sans câble : la Seeed Studio XIAO ESP32-S3 relie le récepteur C5 au téléphone en Bluetooth Low Energy et continue d'envoyer l'OSD aux lunettes HDZero.
 
@@ -71,15 +71,17 @@ Boîtier 2 cartes sans câble : la Seeed Studio XIAO ESP32-S3 relie le récepteu
 
 ## Compiler depuis le code source
 
-Android Studio ou Gradle 8, JDK 17, SDK Android 34.
+Android Studio, ou le Gradle Wrapper fourni (télécharge Gradle 8.14.3 la première fois), JDK 17 ou plus, SDK Android 34.
 
 ```
-gradle assembleDebug          # APK de test
-gradle testDebugUnitTest      # tests (Kotlin + Node.js si installé)
+./gradlew assembleDebug          # APK de test (Windows : gradlew.bat assembleDebug)
+./gradlew testDebugUnitTest      # tests (Kotlin + Node.js si installé)
 ```
+
+Tests d'interface (Playwright, faux récepteur) : voir `tests-ui/LISEZMOI.md`.
 
 - **Clé de l'API firmware FPVGate** (facultative, pour télécharger les firmwares officiels) : crée `fpvgate-api.properties` à la racine avec `key=TA_CLE`. Une clé gratuite se demande sur https://fpvgate.xyz/firmware-api-key. Ce fichier ne doit jamais être publié.
-- **Version signée** : copie `keystore.properties.example` en `keystore.properties`, renseigne ta propre clé, puis `gradle assembleRelease`. Ne publie jamais ta clé ni ce fichier.
+- **Version signée** : copie `keystore.properties.example` en `keystore.properties`, renseigne ta propre clé, puis `./gradlew assembleRelease`. Ne publie jamais ta clé ni ce fichier.
 
 ## Crédits et licences
 
@@ -144,13 +146,13 @@ Only the list of versions is read from GitHub; the timer itself still works with
 
 **If you have 1.0 beta (the very first one)**: install 1.0 beta 2 once by hand, over it (same signature, data kept).
 
-## Bluetooth mode (1.1 beta, in testing)
+## Bluetooth mode (experimental: not yet tried on hardware)
 
 Cable-free 2-board box: the Seeed Studio XIAO ESP32-S3 links the C5 receiver to the phone over Bluetooth Low Energy and still sends the OSD to the HDZero goggles. C5: modified FPVGate C5MK `1.3.1-bp4` (official 1.3.1 + link UART host; the official 1.3.1 alone covers the OSD and antenna choice). XIAO: OSD + Bluetooth bridge (`xiao-s3-pont-ble-complet.bin`, GPL-3.0). The 4th wire (XIAO D6 → C5 4) carries the phone's commands; power from a USB power bank on the C5's USB-C. In the app: *Settings › Hardware › Receiver connection › Bluetooth*. Readings stay timestamped by the C5; the box sends 100-200 per second (instead of 1000), keeping every pass peak. Flashing the C5 is still done over USB.
 
 ## Build from source
 
-Android Studio or Gradle 8, JDK 17, Android SDK 34: `gradle assembleDebug`, tests with `gradle testDebugUnitTest`.
+Android Studio or the bundled Gradle Wrapper, JDK 17+, Android SDK 34: `./gradlew assembleDebug`, tests with `./gradlew testDebugUnitTest`.
 Optional FPVGate firmware API key in `fpvgate-api.properties` (`key=YOUR_KEY`, free key at https://fpvgate.xyz/firmware-api-key). Signed builds: copy `keystore.properties.example` to `keystore.properties` with your own key. Never publish either file.
 
 ## Credits and licences

@@ -12,7 +12,53 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ---
 
-## 1.0 bêta 4 — en préparation (versionName `1.0-beta4`, versionCode 42)
+## 1.0 RC1 — Release Candidate (versionName `1.0-rc1`, versionCode 43) — non publiée
+
+Mission « audit, corrections et finalisation en vue de la V1.0 ». Rien de supprimé ; chronométrage, détection des tours,
+RSSI, seuils, UUID, protocole NUS / UART et trames **inchangés**. **Aucun essai sur matériel réel** (C5, XIAO, téléphone).
+
+### Bluetooth (`BleBridge.kt`, nouveau `BleLogic.kt`) — défauts confirmés à la lecture du code
+- **MTU jamais remis à 23** entre deux connexions (une valeur négociée restait pour le boîtier suivant). Remis à 23 à chaque
+  ouverture et fermeture ; plus grand seulement si `onMtuChanged` réussit ; si le téléphone ne répond jamais à la demande de
+  MTU, la connexion continue avec 23 après 2 s (avant : échec au bout de 12 s).
+- **Écritures GATT non vérifiées** : `onCharacteristicWrite` ignorait le statut ; une écriture sans réponse bloquait tous les
+  envois suivants ; une pile occupée faisait réessayer sans fin toutes les 20 ms. Maintenant : statut vérifié, délai de 3 s,
+  3 essais par morceau, pile occupée 1 s au plus, perte comptée (`txFailed`), notée au journal et signalée (message au plus
+  toutes les 30 s), envois en attente comptés s'ils sont abandonnés à la fermeture.
+- **`onScanFailed` absent dans la liste des boîtiers** : la fenêtre affichait « aucun boîtier trouvé » ; l'échec de
+  `startScan` donnait « Aucun boîtier choisi ». Les 6 codes d'erreur sont expliqués (`BleLogic.scanError`).
+- **Statut de `onServicesDiscovered` ignoré** et retour de `setCharacteristicNotification` / `discoverServices` non vérifiés :
+  vérifiés, message clair.
+- **Reconnexion** : un seul essai réel après une perte (l'échec de l'essai n'en programmait pas d'autre). Maintenant
+  progressive (1,5 s, 1,5 s, 3 s, 5 s, 10 s, 15 s puis 30 s), abandon après 30 min, relance manuelle « Rechercher le boîtier
+  maintenant » ; Bluetooth du téléphone coupé : attente sans redemander de l'activer à chaque essai, reprise dès qu'il revient
+  (récepteur `ACTION_STATE_CHANGED`) ; une ouverture en cours au moment de la coupure est rejetée (avant : promesse en attente).
+- **Android 8 à 11, localisation coupée** : la recherche ne trouvait rien sans le dire ; le message l'explique.
+- État du lien exposé à la page (`bleState()`, `__c5bleState`) : idle, scan, connecting, open, reconnecting, btoff, error, lost.
+
+### Interface
+- Accueil, carte Récepteur : recherche, connexion, reconnexion (essai, prochain essai), Bluetooth coupé, erreur, boîtier
+  introuvable, nom du boîtier ; « Liaison muette » si la liaison est ouverte mais sans mesure depuis 10 s (C5 éteinte derrière
+  la XIAO). Écran de course inchangé.
+- Réglages › Matériel : état USB ; en Bluetooth, état détaillé, version du pont XIAO, diagnostic (MTU, reconnexions, envois
+  répétés et perdus).
+- Coach : 4 onglets (Vue d'ensemble, Analyse, Objectifs, Progression) au lieu de 6 ; le programme est sous Objectifs,
+  l'historique des recommandations sous Analyse. Rien de retiré.
+- Historique › Vue générale : un pilote, toutes pistes → tableau « Par piste » (record, médiane, sessions, régularité).
+- Badge « RC » et note « Release Candidate » ; une RC reçoit les versions de test suivantes comme une bêta.
+
+### Android et projet
+- `usb.host` plus obligatoire (manifeste) ; sans effet sur l'installation de l'APK, utile pour une boutique.
+- Sauvegarde Android : le modèle vocal (~42 Mo) et le cache des firmwares sont exclus ; avant, ils dépassaient le quota de
+  25 Mo et la sauvegarde Google de l'appli (historique compris) était abandonnée.
+- Gradle Wrapper 8.14.3 (`./gradlew`), vérifié ici (téléchargement et lancement).
+- Tests d'interface sans chemins absolus (`tests-ui/base.py` : `HERE`, `project_file`, `C5_PORT`, `CHRONO_ROOT`) ; index de
+  l'API firmware figé dans `tests-ui/c5idx.json`.
+
+### Tests
+Voir `VERSION_HISTORY.md` (1.0 RC1) : JS, Kotlin, interface avant/après, firmware.
+
+## 1.0 bêta 4 — publiée le 16/12/2026 (versionName `1.0-beta4`, versionCode 42)
 
 ### Nouvelles fonctionnalités
 - **« Chrono reprendre » / « Chrono restart »** (demande de l'utilisateur : après « Chrono stop » dit deux fois, rien ne
@@ -60,7 +106,7 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 - Tests : `voice.test.mjs` (+2), `tests-ui/t69.py` (relance, pièges, pause, bouton Arrêter, arrêt au doigt = pas
   d'écoute, résultats quittés, récepteur débranché, anglais, 320 px), `t65.py` adapté ; t55, t56, t57, t59 relancés : OK.
 
-## 1.0 bêta 3 — non publiée (développée sous le nom provisoire « 1.1.1 bêta »)
+## 1.0 bêta 3 — publiée le 15/12/2026 (développée sous le nom provisoire « 1.1.1 bêta »)
 
 Nom de publication décidé le 15/12/2026 : **1.0 bêta 3** (`versionName` `1.0-beta3`, tag `v1.0-beta3`,
 APK `Chrono-FPV-1.0-beta3.apk`). versionCode 41 (la 1.0 bêta 2 publiée a le 39) : la mise à jour dans l'appli

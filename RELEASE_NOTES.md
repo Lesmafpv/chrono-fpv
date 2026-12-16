@@ -5,6 +5,56 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ---
 
+## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
+
+**Améliorations**
+- Bluetooth plus fiable : reconnexion automatique de plus en plus espacée (jusqu'à 30 minutes) quand le boîtier s'éteint
+  ou sort de portée, reprise dès que le Bluetooth du téléphone est réactivé, et bouton « Rechercher le boîtier
+  maintenant ». Les commandes envoyées au boîtier sont vérifiées et renvoyées si besoin ; une commande perdue est signalée.
+- Accueil : l'état de la connexion se lit d'un coup d'œil (câble USB, Bluetooth et nom du boîtier, recherche,
+  reconnexion, Bluetooth du téléphone désactivé, erreur). « Liaison muette » si le boîtier répond mais plus la C5.
+- Réglages › Matériel : état détaillé de la connexion, version du pont XIAO et diagnostic Bluetooth.
+- Coach : 4 onglets au lieu de 6 (Vue d'ensemble, Analyse, Objectifs, Progression). Rien n'a été retiré : le programme
+  est avec les objectifs, l'historique des recommandations avec l'analyse.
+- Historique : pour un pilote, sur toutes les pistes, un tableau « Par piste » (record, médiane, régularité).
+
+**Corrections**
+- Bluetooth : une seule tentative de reconnexion après une coupure ; un envoi sans réponse pouvait bloquer tous les
+  suivants ; un échec de recherche s'affichait comme « aucun boîtier trouvé ».
+- Sauvegarde Android de l'appli : elle était abandonnée une fois le module vocal installé (trop volumineux). Le module
+  vocal et les firmwares, qui se retéléchargent, ne sont plus sauvegardés.
+- Android 8 à 11 : la recherche Bluetooth explique qu'il faut activer la localisation du téléphone.
+
+**À savoir**
+- Le mode Bluetooth **n'a toujours pas été essayé sur le matériel : il reste expérimental** jusqu'aux essais.
+- Si tu as la 1.0 bêta 4, tes pilotes, ton historique et tes réglages sont conservés.
+
+---
+
+*English*
+
+**Improvements**
+- More reliable Bluetooth: automatic reconnection, more and more spaced out (up to 30 minutes), when the box switches off
+  or goes out of range, resuming as soon as the phone's Bluetooth is back on, and a "Search for the box now" button.
+  Commands sent to the box are checked and resent if needed; a lost command is reported.
+- Home: the connection status is clear at a glance (USB cable, Bluetooth and box name, searching, reconnecting, phone
+  Bluetooth off, error). "No readings" when the box answers but the C5 doesn't.
+- Settings › Hardware: detailed connection status, XIAO bridge version and Bluetooth diagnostic.
+- Coach: 4 tabs instead of 6 (Overview, Analysis, Goals, Progress). Nothing was removed: the programme is with the goals,
+  the recommendation history with the analysis.
+- History: for one pilot, across all tracks, a "By track" table (best, median, consistency).
+
+**Fixes**
+- Bluetooth: only one reconnection attempt after a drop; a send without answer could block all the following ones; a
+  search failure showed as "no box found".
+- Android backup of the app: it was dropped once the voice module was installed (too large). The voice module and the
+  firmwares, which download again, are no longer backed up.
+- Android 8 to 11: the Bluetooth search explains that the phone's location must be on.
+
+**Good to know**
+- Bluetooth mode **has still not been tried on hardware: it stays experimental** until then.
+- Coming from 1.0 beta 4, your pilots, history and settings are kept.
+
 ## Chrono FPV – Version 1.0 bêta 4
 
 **Nouveau**

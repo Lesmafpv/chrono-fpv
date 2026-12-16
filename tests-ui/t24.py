@@ -1,6 +1,7 @@
 import asyncio, sys
 from playwright.async_api import async_playwright
-src=open("t8.py").read()
+import os; URL="http://127.0.0.1:%s/timer.html" % os.environ.get("C5_PORT","8766")
+import os; src=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"t8.py")).read()
 MOCK=src.split('MOCK = r"""')[1].split('"""')[0]
 MOCK=MOCK.replace("for(let i=0;i<40;i++) q.push(...rec());","{ const target=performance.now()*1000; let k=0; while(t0<target && k<2000){ q.push(...rec()); k++; } }")
 CASES = {

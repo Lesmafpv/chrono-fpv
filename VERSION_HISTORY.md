@@ -15,6 +15,21 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
 | 1.0 bêta 2 | 13/12/2026 | ebba0cc (tag v1.0-beta2 sur 2ee5d9f) | mises à jour auto, conseil IPEX | 99 JS + 10 Android + UI : OK | **publiée** (GitHub, pre-release) | Chrono-FPV-1.0-beta2.apk |
 | 1.1 bêta | 13/12/2026 | 569546c (branche bluetooth-1.1) | mode Bluetooth, firmwares bp3 + pont BLE | 99 JS + 10 Android + UI + firmware : OK | non publiée, matériel non testé | Chrono-FPV-1.1-beta.apk |
 | 1.1.1 bêta | 14/12/2026 | voir ci-dessous (branche fiabilite-1.1.1) | horloge, calibration, historique, journal | 142/142 JS, 10/10 Android, 21 tests UI : OK | non publiée, matériel non testé | Chrono-FPV-1.1.1-beta.apk |
+| 1.0 bêta 3 | 15/12/2026 | 3e961d3 (main) | accueil, tutoriel, commandes vocales, Bluetooth expérimental | 164 JS, 11 Android, UI : OK | **publiée** (pre-release) | Chrono-FPV-1.0-beta3.apk |
+| 1.0 bêta 4 | 16/12/2026 | 822dc4e (branche beta4) | « Chrono reprendre », tutoriel vocal, firmware 1.3.1-bp4, annonce firmware | 164 JS, 11 Android, UI : OK | **publiée** (pre-release) | Chrono-FPV-1.0-beta4-test.2.apk |
+| 1.0 RC1 | 16/12/2026 | voir ci-dessous (branche rc1) | Bluetooth fiabilisé, état du lien, Coach 4 onglets, historique par piste, sauvegarde Android | 164/164 JS, 16/16 Android, 40/40 UI, lint 0 erreur, firmware C5 OK | non publiée, **matériel non testé** | Chrono-FPV-1.0-rc1-test.apk |
+
+## 1.0 RC1 — détail des tests
+- Référence avant modifications (bêta 4, mêmes tests) : JS 164/164, Kotlin 11/11, interface 39/39 (t24 à t71).
+- Après : JS 164/164 ; Kotlin 16/16 (dont `BleLogicTest` 5 nouveaux) ; interface 40/40 (39 + `t72.py` nouveau, 16 vérifications) ;
+  `lintRelease` : 0 erreur (2 erreurs `WrongConstant` présentes depuis la 1.1 corrigées), 17 avertissements de style ;
+  firmware C5 1.3.1-bp4 (tests PC du dépôt FPVGate) : tous OK. Pont XIAO : aucun test automatique existant.
+- Tests adaptés au regroupement du Coach : t47 (liste des onglets), t48 (programme sous Objectifs). t24 : lit `t8.py` à côté de lui.
+- Différences de sortie avant/après dans t24, t29, t34, t40 : valeurs du faux récepteur qui dépendent de l'horloge ; les fichiers
+  de détection et de chronométrage (`timer.html`, `c5-calib.js`, `c5-rx.js`, `c5-clock.js`, `c5-data.js`, `c5-coach.js`) sont
+  identiques octet pour octet à la bêta 4.
+- Non exécuté : tests instrumentés Android (pas de téléphone ni d'émulateur ici), tout essai Bluetooth/USB réel.
+
 
 ## 1.0 bêta 3 (nom provisoire 1.1.1 bêta) — détail
 - Commits : `de63808` horloge, `a47ffd0` calibration, `c885bb4` historique, `6975533` journal et version (branche `fiabilite-1.1.1`).
