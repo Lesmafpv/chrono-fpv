@@ -34,8 +34,8 @@ class IntroView(private val act: Activity, private val onStarted: () -> Unit, pr
         private const val PREFS = "ui"
         private const val KEY = "intro"
         private const val MAX_MS = 8000L
-        /** Volume du son de l'animation : 65 % du volume média (−35 %). */
-        private const val VOLUME = 0.65f
+        /** Volume du son de l'animation : 50 % du volume média (−50 %). */
+        private const val VOLUME = 0.50f
         /** Si Android ne signale pas la fin de l'animation d'ouverture de la fenêtre : départ quand même. */
         private const val WINDOW_FALLBACK_MS = 700L
         fun enabled(a: Activity): Boolean = a.getSharedPreferences(PREFS, Activity.MODE_PRIVATE).getBoolean(KEY, true)
@@ -97,7 +97,7 @@ class IntroView(private val act: Activity, private val onStarted: () -> Unit, pr
             act.resources.openRawResourceFd(R.raw.intro).use { fd -> p.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
             p.setSurface(s)
             p.setAudioAttributes(attrs)
-            p.setVolume(VOLUME, VOLUME)   // son de la vidéo 35 % plus bas (demande de l'utilisateur)
+            p.setVolume(VOLUME, VOLUME)   // son de la vidéo à moitié (demande de l'utilisateur)
             focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs).build()
             p.setOnVideoSizeChangedListener { _, vw, vh -> crop(vw, vh) }
             p.setOnInfoListener { _, what, _ ->

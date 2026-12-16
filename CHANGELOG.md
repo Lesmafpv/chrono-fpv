@@ -64,7 +64,7 @@ RSSI, seuils, UUID, protocole NUS / UART et trames **inchangés**. **Aucun essai
   **après** la vidéo (la page s'ouvre ~1 s plus tard) ; image réencodée à débit réduit à sa demande (« version 1 ») :
   toujours 1080×1920, 60 i/s, High 4.2, son d'origine copié tel quel, 11 Mbit/s (pointes 14) au lieu de 30,
   4,4 Mo au lieu de 11,5 (SSIM 0,976 avec l'original). APK : 22,3 → 15,2 Mo environ.
-- Son de l'animation baissé de 35 % (demande de l'utilisateur) : `MediaPlayer.setVolume(0.65)`, fichier inchangé.
+- Son de l'animation baissé de 35 % puis de 15 points de plus (demande de l'utilisateur) : `MediaPlayer.setVolume(0.50)`, fichier inchangé.
 - Réglages › Affichage et voix › « Au démarrage » : case « Animation d'ouverture », pour les démarrages suivants
   (préférence native `ui/intro`). Test `tests-ui/t73.py` (FR/EN, 320 px) : OK.
 - **Non essayé sur un vrai téléphone.** Le 1080p 60 i/s High 4.2 demande un décodeur matériel récent : à vérifier sur un
