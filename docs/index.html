@@ -55,6 +55,49 @@
 </script>
 </head>
 <body>
+<script>
+/* Animation d'ouverture (comme dans l'appli) : une fois par visite, sans bouton pour la passer.
+   Téléphone (portrait) : vidéo verticale. Ordinateur (paysage) : vidéo horizontale quand elle sera prête
+   (renseigner « paysage » ci-dessous) ; d'ici là, pas d'animation. Jamais bloquante : si la vidéo n'a pas
+   démarré en 2,5 s (réseau lent) ou après 6 s de lecture, elle s'efface. Le son n'est joué que si le
+   navigateur l'autorise sans geste de l'utilisateur ; sinon elle passe sans son. Pas d'animation si
+   « réduire les animations » ou « économie de données » est activé. ?intro=1 la force, ?intro=0 la coupe. */
+(function (d, w) {
+  try {
+    var V = {
+      portrait: { src: "assets/video/intro-verticale.mp4", poster: "assets/video/intro-verticale.jpg" },
+      paysage: null   // à venir : { src: "assets/video/intro-horizontale.mp4", poster: "assets/video/intro-horizontale.jpg" }
+    };
+    var q = new URLSearchParams(location.search).get("intro"), K = "chrono-fpv-intro";
+    if (q !== "1") {
+      if (q === "0" || navigator.webdriver || sessionStorage.getItem(K)) return;
+      if (w.matchMedia && w.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (navigator.connection && navigator.connection.saveData) return;
+    }
+    var c = w.innerHeight >= w.innerWidth ? V.portrait : V.paysage;
+    if (!c) return;
+    sessionStorage.setItem(K, "1");
+    var o = d.createElement("div"), v = d.createElement("video"), html = d.documentElement, fin = false, t1, t2;
+    o.id = "intro"; o.setAttribute("aria-hidden", "true");
+    o.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#000;transition:opacity .25s";
+    v.src = c.src; v.poster = c.poster; v.preload = "auto"; v.playsInline = true; v.setAttribute("playsinline", "");
+    v.style.cssText = "display:block;width:100%;height:100%;object-fit:cover";
+    o.appendChild(v); d.body.insertBefore(o, d.body.firstChild);
+    html.style.overflow = "hidden";
+    var end = function () {
+      if (fin) return; fin = true; clearTimeout(t1); clearTimeout(t2);
+      html.style.overflow = ""; o.style.opacity = "0";
+      setTimeout(function () { if (o.parentNode) o.parentNode.removeChild(o); }, 300);
+    };
+    t1 = setTimeout(end, 2500);
+    v.addEventListener("playing", function () { clearTimeout(t1); clearTimeout(t2); t2 = setTimeout(end, 6000); });
+    v.addEventListener("ended", end); v.addEventListener("error", end);
+    v.volume = 0.5;   // même niveau que dans l'appli
+    var p = v.play();
+    if (p && p.catch) p.catch(function () { v.muted = true; var p2 = v.play(); if (p2 && p2.catch) p2.catch(end); });
+  } catch (e) {}
+})(document, window);
+</script>
 <a class="skip" href="#contenu" data-i="t040">Aller au contenu</a>
 
 <header class="top" id="top">
