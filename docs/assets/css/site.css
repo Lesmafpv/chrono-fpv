@@ -652,3 +652,6 @@ h1{font-style:italic;font-size:clamp(2.3rem,6.2vw,6rem);line-height:.98;text-tra
 :lang(en) .ph::after,:lang(en) .shot::after{content:"Screenshot from 1.0"}
 .shot{position:relative}.shot::after{bottom:10px}
 .hero-ph .g::after,.hero-ph .d::after{display:none}
+.carte{display:flex;align-items:center;gap:12px;margin:10px 0 0}
+.carte svg{width:118px;height:auto;flex:none;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))}
+.carte figcaption{font:700 1rem/1.25 var(--titre);color:#fff}

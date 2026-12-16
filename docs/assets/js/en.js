@@ -473,5 +473,6 @@ window.CF_EN = {
  "t470": "Your lap times shown right in your HDZero goggles.",
  "t471": "It needs a Seeed Studio XIAO ESP32-S3 board in addition to the C5 receiver.",
  "t472": "Its firmware installs from the app.",
- "t473": "The same board is used for Bluetooth mode, still experimental."
+ "t473": "The same board is used for Bluetooth mode, still experimental.",
+ "t462": "An ESP32-C5 board for a few dollars"
 };
