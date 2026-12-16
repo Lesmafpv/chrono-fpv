@@ -265,9 +265,9 @@ class MainActivity : Activity() {
         // Animation d'ouverture (1.0 RC), par-dessus la page qui se charge derrière ; désactivable dans
         // Réglages › Affichage et voix (pour les démarrages suivants).
         if (savedInstanceState == null && IntroView.enabled(this)) {
-            // Le travail lourd du démarrage (page, moteur de voix) attend que la vidéo ait démarré, pour
-            // ne pas lui voler ses premières images sur un téléphone modeste ; la page a encore ~2,5 s.
-            intro = IntroView(this, onStarted = { ui.postDelayed({ startHeavy() }, 350L) }, onDone = { intro = null; startHeavy() })
+            // Le travail lourd du démarrage (page, moteur de voix) attend la fin de la vidéo : rien ne lui
+            // vole d'images, même sur un téléphone modeste (la page s'ouvre ~1 s plus tard).
+            intro = IntroView(this, onStarted = {}, onDone = { intro = null; startHeavy() })
             root.addView(intro, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
         setContentView(root)

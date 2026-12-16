@@ -18,9 +18,9 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 
 /**
- * Animation d'ouverture (1.0 RC) : vidéo de 3 s fournie par l'utilisateur, intégrée telle quelle
- * (res/raw/intro.mp4 : 1080×1920, 60 i/s, H.264 High 4.2, son AAC stéréo, 11,5 Mo), jouée par-dessus
- * la page pendant qu'elle se charge derrière.
+ * Animation d'ouverture (1.0 RC) : vidéo de 3 s fournie par l'utilisateur (res/raw/intro.mp4 :
+ * 1080×1920, 60 i/s, H.264 High 4.2, son AAC d'origine ; image réencodée à 11 Mbit/s au lieu de 30,
+ * 4,4 Mo au lieu de 11,5). La page se charge après elle.
  *
  * - On ne peut pas la passer (elle prend les appuis) ; un réglage la désactive pour les prochains
  *   démarrages (préférences « ui », clé « intro »).

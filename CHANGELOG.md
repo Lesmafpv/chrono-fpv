@@ -60,6 +60,10 @@ RSSI, seuils, UUID, protocole NUS / UART et trames **inchangés**. **Aucun essai
   page et du moteur de voix. Maintenant : première image décodée et affichée en pause, départ seulement quand la fenêtre
   est ouverte (`onEnterAnimationComplete`, sinon 700 ms), sans fondu ; page et moteur de voix chargés 350 ms après le
   départ de la vidéo (ou tout de suite sans animation).
+- Saccade au passage de la 2e gate (retour de l'utilisateur) : la page et le moteur de voix se chargent maintenant
+  **après** la vidéo (la page s'ouvre ~1 s plus tard) ; image réencodée à débit réduit à sa demande (« version 1 ») :
+  toujours 1080×1920, 60 i/s, High 4.2, son d'origine copié tel quel, 11 Mbit/s (pointes 14) au lieu de 30,
+  4,4 Mo au lieu de 11,5 (SSIM 0,976 avec l'original). APK : 22,3 → 15,2 Mo environ.
 - Réglages › Affichage et voix › « Au démarrage » : case « Animation d'ouverture », pour les démarrages suivants
   (préférence native `ui/intro`). Test `tests-ui/t73.py` (FR/EN, 320 px) : OK.
 - **Non essayé sur un vrai téléphone.** Le 1080p 60 i/s High 4.2 demande un décodeur matériel récent : à vérifier sur un
