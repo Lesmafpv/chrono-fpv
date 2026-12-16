@@ -52,6 +52,7 @@
     md.split("\n").forEach(function (l) {
       var t = l.trim(), h = /^(?:#{1,6}\s+(.+)|\*\*([^*]+)\*\*\s*:?)$/.exec(t), li = /^[-*]\s+(.+)$/.exec(t);
       if (!t) return;
+      if (/^\*{1,2}(english|anglais)\*{1,2}\s*:?$/i.test(t)) return;   // ligne « *English* » qui sépare les langues
       if (h) { if (/^#\s/.test(t)) return; colonne(); col.appendChild(el("h4", "", (h[1] || h[2]).replace(/[*:]+$/, "").trim())); return; }
       if (!col) colonne();
       if (li) { if (!ul) ul = col.appendChild(el("ul")); ul.appendChild(riche(el("li"), li[1])); return; }
