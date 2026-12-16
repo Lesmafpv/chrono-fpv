@@ -35,6 +35,7 @@
     bleForget(){ log.push('bleforget'); window.__bleAddr=''; },
     bleState(){ return JSON.stringify(window.__bleState||{state:'idle',msg:'',attempt:0,nextInMs:0,mtu:23,txFailed:0,txRetried:0,reconnects:0,btOn:true}); },
     bleRetryNow(){ log.push('bleretry'); },
+    introGet(){ return window.__intro!==false; }, introSet(on){ log.push('intro:'+on); window.__intro=!!on; },
     sessionActive(on,t){ log.push('session:'+on+':'+t); window.__bg=on; }, sessionBackground(){ return !!window.__bg; },
     setVoiceVolume(v){ log.push('vol:'+v); window.__vol=v; }, setVoiceDuck(m){ log.push('duck:'+m); window.__duck=m; },
     ttsInfo(l){ return JSON.stringify(window.__ttsInfo||{ready:true,lang:'ok',offline:true}); },

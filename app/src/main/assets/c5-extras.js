@@ -2478,6 +2478,8 @@
     return v.replace(/-beta(\d*)$/i, function (m, n) { return L(" bêta", " beta") + (n && n !== "1" ? " " + n : ""); });
   }
   // Versions de test : bêta et Release Candidate (1.0 RC) ; elles reçoivent les versions de test suivantes.
+  // Animation d'ouverture (1.0 RC) : réglage gardé côté natif, lu avant le chargement de la page.
+  function introOn() { try { return N && N.introGet ? !!N.introGet() : false; } catch (e) { return false; } }
   function isBeta() { return /-(beta|rc)\d*$/i.test(appVersion()); }
   function isRc() { return /-rc\d*$/i.test(appVersion()); }
 
@@ -2971,6 +2973,9 @@
           '<p style="margin:12px 0 6px;color:var(--soft)">' + L("Pendant une annonce, la musique des autres applis", "During an announcement, other apps' music") + "</p>" +
           seg("c5xDuck", { duck: L("Baisse", "Lowers"), pause: L("Se met en pause", "Pauses") }, prefs.voiceDuck === "pause" ? "pause" : "duck") +
           '<button id="c5xTest" style="width:100%;margin-top:8px">Tester la voix</button>') +
+        (N && N.introGet ? sec(L("Au démarrage", "At startup"), '<label class="check"><input type="checkbox" id="c5xIntroChk"' + (introOn() ? " checked" : "") + ">" +
+          L("Animation d'ouverture (3 secondes, sans son)", "Opening animation (3 seconds, no sound)") + "</label>" +
+          muted(L("Décoche pour ouvrir l'appli directement à partir du prochain démarrage.", "Untick to open the app straight away from the next launch."), 4)) : "") +
         (window.C5Voice ? sec(L("Commandes vocales", "Voice commands"), C5Voice.settingsHtml()) : "") +
         sec("Pendant la session", '<label class="check"><input type="checkbox" id="c5xBigChk"' + (prefs.bigClock ? " checked" : "") +
           '>Grand chrono (temps du tour en cours et dernier tour en très gros)</label>' +
@@ -3173,6 +3178,10 @@
         var b = e.target.closest("button"); if (!b || b.dataset.v === (prefs.uiLang === "en" ? "en" : "fr")) return;
         prefs.uiLang = b.dataset.v; prefs.voiceLang = b.dataset.v; prefs.reopenCat = "display"; savePrefs();
         location.reload();
+      };
+      if ($("c5xIntroChk")) $("c5xIntroChk").onchange = function () {
+        try { N.introSet(this.checked); } catch (e) {}
+        toast(this.checked ? L("Animation au prochain démarrage", "Animation on next launch") : L("Plus d'animation au démarrage", "No more startup animation"), 1800);
       };
       $("c5xBigChk").onchange = function () { prefs.bigClock = this.checked; savePrefs(); applyBig(); };
       $("c5xF1Chk").onchange = function () { prefs.f1Start = this.checked; savePrefs(); };

@@ -7,6 +7,10 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
 
+**Nouveau**
+- Animation d'ouverture de 3 secondes au lancement de l'appli, sans son (ta musique continue). Elle peut se désactiver
+  pour les démarrages suivants dans Réglages › Affichage et voix › « Au démarrage ».
+
 **Améliorations**
 - Bluetooth plus fiable : reconnexion automatique de plus en plus espacée (jusqu'à 30 minutes) quand le boîtier s'éteint
   ou sort de portée, reprise dès que le Bluetooth du téléphone est réactivé, et bouton « Rechercher le boîtier
@@ -32,6 +36,10 @@ Le détail technique est dans `CHANGELOG.md`.
 ---
 
 *English*
+
+**New**
+- 3-second opening animation when the app starts, without sound (your music keeps playing). It can be turned off for the
+  next launches in Settings › Display and voice › "At startup".
 
 **Improvements**
 - More reliable Bluetooth: automatic reconnection, more and more spaced out (up to 30 minutes), when the box switches off

@@ -47,6 +47,18 @@ RSSI, seuils, UUID, protocole NUS / UART et trames **inchangés**. **Aucun essai
 - Historique › Vue générale : un pilote, toutes pistes → tableau « Par piste » (record, médiane, sessions, régularité).
 - Badge « RC » et note « Release Candidate » ; une RC reçoit les versions de test suivantes comme une bêta.
 
+### Animation d'ouverture (demande de l'utilisateur, ajoutée à la RC1)
+- Vidéo de 3 s fournie par l'utilisateur (1080×1920, 60 i/s, son, 11,5 Mo) réencodée en 720×1280, 30 i/s, H.264 Main
+  3.1, **sans son**, 0,68 Mo (`res/raw/intro.mp4`) : APK +0,66 Mo. Pas de son : rien à décoder en plus, et aucune demande
+  de focus audio, donc la musique des autres applis n'est jamais coupée à l'ouverture.
+- `IntroView.kt` : lecture matérielle (MediaPlayer + TextureView), recadrage centré plein écran, noir jusqu'à la première
+  image, fondu de 250 ms vers la page qui s'est chargée derrière pendant ce temps (pas de temps d'ouverture ajouté).
+  Impossible à passer (appuis et touche Retour ignorés). Jamais bloquante : erreur, appli mise en arrière-plan ou 6 s
+  écoulées → retirée.
+- Réglages › Affichage et voix › « Au démarrage » : case « Animation d'ouverture », pour les démarrages suivants
+  (préférence native `ui/intro`, lue avant la page). Test `tests-ui/t73.py` (FR/EN, 320 px) : OK.
+- **Non essayé sur un vrai téléphone** (pas d'émulateur ici) : fluidité sur un téléphone modeste à vérifier.
+
 ### Android et projet
 - `usb.host` plus obligatoire (manifeste) ; sans effet sur l'installation de l'APK, utile pour une boutique.
 - Sauvegarde Android : le modèle vocal (~42 Mo) et le cache des firmwares sont exclus ; avant, ils dépassaient le quota de

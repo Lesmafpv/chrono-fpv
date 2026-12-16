@@ -227,6 +227,8 @@ class MainActivity : Activity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    private var intro: IntroView? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.parseColor("#111317")
@@ -248,6 +250,12 @@ class MainActivity : Activity() {
         diagPanel = buildDiagPanel()
         diagPanel.visibility = View.GONE
         root.addView(diagPanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // Animation d'ouverture (1.0 RC), par-dessus la page qui se charge derrière ; désactivable dans
+        // Réglages › Affichage et voix (pour les démarrages suivants).
+        if (savedInstanceState == null && IntroView.enabled(this)) {
+            intro = IntroView(this) { intro = null }
+            root.addView(intro, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
         setContentView(root)
 
         val loader = WebViewAssetLoader.Builder()
@@ -308,6 +316,11 @@ class MainActivity : Activity() {
         if (::updater.isInitialized) updater.onResume()
     }
 
+    override fun onStop() {
+        intro?.finish("appli mise en arrière-plan", now = true)   // au retour : la page, pas une animation figée
+        super.onStop()
+    }
+
     override fun onPause() {
         resumed = false
         if (!sessionOn && !voiceWaitOn) web.onPause()   // pendant une session (ou l'écoute qui suit), la page continue
@@ -344,6 +357,7 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (intro != null) return   // animation d'ouverture : ne se passe pas
         if (diagPanel.visibility == View.VISIBLE) { hideDiag(); return }
         // Écrans Réglages / Historique ouverts : Retour les ferme.
         web.evaluateJavascript("(window.C5X && C5X.back()) ? 1 : 0") { r -> if (r != "1") backToQuit() }
@@ -487,6 +501,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun bleBox(): String = JSONObject().put("addr", ble.remembered() ?: "").put("name", ble.rememberedName()).put("perms", ble.hasPerms()).toString()
         @JavascriptInterface fun bleForget() { ble.forget() }
         @JavascriptInterface fun bleProbe() { ble.probe() }
+        @JavascriptInterface fun introGet(): Boolean = IntroView.enabled(this@MainActivity)
+        @JavascriptInterface fun introSet(on: Boolean) { IntroView.setEnabled(this@MainActivity, on); Diag.log("Animation d'ouverture : " + if (on) "activée" else "désactivée") }
         @JavascriptInterface fun bleState(): String = ble.stateJson()
         @JavascriptInterface fun bleRetryNow() { ble.retryNow() }
 
