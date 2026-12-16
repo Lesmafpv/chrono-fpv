@@ -4,7 +4,9 @@
  * - data-since="x" : l'étiquette devient « Disponible » quand la version x est publiée
  *   (ou prend la valeur de data-texte) ;
  * - data-until="x" : le bloc disparaît quand la version x est publiée ; data-des="x" : il apparaît à ce moment-là.
- * Si GitHub ne répond pas, la page garde les informations écrites dans index.html. */
+ * Si GitHub ne répond pas : copie des releases faite par la GitHub Action à chaque publication
+ * (assets/data/releases.json), sinon les informations écrites dans index.html.
+ * Les versions remplacées sans étiquette reçoivent « Remplacée par la … ». */
 (function () {
   "use strict";
   var REPO = "Lesmafpv/chrono-fpv", API = "https://api.github.com/repos/" + REPO + "/releases?per_page=20";
@@ -79,6 +81,7 @@
       document.querySelectorAll("[data-until]").forEach(function (e) { e.hidden = comparer(der.tag, e.dataset.until) >= 0; });
     }
     log.querySelectorAll("[data-auto]").forEach(function (e) { e.remove(); });
+    log.querySelectorAll("[data-rempl]").forEach(function (e) { e.remove(); });
     var ecrites = [].map.call(log.querySelectorAll("[data-tag]"), function (e) { return e.dataset.tag; });
     tri.forEach(function (r) {
       if (ecrites.indexOf(r.tag) >= 0) return;
@@ -95,6 +98,18 @@
       log.insertBefore(c, place || null);
     });
     document.querySelectorAll("[data-cur]").forEach(function (e) { e.hidden = !!der && e.closest("[data-tag]").dataset.tag !== der.tag; });
+    // « Remplacée par la bêta 4 » sur une version plus ancienne que la dernière, si elle n'a pas déjà son étiquette
+    if (der) [].forEach.call(log.querySelectorAll("details"), function (c) {
+      var tag = c.dataset.tag || c.dataset.auto;
+      if (!tag || comparer(tag, der.tag) >= 0 || c.querySelector("summary .chip:not([data-cur])")) return;
+      var suiv = tri.filter(function (r) { return comparer(r.tag, tag) > 0; }).pop();
+      if (!suiv) return;
+      var a = lire(tag), b = lire(suiv.tag), court = nom(suiv.tag, en);
+      if (a && b && a.nums.join(".") === b.nums.join(".") && b.e < 4) court = court.replace(/^[\d.]+\u00a0/, "");
+      var ch = el("span", "chip", (en ? "Replaced by " : "Remplacée par la ") + court);
+      ch.dataset.rempl = "1";
+      c.querySelector("summary").appendChild(ch);
+    });
   }
 
   function recevoir(js) {
@@ -110,5 +125,8 @@
   fetch(API, { headers: { Accept: "application/vnd.github+json" } }).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(function (js) {
     recevoir(js);
     try { sessionStorage.setItem(CLE, JSON.stringify({ t: Date.now(), r: releases })); } catch (e) {}
-  }).catch(function () { /* GitHub injoignable : la page garde ses informations d'origine */ });
+  }).catch(function () {
+    // GitHub injoignable : copie publiée avec le site par la GitHub Action, sinon la page telle qu'écrite
+    fetch("assets/data/releases.json").then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(recevoir).catch(function () {});
+  });
 })();

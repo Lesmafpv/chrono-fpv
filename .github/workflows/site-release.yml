@@ -1,0 +1,47 @@
+# Met le site (docs/, GitHub Pages) à jour dès qu'une release est publiée, modifiée ou supprimée :
+# numéro de version, lien et taille de l'APK écrits dans la page, données pour Google, et copie des
+# releases que le site lit si GitHub ne répond pas. Voir tools/site_release.py.
+name: Site — nouvelle version
+
+on:
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: site-release
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Mettre à jour docs/
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/site_release.py
+
+      - name: Enregistrer et publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          git add docs
+          if git diff --cached --quiet; then
+            echo "Site déjà à jour."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Site : version ${TAG:-à jour} (mise à jour automatique)"
+          git push origin HEAD:main
+          # Un envoi fait par cette Action ne relance pas tout seul la publication de GitHub Pages : on la demande.
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || echo "Publication Pages : à relancer à la main si le site ne change pas."
