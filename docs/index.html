@@ -32,7 +32,7 @@
 <link rel="apple-touch-icon" href="assets/img/icone-180.png">
 <link rel="preload" href="assets/fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/site.css?v=20261216d">
+<link rel="stylesheet" href="assets/css/site.css?v=20261216e">
 <script>
 /* Avant l'affichage : choisit la langue. Les textes anglais ne sont chargés que si on en a besoin. */
 (function (d) {
@@ -44,9 +44,9 @@
   if (e.dataset.l === "en") { e.classList.add("attend"); setTimeout(function () { e.classList.remove("attend"); }, 1500); }
 })(document);
 </script>
-<script defer src="assets/js/site.js?v=20261216d"></script>
-<script defer src="assets/js/versions.js?v=20261216d"></script>
-<script defer src="assets/js/vol.js?v=20261216d"></script>
+<script defer src="assets/js/site.js?v=20261216e"></script>
+<script defer src="assets/js/versions.js?v=20261216e"></script>
+<script defer src="assets/js/vol.js?v=20261216e"></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Chrono FPV","operatingSystem":"Android 8.0+","applicationCategory":"SportsApplication","softwareVersion":"1.0-beta4","inLanguage":["fr","en"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"LesmaFPV","url":"https://github.com/Lesmafpv"},"license":"https://creativecommons.org/licenses/by-nc-sa/4.0/","url":"https://lesmafpv.github.io/chrono-fpv/","image":"https://lesmafpv.github.io/chrono-fpv/assets/img/partage.jpg","downloadUrl":"https://github.com/Lesmafpv/chrono-fpv/releases"}
 </script>
@@ -205,12 +205,12 @@
       <li><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="13" y="5" width="22" height="38" rx="4"/><path d="M21 37h6"/><path class="c" d="m18 21 5 5 8-9"/></svg><h3 data-i="t087">Fonctionne hors ligne</h3><p data-i="t088">Chrono, historique et coach s’utilisent sans connexion, et tes données restent sur ton téléphone. Internet sert seulement à télécharger : mises à jour, firmware du récepteur, modèle vocal.</p></li>
       <li class="plus-q"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 42V22a16 16 0 0 1 32 0v20"/><path class="c" d="M24 34V22M18 28h12"/></svg><h3 data-i="t089">Bien plus qu’un chronomètre</h3>
         <ul>
-          <li><a href="#historique" data-i="t090">Historique des sessions</a></li>
-          <li><a href="#historique" data-i="t091">Records et statistiques</a></li>
-          <li><a href="#coach">FPV Coach</a></li>
-          <li><a href="#reception" data-i="t092">Analyse de la réception radio</a></li>
-          <li><a href="#materiel" data-i="t093">Gestion du matériel compatible</a></li>
-          <li><a href="#compatibilite" data-i="t094">Affichage OSD HDZero, avec la carte requise</a></li>
+          <li><details class="pq-d"><summary data-i="t090">Historique des sessions</summary><ul class="pq-x"><li data-i="t450">Chaque session est enregistrée pendant qu’elle se déroule, sur ton téléphone.</li><li data-i="t451">Vue par pilote et par drone : meilleur tour, moyenne, médiane, écart-type.</li><li data-i="t452">Filtres par pilote, drone, piste, période et type de course.</li><li data-i="t453">Renommer un pilote ou un drone garde tout son historique.</li></ul></details></li>
+          <li><details class="pq-d"><summary data-i="t091">Records et statistiques</summary><ul class="pq-x"><li data-i="t454">Records par piste, pour chaque pilote et chaque drone.</li><li data-i="t455">Courbes de progression, session après session.</li><li data-i="t456">Comparateur de deux pilotes ou de deux drones, sur la même piste.</li><li data-i="t457">Export CSV de toutes tes sessions.</li></ul></details></li>
+          <li><details class="pq-d"><summary>FPV Coach</summary><ul class="pq-x"><li data-i="t458">Un bilan après chaque session : ce qui progresse, ce qui stagne, et pourquoi.</li><li data-i="t459">Un niveau de confiance pour chaque constat, jamais d’affirmation sans données.</li><li data-i="t460">Objectifs calculés sur tes vrais tours, en trois niveaux.</li><li data-i="t461">Programmes de quatre séances qui s’adaptent à tes résultats.</li></ul></details></li>
+          <li><details class="pq-d"><summary data-i="t092">Analyse de la réception radio</summary><ul class="pq-x"><li data-i="t462">Un bilan de réception après chaque session, avec la courbe du signal.</li><li data-i="t463">La marge de chaque passage au-dessus du seuil de détection.</li><li data-i="t464">Les anomalies rattachées au bon tour : pertes de mesure, interférences, passages faibles ou saturés.</li><li data-i="t465">Un lien direct vers la calibration de la gate si besoin.</li></ul></details></li>
+          <li><details class="pq-d"><summary data-i="t093">Gestion du matériel compatible</summary><ul class="pq-x"><li data-i="t466">Mise à jour du firmware du récepteur par USB, depuis les versions officielles de FPVGate.</li><li data-i="t467">L’appli signale quand une nouvelle version du firmware est publiée.</li><li data-i="t468">Diagnostic USB, choix de l’antenne intégrée ou IPEX.</li><li data-i="t469">Calibration de la gate et sensibilité réglable.</li></ul></details></li>
+          <li><details class="pq-d"><summary data-i="t094">Affichage OSD HDZero, avec la carte requise</summary><ul class="pq-x"><li data-i="t470">Tes temps au tour affichés directement dans tes lunettes HDZero.</li><li data-i="t471">Il faut une carte Seeed Studio XIAO ESP32-S3 en plus du récepteur C5.</li><li data-i="t472">Son firmware s’installe depuis l’appli.</li><li data-i="t473">Cette même carte sert au mode Bluetooth, encore expérimental.</li></ul></details></li>
         </ul></li>
       <li><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><rect x="18" y="6" width="12" height="22" rx="6"/><path d="M11 23a13 13 0 0 0 26 0M24 36v6M17 42h14"/><path class="c" d="M5 17v10M43 17v10"/></svg><h3 data-i="t095">Commandes vocales optionnelles</h3><p data-i="t096">Contrôle le chrono sans toucher le téléphone. La reconnaissance se fait sur place avec <a href="#commandes-vocales">Vosk</a>. Le modèle vocal n’est téléchargé que si tu actives l’option.</p></li>
       <li class="evolue"><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40h32M8 40V8"/><path class="c" d="m14 32 9-9 6 5 11-14M33 14h7v7"/></svg><div><h3 data-i="t098">Une application qui évolue</h3><p data-i="t099">Chrono FPV avance avec les retours des pilotes, version après version. <a href="#actualites">Voir les nouveautés</a></p></div></li>
