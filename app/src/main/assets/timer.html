@@ -1846,6 +1846,21 @@ function nowChip() {
 }
 
 // ---- the C5 -------------------------------------------------------------------------
+// Android app (1.0): the C5 must be scanning the pilots' channels. A command lost while it was
+// starting up (box switched on just before the Bluetooth link, a C5 restart) leaves it on its own
+// list (raceband): the channels are sent again, at most every 2 s. Readings are not touched.
+let chanFixAt = 0;
+function checkChannels(entries) {
+  if (!link.connected || !cfg.pilots.length || !entries.length) return;
+  const want = new Set(cfg.pilots.map(p => p.mhz));
+  if (entries.every(x => want.has(x.mhz))) return;
+  const now = performance.now();
+  if (now - chanFixAt < 2000) return;
+  chanFixAt = now;
+  link.setChannels(fill8(cfg.pilots.map(p => p.mhz)));
+  link.send("scan on");
+}
+
 function applyChannels() {
   byMhz = new Map(cfg.pilots.map((p, i) => [p.mhz, i]));
   detectors = cfg.pilots.map(p => new PassDetector({ ...thresholds(p), minLapS: cfg.minLapS }));
@@ -1888,6 +1903,7 @@ function onClockReset(info) {
 
 link.addEventListener("record", e => {
   if (scanning) return;
+  checkChannels(e.detail.entries);
   if (e.detail.clockReset) onClockReset(e.detail.clockReset);
   // Android app: reception analysis, passive (reads what the detector already computed).
   const rxa = running && !calib ? window.C5X?.rxLive : null;

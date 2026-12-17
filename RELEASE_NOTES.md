@@ -31,6 +31,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Android 8 à 11 : la recherche Bluetooth explique qu'il faut activer la localisation du téléphone.
 - Appli en anglais : l'en-tête affichait encore « Lap Timer » et le Coach restait en français. Tout est maintenant traduit.
 - Écran du chrono : un nom de pilote long ne se coupe plus en deux.
+- Canaux des pilotes : si la C5 ne les a pas reçus (boîtier allumé juste avant la connexion, redémarrage de la C5), elle restait sur sa liste par défaut et ne suivait le pilote que sur une case sur huit. L'appli le voit maintenant aux mesures reçues et renvoie les canaux.
 - Bluetooth (pont XIAO v8, à reflasher sur la XIAO) : le pont jetait une grande partie des mesures quand la liaison saturait, d'où des passages manqués et du retard. Il lit maintenant la C5 bien plus vite, ne transmet plus en double les mesures d'un même pilote (jusqu'à 4 fois moins de données, la mesure de la C5 ne change pas), adapte son débit à ce que le Bluetooth fait passer en gardant chaque pic de passage, n'allume son Wi-Fi (OSD des lunettes) que quand l'OSD est utilisé, et règle sa puissance Bluetooth selon la distance du téléphone (elle émettait toujours au plus fort, juste à côté de la C5).
 
 **À savoir**
@@ -65,6 +66,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Android 8 to 11: the Bluetooth search explains that the phone's location must be on.
 - App in English: the header still showed "Lap Timer" and the Coach stayed in French. Everything is now translated.
 - Timer screen: a long pilot name no longer wraps onto two lines.
+- Pilot channels: if the C5 missed them (box switched on just before connecting, C5 restart), it stayed on its default list and followed the pilot on only one slot in eight. The app now spots it from the readings and sends the channels again.
 - Bluetooth (XIAO bridge v8, reflash the XIAO): the bridge threw away a large share of the readings when the link was saturated, so passes were missed and readings lagged. It now reads the C5 much faster, no longer sends duplicate readings of the same pilot (up to 4 times less data, the C5's measurement is unchanged), follows what Bluetooth can carry while keeping every pass peak, only turns its Wi-Fi (goggles OSD) on when the OSD is in use, and sets its Bluetooth power from the phone's distance (it always transmitted at full power, right next to the C5).
 
 **Good to know**
