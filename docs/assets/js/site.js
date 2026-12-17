@@ -17,7 +17,7 @@
   function finir() { document.documentElement.classList.remove("attend"); }
   function langue(l) {
     if (l === "en" && !window.CF_EN) {
-      var sc = document.createElement("script"); sc.src = "assets/js/en.js?v=20261217a";
+      var sc = document.createElement("script"); sc.src = (document.documentElement.dataset.base || "") + "assets/js/en.js?v=20261217b";
       sc.onload = function () { if (window.CF_EN) langue("en"); else finir(); }; sc.onerror = finir;
       document.head.appendChild(sc); return;
     }
@@ -72,7 +72,7 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-set]"); if (!b) return;
     try { localStorage.setItem("chrono-fpv-lang", b.dataset.set); } catch (x) {}
-    langue(b.dataset.set);
+    if (b.dataset.set !== document.documentElement.dataset.l) location.href = (b.dataset.set === "en" ? "en/" : "../?lang=fr") + location.hash;
   });
 
   /* ---- menu ---- */

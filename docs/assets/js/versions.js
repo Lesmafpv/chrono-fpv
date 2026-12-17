@@ -128,6 +128,6 @@
     try { sessionStorage.setItem(CLE, JSON.stringify({ t: Date.now(), r: releases })); } catch (e) {}
   }).catch(function () {
     // GitHub injoignable : copie publiée avec le site par la GitHub Action, sinon la page telle qu'écrite
-    fetch("assets/data/releases.json").then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(recevoir).catch(function () {});
+    fetch((document.documentElement.dataset.base || "") + "assets/data/releases.json").then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(recevoir).catch(function () {});
   });
 })();

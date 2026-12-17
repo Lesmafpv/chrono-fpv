@@ -96,6 +96,17 @@ def main():
     h = remplacer(h, r'("softwareVersion":")[^"]*(")', lambda m: m.group(1) + tag.lstrip("v") + m.group(2), "softwareVersion")
     open(p, "w", encoding="utf-8").write(h)
 
+    # Page anglaise statique (docs/en/) : mêmes informations, en anglais.
+    p = os.path.join(ROOT, "en", "index.html")
+    if os.path.exists(p):
+        h = open(p, encoding="utf-8").read()
+        h = remplacer(h, r'(<(?:span|b) data-ver data-i="t240">)[^<]*(</(?:span|b)>)', lambda m: m.group(1) + nom(tag, en=True) + m.group(2), "data-ver (en)")
+        h = remplacer(h, r'(data-apk[^>]*?href=")[^"]*(")|(href=")[^"]*("[^>]*?data-apk)',
+                      lambda m: (m.group(1) + a["url"] + m.group(2)) if m.group(1) else (m.group(3) + a["url"] + m.group(4)), "data-apk (en)")
+        h = remplacer(h, r'(<span data-size data-i="t347">)[^<]*(</span>)', lambda m: m.group(1) + mo + NB + "MB" + m.group(2), "data-size (en)")
+        h = remplacer(h, r'("softwareVersion":")[^"]*(")', lambda m: m.group(1) + tag.lstrip("v") + m.group(2), "softwareVersion (en)")
+        open(p, "w", encoding="utf-8").write(h)
+
     e = os.path.join(ROOT, "assets", "js", "en.js")
     t = open(e, encoding="utf-8").read()
     t = remplacer(t, r'("t240": )"[^"]*"', lambda m: m.group(1) + json.dumps(nom(tag, en=True), ensure_ascii=False), "t240")
