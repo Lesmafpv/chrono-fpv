@@ -1901,6 +1901,7 @@ function onClockReset(info) {
   }
 }
 
+let lvlAcc = [0, 0];
 link.addEventListener("record", e => {
   if (scanning) return;
   checkChannels(e.detail.entries);
@@ -1914,6 +1915,7 @@ link.addEventListener("record", e => {
     if (chipNow.t === null || x.t > chipNow.t) { chipNow.t = x.t; chipNow.perf = performance.now(); }
     if (calib) { calib.feed(i, x.filt, x); continue; }   // Android app: no detection while calibrating
     const pass = detectors[i].push(x.t, x.filt);
+    if (i === 0 && Number.isFinite(x.filt)) { lvlAcc[0] += x.filt; lvlAcc[1]++; }   // niveau moyen (test de puissance Bluetooth), lecture seule
     if (rxa) { rxa.reading(i, x, detectors[i].floor, detectors[i].above()); if (pass) rxa.pass(i, pass, detectors[i].enterDb, detectors[i].exitDb); }
     if (Number.isFinite(x.filt) && tuners[i] && tuners[i].push(x.t, x.filt, detectors[i], cfg.sens === "auto")) autoHint();
     if (Number.isFinite(x.filt)) graphs[i]?.push(x.t, detectors[i].above(), pass && !pass.rejected ? pass.t : null);
@@ -2453,6 +2455,8 @@ window.C5X?.hooks?.({
   // et ses réponses texte.
   c5Send: l => link.send(l),
   c5Connected: () => !!link.connected,
+  // Test de puissance Bluetooth (c5-extras.js) : niveau moyen reçu par la C5 sur le canal du pilote 1 depuis le dernier appel.
+  c5Level: () => { const r = lvlAcc[1] ? lvlAcc[0] / lvlAcc[1] : null; lvlAcc = [0, 0]; return r; },
   // Android app (1.1.1): records received since the link opened (read-only, for "firmware not responding").
   c5Records: () => link.stats.records,
   // Changement de connexion (USB / Bluetooth) : on ferme proprement le lien actuel.

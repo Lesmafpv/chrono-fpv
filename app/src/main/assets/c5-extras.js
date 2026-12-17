@@ -2328,6 +2328,10 @@
       var m = /bridge ble (\d+) rate (\S+) mtu (\d+) in (\d+) out (\d+) drops (\d+)/.exec(s);
       if (!m) return;
       lk.info = { v: +m[1], rate: m[2], mtu: +m[3], recIn: +m[4], recOut: +m[5], drops: +m[6], at: Date.now() };
+      var t = /txp (-?\d+)( auto)?(?: rssi (-?\d+))?/.exec(s), n = /nerr (\d+)/.exec(s);
+      if (t) { lk.info.txp = +t[1]; lk.info.txpAuto = !!t[2]; lk.info.rssi = t[3] !== undefined ? +t[3] : null; }
+      if (n) lk.info.nerr = +n[1];
+      lk.info.level = hooks.c5Level ? hooks.c5Level() : null;
       if (prefsCat === "hw") linkRender();
     });
   }
@@ -2354,6 +2358,24 @@
     if (b.txFailed) bits.push(b.txFailed + L(" envoi(s) perdu(s)", " send(s) lost"));
     return '<div class="c5x-kv"><span>' + L("Diagnostic", "Diagnostic") + "</span><b" + (b.txFailed ? ' class="warn"' : "") + ">" + bits.join(" · ") + "</b></div>";
   }
+  // Test de puissance Bluetooth (pont v8) : forcer la puissance d'émission de la XIAO pour
+  // mesurer sa gêne sur la C5 et la marge de la liaison. Ne touche ni la mesure ni la détection.
+  function txpTestHtml(i) {
+    var cur = i.txpAuto ? "auto" : (i.txp > 0 ? "+" : "") + i.txp;
+    var opts = { auto: "Auto", "+9": "+9", "-3": "−3", "-12": "−12", "-21": "−21" };   // (« +9 » : garde l'ordre d'affichage)
+    var sel = lk.txpWant && opts[lk.txpWant] ? lk.txpWant : (opts[cur] ? cur : "auto");
+    var dbm = function (v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) + " dBm"; };
+    return '<div style="margin-top:12px"><div class="c5x-kv" style="margin-bottom:6px"><span>' + L("Puissance Bluetooth (test)", "Bluetooth power (test)") + "</span><b>" +
+      dbm(i.txp) + (i.txpAuto ? L(" · auto", " · auto") : L(" · fixée", " · fixed")) + "</b></div>" +
+      seg("c5xTxp", opts, sel) +
+      '<div class="c5x-kvs" style="margin-top:8px">' +
+      '<div class="c5x-kv"><span>' + L("Signal du téléphone reçu", "Phone signal received") + "</span><b>" + (i.rssi !== null && i.rssi !== undefined ? dbm(i.rssi) : "–") + "</b></div>" +
+      '<div class="c5x-kv"><span>' + L("Niveau C5 (pilote 1, moyenne)", "C5 level (pilot 1, average)") + "</span><b>" + (Number.isFinite(i.level) ? i.level.toFixed(1) + " dB" : "–") + "</b></div>" +
+      '<div class="c5x-kv"><span>' + L("Erreurs d'envoi / perdues", "Send errors / lost") + "</span><b" + (i.nerr || i.drops ? ' class="warn"' : "") + ">" + (i.nerr || 0) + " / " + (i.drops || 0) + "</b></div>" +
+      "</div>" +
+      muted(L("Pour le test : drone éteint, compare le niveau de la C5 à +9 puis à −21 (attends 20 s à chaque fois). Ensuite, téléphone à sa place habituelle, descends palier par palier et garde le plus bas où les erreurs restent à 0. Repasse sur Auto à la fin : un redémarrage du boîtier y revient aussi.",
+        "For the test: drone off, compare the C5 level at +9 then at −21 (wait 20 s each time). Then, phone in its usual spot, step down and keep the lowest level where errors stay at 0. Go back to Auto at the end: restarting the box also does."), 6) + "</div>";
+  }
   function linkRender() {
     var el = $("c5xLinkInfo"); if (!el) return;
     var ble = linkKind() === "ble", con = !!(hooks.c5Connected && hooks.c5Connected()), h = "";
@@ -2371,7 +2393,7 @@
         (con && i ? '<div class="c5x-kv"><span>' + L("Mesures transmises", "Readings sent") + "</span><b>" +
           (i.recIn && i.recOut ? (i.recOut >= i.recIn ? L("toutes", "all") : L("1 sur ", "1 in ") + Math.round(i.recIn / i.recOut)) : "–") + " · " + (i.rate === "auto" ? L("débit auto", "auto rate") : i.rate === "all" ? L("toutes", "all") : i.rate + " Hz") +
           (i.drops ? " · " + i.drops + L(" perdues", " lost") : "") + "</b></div>" : "") +
-        "</div>" +
+        "</div>" + (con && i && i.txp !== undefined ? txpTestHtml(i) : "") +
         muted(L("Boîtier 2 cartes alimenté par une batterie : la XIAO ESP32-S3 relie la C5 au téléphone en Bluetooth et envoie l'OSD aux lunettes. Il faut les firmwares « FPVGate C5MK modifié (Bluetooth) » 1.3.1-bp4 sur la C5 et « Pont XIAO S3 (OSD + Bluetooth) » sur la XIAO, et le 4e fil (XIAO D6 → C5 4).",
           "2-board box on a power bank: the XIAO ESP32-S3 links the C5 to the phone over Bluetooth and sends the OSD to the goggles. It needs the “Modified FPVGate C5MK (Bluetooth)” 1.3.1-bp4 firmware on the C5, “XIAO S3 bridge (OSD + Bluetooth)” on the XIAO, and the 4th wire (XIAO D6 → C5 4)."), 8) +
         muted(L("Les mesures sont horodatées par la C5 : le délai du Bluetooth ne décale pas les temps. Pour ménager la liaison, le boîtier regroupe les mesures (jusqu'à 500 par seconde, selon ce que le Bluetooth fait passer) en gardant chaque pic de passage avec son heure exacte. La mise à jour du firmware de la C5 se fait toujours en USB.",
@@ -2379,6 +2401,14 @@
         (box && box.addr ? '<button class="ghost" id="c5xBleForget" style="width:100%;margin-top:10px">' + L("Oublier ce boîtier", "Forget this box") + "</button>" : "");
     }
     el.innerHTML = h;
+    var tp = $("c5xTxp");
+    if (tp) tp.onclick = function (e) {
+      var b = e.target.closest("button"); if (!b || !hooks.c5Send) return;
+      lk.txpWant = b.dataset.v;
+      hooks.c5Send(b.dataset.v === "auto" ? "!txp auto" : "!txp " + b.dataset.v);
+      setTimeout(linkAsk, 400);
+      Array.prototype.forEach.call(tp.children, function (x) { x.className = x === b ? "on" : ""; });
+    };
     var f = $("c5xBleForget");
     if (f) f.onclick = function () {
       if (hooks.c5Connected && hooks.c5Connected() && hooks.c5Disconnect) hooks.c5Disconnect();
@@ -2403,7 +2433,7 @@
   }
   setInterval(function () {   // à chaque connexion en Bluetooth : état du pont
     var con = !!(hooks.c5Connected && hooks.c5Connected());
-    if (con && !lk.wasCon) setTimeout(linkAsk, 2500);
+    if (con && !lk.wasCon) { lk.txpWant = null; setTimeout(linkAsk, 2500); }   // (le pont redémarre en puissance auto)
     if (con && linkKind() === "ble" && prefsCat === "hw" && Date.now() - lk.asked > 5000) linkAsk();
     if (con !== lk.wasCon && prefsCat === "hw") linkRender();
     lk.wasCon = con;
