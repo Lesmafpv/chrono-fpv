@@ -2374,8 +2374,8 @@
         "</div>" +
         muted(L("Boîtier 2 cartes alimenté par une batterie : la XIAO ESP32-S3 relie la C5 au téléphone en Bluetooth et envoie l'OSD aux lunettes. Il faut les firmwares « FPVGate C5MK modifié (Bluetooth) » 1.3.1-bp4 sur la C5 et « Pont XIAO S3 (OSD + Bluetooth) » sur la XIAO, et le 4e fil (XIAO D6 → C5 4).",
           "2-board box on a power bank: the XIAO ESP32-S3 links the C5 to the phone over Bluetooth and sends the OSD to the goggles. It needs the “Modified FPVGate C5MK (Bluetooth)” 1.3.1-bp4 firmware on the C5, “XIAO S3 bridge (OSD + Bluetooth)” on the XIAO, and the 4th wire (XIAO D6 → C5 4)."), 8) +
-        muted(L("Les mesures sont horodatées par la C5 : le délai du Bluetooth ne décale pas les temps. Pour ménager la liaison, le boîtier envoie 100 à 200 mesures par seconde au lieu de 1000, en gardant chaque pic de passage (précision de quelques millisecondes). La mise à jour du firmware de la C5 se fait toujours en USB.",
-          "Readings are timestamped by the C5: the Bluetooth delay doesn't shift the times. To spare the link, the box sends 100 to 200 readings per second instead of 1000, keeping every pass peak (accurate to a few milliseconds). Updating the C5's firmware is still done over USB."), 6) +
+        muted(L("Les mesures sont horodatées par la C5 : le délai du Bluetooth ne décale pas les temps. Pour ménager la liaison, le boîtier regroupe les mesures (jusqu'à 500 par seconde, selon ce que le Bluetooth fait passer) en gardant chaque pic de passage avec son heure exacte. La mise à jour du firmware de la C5 se fait toujours en USB.",
+          "Readings are timestamped by the C5: the Bluetooth delay doesn't shift the times. To spare the link, the box groups the readings (up to 500 per second, depending on what Bluetooth can carry), keeping every pass peak with its exact time. Updating the C5's firmware is still done over USB."), 6) +
         (box && box.addr ? '<button class="ghost" id="c5xBleForget" style="width:100%;margin-top:10px">' + L("Oublier ce boîtier", "Forget this box") + "</button>" : "");
     }
     el.innerHTML = h;
