@@ -21,6 +21,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Coach : 4 onglets au lieu de 6 (Vue d'ensemble, Analyse, Objectifs, Progression). Rien n'a été retiré : le programme
   est avec les objectifs, l'historique des recommandations avec l'analyse.
 - Historique : pour un pilote, sur toutes les pistes, un tableau « Par piste » (record, médiane, régularité).
+- Le nom sous l'icône de l'appli devient « Chrono FPV » (au lieu de « FPVGate Timer »).
 
 **Corrections**
 - Bluetooth : une seule tentative de reconnexion après une coupure ; un envoi sans réponse pouvait bloquer tous les
@@ -28,6 +29,8 @@ Le détail technique est dans `CHANGELOG.md`.
 - Sauvegarde Android de l'appli : elle était abandonnée une fois le module vocal installé (trop volumineux). Le module
   vocal et les firmwares, qui se retéléchargent, ne sont plus sauvegardés.
 - Android 8 à 11 : la recherche Bluetooth explique qu'il faut activer la localisation du téléphone.
+- Appli en anglais : l'en-tête affichait encore « Lap Timer » et le Coach restait en français. Tout est maintenant traduit.
+- Écran du chrono : un nom de pilote long ne se coupe plus en deux.
 
 **À savoir**
 - Le mode Bluetooth **n'a toujours pas été essayé sur le matériel : il reste expérimental** jusqu'aux essais.
@@ -51,6 +54,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Coach: 4 tabs instead of 6 (Overview, Analysis, Goals, Progress). Nothing was removed: the programme is with the goals,
   the recommendation history with the analysis.
 - History: for one pilot, across all tracks, a "By track" table (best, median, consistency).
+- The name under the app icon is now "Chrono FPV" (instead of "FPVGate Timer").
 
 **Fixes**
 - Bluetooth: only one reconnection attempt after a drop; a send without answer could block all the following ones; a
@@ -58,6 +62,8 @@ Le détail technique est dans `CHANGELOG.md`.
 - Android backup of the app: it was dropped once the voice module was installed (too large). The voice module and the
   firmwares, which download again, are no longer backed up.
 - Android 8 to 11: the Bluetooth search explains that the phone's location must be on.
+- App in English: the header still showed "Lap Timer" and the Coach stayed in French. Everything is now translated.
+- Timer screen: a long pilot name no longer wraps onto two lines.
 
 **Good to know**
 - Bluetooth mode **has still not been tried on hardware: it stays experimental** until then.
