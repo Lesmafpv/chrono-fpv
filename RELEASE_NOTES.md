@@ -31,7 +31,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Android 8 à 11 : la recherche Bluetooth explique qu'il faut activer la localisation du téléphone.
 - Appli en anglais : l'en-tête affichait encore « Lap Timer » et le Coach restait en français. Tout est maintenant traduit.
 - Écran du chrono : un nom de pilote long ne se coupe plus en deux.
-- Bluetooth (pont XIAO v6, à reflasher sur la XIAO) : le pont jetait une grande partie des mesures quand la liaison saturait, d'où des passages manqués et du retard. Il lit maintenant la C5 bien plus vite, ne transmet plus en double les mesures d'un même pilote (jusqu'à 4 fois moins de données, la mesure de la C5 ne change pas), adapte son débit à ce que le Bluetooth fait passer en gardant chaque pic de passage, et n'allume son Wi-Fi (OSD des lunettes) que quand l'OSD est utilisé.
+- Bluetooth (pont XIAO v7, à reflasher sur la XIAO) : le pont jetait une grande partie des mesures quand la liaison saturait, d'où des passages manqués et du retard. Il lit maintenant la C5 bien plus vite, ne transmet plus en double les mesures d'un même pilote (jusqu'à 4 fois moins de données, la mesure de la C5 ne change pas), adapte son débit à ce que le Bluetooth fait passer en gardant chaque pic de passage, et n'allume son Wi-Fi (OSD des lunettes) que quand l'OSD est utilisé.
 
 **À savoir**
 - Le mode Bluetooth **n'a toujours pas été essayé sur le matériel : il reste expérimental** jusqu'aux essais.
@@ -65,7 +65,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Android 8 to 11: the Bluetooth search explains that the phone's location must be on.
 - App in English: the header still showed "Lap Timer" and the Coach stayed in French. Everything is now translated.
 - Timer screen: a long pilot name no longer wraps onto two lines.
-- Bluetooth (XIAO bridge v6, reflash the XIAO): the bridge threw away a large share of the readings when the link was saturated, so passes were missed and readings lagged. It now reads the C5 much faster, no longer sends duplicate readings of the same pilot (up to 4 times less data, the C5's measurement is unchanged), follows what Bluetooth can carry while keeping every pass peak, and only turns its Wi-Fi (goggles OSD) on when the OSD is in use.
+- Bluetooth (XIAO bridge v7, reflash the XIAO): the bridge threw away a large share of the readings when the link was saturated, so passes were missed and readings lagged. It now reads the C5 much faster, no longer sends duplicate readings of the same pilot (up to 4 times less data, the C5's measurement is unchanged), follows what Bluetooth can carry while keeping every pass peak, and only turns its Wi-Fi (goggles OSD) on when the OSD is in use.
 
 **Good to know**
 - Bluetooth mode **has still not been tried on hardware: it stays experimental** until then.
