@@ -31,6 +31,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Android 8 à 11 : la recherche Bluetooth explique qu'il faut activer la localisation du téléphone.
 - Appli en anglais : l'en-tête affichait encore « Lap Timer » et le Coach restait en français. Tout est maintenant traduit.
 - Écran du chrono : un nom de pilote long ne se coupe plus en deux.
+- Bluetooth (pont XIAO v2, à reflasher sur la XIAO) : le pont jetait une grande partie des mesures quand la liaison saturait, d'où des passages manqués. Son débit s'adapte maintenant à ce que le Bluetooth fait passer, en gardant chaque pic de passage.
 
 **À savoir**
 - Le mode Bluetooth **n'a toujours pas été essayé sur le matériel : il reste expérimental** jusqu'aux essais.
@@ -64,6 +65,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Android 8 to 11: the Bluetooth search explains that the phone's location must be on.
 - App in English: the header still showed "Lap Timer" and the Coach stayed in French. Everything is now translated.
 - Timer screen: a long pilot name no longer wraps onto two lines.
+- Bluetooth (XIAO bridge v2, reflash the XIAO): the bridge threw away a large share of the readings when the link was saturated, so passes were missed. Its rate now follows what Bluetooth can carry, keeping every pass peak.
 
 **Good to know**
 - Bluetooth mode **has still not been tried on hardware: it stays experimental** until then.
