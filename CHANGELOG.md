@@ -14,6 +14,14 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ## 1.0 RC1 — Release Candidate (versionName `1.0-rc1`, versionCode 43) — non publiée
 
+### Réorganisation de l'interface (18/12/2026, branche `ui-reorg`, non publiée)
+Aucun changement de chronométrage, de détection de passage, de RSSI, de seuils ni de protocole. Éléments **déplacés**, pas dupliqués : identifiants, états et données conservés.
+- **Page Chrono** : les cartes « Session » et « Pilotes » sont fusionnées en « Paramètres de session » (Drone, Gate, Piste, Pilotes). « Mode de session » vient ensuite (la case « Voix » est à sa fin). Sous lui, une section « Calibrer la gate ou utiliser un preset » regroupe le calibrage manuel, la sensibilité (presets, seuils) et le tour minimum, puis le graphique RSSI. « Historique des sessions » reste en fin de page.
+- **Record perso** : la carte n'est plus affichée sur la page Chrono. Elle reste dans le document (masquée) pour que le calcul et les données des records continuent de servir au Coach, à l'historique et aux résultats.
+- **Réglages › Outils de diagnostic** (nouvelle page, depuis le hub ou depuis Matériel et firmware, avec retour à « Matériel et firmware ») : Diagnostic USB, état de la liaison (mesures transmises, MTU, reconnexions), sélecteur de puissance Bluetooth, niveau de la C5, test Wi-Fi OSD. « Matériel et firmware » garde récepteur, antenne, firmware et boîtier.
+- Conseil « Petit circuit et petites gates » supprimé (il n'était affiché qu'à un endroit).
+- Tests : `t51` (absence du conseil), `t52`, `t72`, `t75`, `t76` adaptés ; `t77` ajouté (ordre des sections, Record perso, Historique, Outils de diagnostic, 5 thèmes x 5 tailles). `t8` échoue aussi sans ce changement (id obsolète, script de captures).
+
 Mission « audit, corrections et finalisation en vue de la V1.0 ». Rien de supprimé ; chronométrage, détection des tours,
 RSSI, seuils, UUID, protocole NUS / UART et trames **inchangés**. **Aucun essai sur matériel réel** (C5, XIAO, téléphone).
 

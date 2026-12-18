@@ -368,6 +368,15 @@ body.c5x-home #modeHint { margin: 0 !important; font-size: 13px; }
 #c5xRecord.c5x-hcompact .c5x-rec .big { font-size: 40px; }
 #c5xRecord.c5x-hcompact .c5x-rec svg { height: 40px; }
 #c5xQuick.c5x-hcompact h2 { margin-bottom: 8px; }
+/* 1.1.2 : « Paramètres de session » contient aussi les pilotes ; « Calibrer la gate ou utiliser un preset »
+   regroupe la calibration, la sensibilité et le tour minimum (les blocs déplacés perdent leur cadre de carte). */
+.c5x-hsub { position: relative; }
+#c5xQuick .c5x-hsub { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line2); }
+.c5x-hsub .c5x-hhead .c5x-htx { margin-right: 44px; }
+#c5xHomeDetect { display: grid; gap: 12px; }
+#c5xHomeDetect.c5x-hcompact > h2 { margin: 0; }
+#c5xHomeDetect > .c5x-hsub { padding-bottom: 12px; border-bottom: 1px solid var(--line2); }
+#c5xHomeDetect > .c5x-hsub .c5x-thc { top: 6px; }
 @media (max-width: 380px) {
   .c5x-hfmts { grid-template-columns: 1fr 1fr; }
   .c5x-hfmts button { flex-direction: row; min-height: 48px; }

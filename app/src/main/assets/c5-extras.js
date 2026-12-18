@@ -813,7 +813,7 @@
       return '<div class="c5x-trk"><div class="h"><b>' + esc(r.name) + '</b><span class="muted">' + r.n + " session" + (r.n > 1 ? "s" : "") + "</span></div>" +
         '<div class="c5x-trk-r"><div><span>★ ' + L("Meilleur tour", "Best lap") + "</span><b>" + fmt(r.best) + "</b><i>" + esc(r.bestBy) + "</i></div>" +
         "<div><span>" + L("3 consécutifs", "3 in a row") + "</span><b>" + fmt(r.c3) + "</b><i>" + esc(r.c3By || "–") + "</i></div></div></div>";
-    }).join("") + (keys.length === 1 && !keys[0] ? '<p class="muted" style="margin-top:8px">' + L("Choisis une piste dans la carte Session (écran Chrono) pour séparer les records par tracé.", "Pick a track in the Session card (Timer screen) to keep records per layout.") + "</p>" : "") + "</div>";
+    }).join("") + (keys.length === 1 && !keys[0] ? '<p class="muted" style="margin-top:8px">' + L("Choisis une piste dans « Paramètres de session » (écran Chrono) pour séparer les records par tracé.", "Pick a track in “Session settings” (Timer screen) to keep records per layout.") + "</p>" : "") + "</div>";
   }
 
   // -- Sessions enregistrées --
@@ -2172,8 +2172,6 @@
       : ant.state === "ext" ? L("La C5 utilise l'antenne externe (prise IPEX).", "The C5 is using the external antenna (IPEX socket).")
       : ant.state === "int" ? L("La C5 utilise l'antenne intégrée.", "The C5 is using the built-in antenna.")
       : L("Lecture du réglage de la C5…", "Reading the C5's setting…");
-    var w = $("c5xAntWarn");
-    if (w) w.hidden = prefs.ant !== "ext" || ant.state === "old";
   }
   setInterval(function () {   // à chaque connexion de la C5 : lire (et appliquer) le choix d'antenne
     var con = !!(hooks.c5Connected && hooks.c5Connected());
@@ -2268,7 +2266,7 @@
   }
   window.__c5bleState = function (j) {
     try { lk.ble = JSON.parse(j); lk.bleAt = Date.now(); } catch (e) { return; }
-    try { if (typeof homeRxRender === "function") homeRxRender(); if (prefsCat === "hw") linkRender(); } catch (e) {}
+    try { if (typeof homeRxRender === "function") homeRxRender(); if (linkPage()) linkRender(); } catch (e) {}
   };
   // 1.1.1 : le mode Bluetooth n'est accepté que si la carte XIAO ESP32-S3 du boîtier répond (courte
   // recherche Bluetooth, ~5 s). Sinon la connexion reste en USB et la raison est affichée.
@@ -2333,7 +2331,7 @@
       if (n) lk.info.nerr = +n[1];
       var w = /wifi (\d)/.exec(s); if (w) lk.info.wifi = +w[1];
       lk.info.level = hooks.c5Level ? hooks.c5Level() : null;
-      if (prefsCat === "hw") linkRender();
+      if (linkPage()) linkRender();
     });
   }
   function linkAsk() {
@@ -2392,34 +2390,37 @@
   }
   setInterval(wifiTestTick, 1000);
   function linkRender() {
-    var el = $("c5xLinkInfo"); if (!el) return;
-    var ble = linkKind() === "ble", con = !!(hooks.c5Connected && hooks.c5Connected()), h = "";
+    var el = $("c5xLinkInfo"), dg = $("c5xLinkDiag"); if (!el && !dg) return;
+    var ble = linkKind() === "ble", con = !!(hooks.c5Connected && hooks.c5Connected()), h = "", d = "";
     if (!ble) {
       h = linkStateHtml() + '<div class="c5x-kvs" style="margin-top:8px"><div class="c5x-kv"><span>' + L("État", "Status") + "</span><b" + (con ? ' class="ok"' : "") + ">" +
         (con ? L("C5 connectée en USB", "C5 connected over USB") : L("non connecté", "not connected")) + "</b></div></div>" +
-        (con && hooks.c5LevelBle ? '<div class="c5x-kvs" style="margin-top:8px"><div class="c5x-kv"><span>' + L("Niveau C5 (pilote 1, comme en Bluetooth)", "C5 level (pilot 1, as over Bluetooth)") + "</span><b>" +
+        muted(L("La C5 est branchée au téléphone avec un câble ou un adaptateur USB-C OTG.", "The C5 is plugged into the phone with a USB-C OTG cable or adapter."), 8);
+      d = (con && hooks.c5LevelBle ? '<div class="c5x-kvs" style="margin-top:8px"><div class="c5x-kv"><span>' + L("Niveau C5 (pilote 1, comme en Bluetooth)", "C5 level (pilot 1, as over Bluetooth)") + "</span><b>" +
           (Number.isFinite(lk.usbLevel) ? lk.usbLevel.toFixed(1) + " dB" : "–") + "</b></div></div>" +
           muted(L("Calculé comme le fait le boîtier Bluetooth (plus forte mesure par groupe), pour comparer avec le niveau affiché en Bluetooth au même endroit, drone éteint.",
-            "Computed the way the Bluetooth box does (strongest reading per group), to compare with the level shown over Bluetooth in the same spot, drone off."), 6) : "") +
-        muted(L("La C5 est branchée au téléphone avec un câble ou un adaptateur USB-C OTG.", "The C5 is plugged into the phone with a USB-C OTG cable or adapter."), 8);
+            "Computed the way the Bluetooth box does (strongest reading per group), to compare with the level shown over Bluetooth in the same spot, drone off."), 6) : "");
     } else {
       var box = linkBox(), i = lk.info;
       h = '<div class="c5x-kvs" style="margin-top:8px">' +
         '<div class="c5x-kv"><span>' + L("Boîtier", "Box") + "</span><b>" + (box && box.addr ? esc(box.name || box.addr) : L("aucun (choisis-le avec « Connecter »)", "none (pick it with “Connect”)")) + "</b></div>" +
         '<div class="c5x-kv"><span>' + L("État", "Status") + "</span><b" + (con ? ' class="ok"' : "") + ">" + (con ? L("connecté", "connected") : bleStateWord(bleSt())) + "</b></div>" +
         (con && i ? '<div class="c5x-kv"><span>' + L("Firmware XIAO", "XIAO firmware") + "</span><b>" + L("pont Bluetooth v", "Bluetooth bridge v") + i.v + "</b></div>" : "") +
-        bleDiagRow(bleSt()) +
-        (con && i ? '<div class="c5x-kv"><span>' + L("Mesures transmises", "Readings sent") + "</span><b>" +
-          (i.recIn && i.recOut ? (i.recOut >= i.recIn ? L("toutes", "all") : L("1 sur ", "1 in ") + Math.round(i.recIn / i.recOut)) : "–") + " · " + (i.rate === "auto" ? L("débit auto", "auto rate") : i.rate === "all" ? L("toutes", "all") : i.rate + " Hz") +
-          (i.drops ? " · " + i.drops + L(" perdues", " lost") : "") + "</b></div>" : "") +
-        "</div>" + (con && i && i.txp !== undefined ? txpTestHtml(i) : "") +
+        "</div>" +
         muted(L("Boîtier 2 cartes alimenté par une batterie : la XIAO ESP32-S3 relie la C5 au téléphone en Bluetooth et envoie l'OSD aux lunettes. Il faut les firmwares « FPVGate C5MK modifié (Bluetooth) » 1.3.1-bp4 sur la C5 et « Pont XIAO S3 (OSD + Bluetooth) » sur la XIAO, et le 4e fil (XIAO D6 → C5 4).",
           "2-board box on a power bank: the XIAO ESP32-S3 links the C5 to the phone over Bluetooth and sends the OSD to the goggles. It needs the “Modified FPVGate C5MK (Bluetooth)” 1.3.1-bp4 firmware on the C5, “XIAO S3 bridge (OSD + Bluetooth)” on the XIAO, and the 4th wire (XIAO D6 → C5 4)."), 8) +
         muted(L("Les mesures sont horodatées par la C5 : le délai du Bluetooth ne décale pas les temps. Pour ménager la liaison, le boîtier regroupe les mesures (jusqu'à 500 par seconde, selon ce que le Bluetooth fait passer) en gardant chaque pic de passage avec son heure exacte. La mise à jour du firmware de la C5 se fait toujours en USB.",
           "Readings are timestamped by the C5: the Bluetooth delay doesn't shift the times. To spare the link, the box groups the readings (up to 500 per second, depending on what Bluetooth can carry), keeping every pass peak with its exact time. Updating the C5's firmware is still done over USB."), 6) +
         (box && box.addr ? '<button class="ghost" id="c5xBleForget" style="width:100%;margin-top:10px">' + L("Oublier ce boîtier", "Forget this box") + "</button>" : "");
+      d = '<div class="c5x-kvs" style="margin-top:8px">' + bleDiagRow(bleSt()) +
+        (con && i ? '<div class="c5x-kv"><span>' + L("Mesures transmises", "Readings sent") + "</span><b>" +
+          (i.recIn && i.recOut ? (i.recOut >= i.recIn ? L("toutes", "all") : L("1 sur ", "1 in ") + Math.round(i.recIn / i.recOut)) : "–") + " · " + (i.rate === "auto" ? L("débit auto", "auto rate") : i.rate === "all" ? L("toutes", "all") : i.rate + " Hz") +
+          (i.drops ? " · " + i.drops + L(" perdues", " lost") : "") + "</b></div>" : "") +
+        "</div>" + (con && i && i.txp !== undefined ? txpTestHtml(i) : "");
     }
-    el.innerHTML = h;
+    if (el) el.innerHTML = h;
+    if (dg) dg.innerHTML = '<div class="c5x-kvs"><div class="c5x-kv"><span>' + L("Liaison", "Link") + "</span><b>" + (ble ? "Bluetooth" : L("Câble USB", "USB cable")) + "</b></div></div>" +
+      (d || muted(ble ? L("Connecte le boîtier Bluetooth pour voir ses mesures.", "Connect the Bluetooth box to see its readings.") : L("Connecte le récepteur en USB pour voir le niveau de la C5.", "Connect the receiver over USB to see the C5 level."), 8));
     var tp = $("c5xTxp");
     if (tp) tp.onclick = function (e) {
       var b = e.target.closest("button"); if (!b || !hooks.c5Send) return;
@@ -2455,9 +2456,9 @@
   setInterval(function () {   // à chaque connexion en Bluetooth : état du pont
     var con = !!(hooks.c5Connected && hooks.c5Connected());
     if (con && !lk.wasCon) { lk.txpWant = null; setTimeout(linkAsk, 2500); }   // (le pont redémarre en puissance auto)
-    if (con && linkKind() === "ble" && prefsCat === "hw" && Date.now() - lk.asked > 5000) linkAsk();
-    if (con !== lk.wasCon && prefsCat === "hw") linkRender();
-    if (con && linkKind() !== "ble" && prefsCat === "hw" && hooks.c5LevelBle && Date.now() - (lk.lvlAt || 0) > 5000) {
+    if (con && linkKind() === "ble" && linkPage() && Date.now() - lk.asked > 5000) linkAsk();
+    if (con !== lk.wasCon && linkPage()) linkRender();
+    if (con && linkKind() !== "ble" && linkPage() && hooks.c5LevelBle && Date.now() - (lk.lvlAt || 0) > 5000) {
       lk.lvlAt = Date.now(); lk.usbLevel = hooks.c5LevelBle(); linkRender();
     }
     lk.wasCon = con;
@@ -2473,6 +2474,8 @@
   // calibration, graphique RSSI) sont DÉPLACÉS ici tels quels (mêmes id, mêmes événements) :
   // ils ne sont jamais recréés. Avant chaque rendu, ils sont « garés » dans #c5xPark.
   var prefsCat = null;   // null = page d'accueil des Réglages
+  var diagFrom = null;   // « Outils de diagnostic » ouvert depuis « Matériel et firmware » : le retour y ramène
+  function linkPage() { return prefsCat === "hw" || prefsCat === "diag"; }   // pages qui affichent l'état de la liaison
   var ICONS = {
     timing: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6M19 5l1.5-1.5"/>',
     pilots: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.6 3.3-5.5 6.5-5.5s5.8 1.9 6.5 5.5"/><path d="M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .8 3.2 2.5 3.6 5.2"/>',
@@ -2481,6 +2484,7 @@
     hw: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
     data: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v6.5c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V5.5"/><path d="M4.5 12v6.2c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V12"/>',
     about: '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/>',
+    diag: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
   };
   function catList() {
     return [
@@ -2488,7 +2492,8 @@
       { id: "pilots", t: L("Pilotes et drones", "Pilots and drones"), d: L("Noms, couleurs, canaux vidéo et drone de chaque pilote.", "Names, colours, video channels and each pilot's drone.") },
       { id: "display", t: L("Affichage et voix", "Display and voice"), d: L("Thème, couleurs, langue, annonces vocales et options pendant la course.", "Theme, colours, language, voice announcements and race options.") },
       { id: "osd", t: L("OSD HDZero", "HDZero OSD"), d: L("Le chrono dans les lunettes : bind phrase, position, test et notice de montage.", "The timer in your goggles: bind phrase, position, test and assembly guide.") },
-      { id: "hw", t: L("Matériel et firmware", "Hardware and firmware"), d: L("Récepteur, antenne, diagnostic USB, mise à jour des firmwares et boîtiers à imprimer.", "Receiver, antenna, USB diagnostic, firmware updates and cases to print.") },
+      { id: "hw", t: L("Matériel et firmware", "Hardware and firmware"), d: L("Récepteur, antenne, mise à jour des firmwares et boîtiers à imprimer.", "Receiver, antenna, firmware updates and cases to print.") },
+      { id: "diag", t: L("Outils de diagnostic", "Diagnostic tools"), d: L("Diagnostic USB, liaison Bluetooth, tests de puissance et de Wi-Fi OSD, niveau de la C5.", "USB diagnostic, Bluetooth link, power and OSD Wi-Fi tests, C5 level.") },
       { id: "data", t: L("Sauvegarde et restauration", "Backup and restore"), d: L("Toutes tes données dans un fichier : pour les garder à l'abri ou les retrouver sur un autre téléphone.", "All your data in one file: to keep it safe or move it to another phone.") },
       { id: "about", t: L("À propos et support", "About and support"), d: L("Version, licences, liens, documentation et contact.", "Version, licences, links, documentation and contact.") },
     ];
@@ -2952,7 +2957,7 @@
   // -- page d'accueil --
   var HUB_GROUPS = [
     { t: ["Réglages courants", "Everyday settings"], ids: ["timing", "pilots", "display"] },
-    { t: ["Matériel", "Hardware"], ids: ["osd", "hw"] },
+    { t: ["Matériel", "Hardware"], ids: ["osd", "hw", "diag"] },
     { t: ["Données", "Data"], ids: ["data"] },
     { t: ["Aide et maintenance", "Help and maintenance"], ids: ["about"] },
   ];
@@ -2977,6 +2982,8 @@
   }
   function backToHub() {
     if (!prefsCat) return false;
+    if (prefsCat === "diag" && diagFrom === "hw") { diagFrom = null; openCat("hw"); return true; }
+    diagFrom = null;
     prefsCat = null; renderPrefs(); window.scrollTo(0, 0);
     return true;
   }
@@ -3054,14 +3061,11 @@
         '<p class="muted" style="margin-top:6px">' + L("Boîtier 2 cartes : la C5 (firmware 1.3.1 ou plus récent) relaie l'OSD par un fil vers la XIAO ESP32-S3, qui l'envoie au backpack des lunettes. Le chrono est mis à jour 5 fois par seconde ; à chaque passage, le temps exact s'affiche 3 secondes. Montage et firmwares : onglet « Notice de montage ».", "2-board box: the C5 (firmware 1.3.1 or newer) passes the OSD over a wire to the XIAO ESP32-S3, which sends it to the goggles' backpack. The timer updates 5 times per second; at each pass the exact time shows for 3 seconds. Assembly and firmware: “Assembly guide” tab.") + '</p>')) + '</div>';
       case "hw": return sec(L("Connexion au récepteur", "Receiver connection"), linkSectionHtml()) +
         sec(L("Récepteur connecté", "Connected receiver"), '<div id="c5xRxInfo" class="c5x-kvs"></div>' +
-          '<button id="c5xDiag" style="width:100%;margin-top:12px">Diagnostic USB</button>' +
-          '<p class="muted" style="margin-top:8px">Détection, permission, interfaces et octets reçus. Utile si le récepteur ne se connecte pas.</p>') +
+          '<button class="ghost" id="c5xGoDiag" style="width:100%;margin-top:12px">' + L("Outils de diagnostic", "Diagnostic tools") + ' ›</button>' +
+          muted(L("Diagnostic USB, liaison Bluetooth, tests de puissance et de Wi-Fi OSD.", "USB diagnostic, Bluetooth link, power and OSD Wi-Fi tests."), 8)) +
         sec(L("Antenne de la C5-Zero", "C5-Zero antenna"),
           seg("c5xAnt", { "int": L("Intégrée", "Built-in"), ext: L("Externe (IPEX)", "External (IPEX)") }, prefs.ant === "ext" ? "ext" : "int") +
           '<p class="muted" id="c5xAntStat" style="margin-top:8px"></p>' +
-          '<p id="c5xAntWarn" class="c5x-betanote"' + (prefs.ant === "ext" ? "" : " hidden") + '><b>' + L("💡 Petit circuit et petites gates (type RaceGOW)", "💡 Small track and small gates (RaceGOW type)") + "</b><br>" +
-            L("Laisse la prise IPEX sans antenne et règle la sensibilité sur Moyenne : ça devrait bien fonctionner. Sans antenne, la C5 capte moins loin et ne détecte le drone qu'au passage de la gate. Aucun risque pour la carte : elle ne fait que recevoir, elle ne chauffe donc pas plus sans antenne. Pour un grand circuit, branche une antenne 5,8 GHz sur la prise IPEX-1.",
-              "Leave the IPEX socket without an antenna and set the sensitivity to Medium: it should work well. Without an antenna, the C5 picks up a shorter range and only detects the quad as it goes through the gate. No risk for the board: it only receives, so it doesn't run any hotter without an antenna. For a large track, plug a 5.8 GHz antenna into the IPEX-1 socket.") + '</p>' +
           '<p class="muted" style="margin-top:6px">' + L("Waveshare C5-Zero uniquement, avec FPVGate C5MK 1.3.1 ou plus récent. Le choix est gardé dans la C5.", "Waveshare C5-Zero only, with FPVGate C5MK 1.3.1 or newer. The choice is kept in the C5.") + '</p>') +
         sec("Firmware", '<button class="primary" id="c5xFlashOpen" style="width:100%">' + L("Mettre à jour un firmware", "Update a firmware") + '</button>' +
           '<p class="muted" style="margin-top:8px">' + L("Firmware officiel FPVGate C5MK (toujours la dernière version, téléchargée depuis fpvgate.xyz puis gardée dans le téléphone), firmwares du boîtier 2 cartes ou fichier .bin au choix, écrit dans une carte branchée en USB, sans ordinateur.", "Official FPVGate C5MK firmware (always the latest version, downloaded from fpvgate.xyz then kept on the phone), 2-board box firmware or any .bin file, written to a board plugged in over USB, no computer needed.") + '</p>' +
@@ -3082,6 +3086,10 @@
         sec(L("Boîtiers à imprimer", "Cases to print"), '<p class="muted" style="margin:0">' + L("Fichiers STL pour imprimante 3D, à transférer sur ton PC.", "STL files for a 3D printer, to transfer to your PC.") + '</p>' +
           '<details class="c5x-more"><summary>' + L("Voir les boîtiers (2)", "Show the cases (2)") + "</summary>" +
           boxCard("boitier-waveshare-seule") + boxCard("boitier-2-cartes") + boxHelp() + "</details>");
+      case "diag": return sec("Diagnostic USB", '<button id="c5xDiag" style="width:100%">Diagnostic USB</button>' +
+          '<p class="muted" style="margin-top:8px">Détection, permission, interfaces et octets reçus. Utile si le récepteur ne se connecte pas.</p>') +
+        sec(L("Liaison et niveau de la C5", "Link and C5 level"), '<div id="c5xLinkDiag"></div>' +
+          muted(L("La liaison (USB ou Bluetooth) se choisit dans « Matériel et firmware ».", "The link (USB or Bluetooth) is chosen in “Hardware and firmware”."), 8));
       case "data": return '<div id="c5xBk"></div>';
       case "about": return (window.C5Tuto ? sec(L("Tutoriel guidé", "Guided tour"), '<div id="c5xTutSec">' + C5Tuto.settingsHtml() + "</div>") : "") +
         sec(L("Mises à jour", "Updates"), '<div id="c5xUpd">' + updSectionHtml() + "</div>") +
@@ -3126,8 +3134,8 @@
   }
   function tracksHtml() {
     var ts = tracks();
-    return '<p class="muted" style="margin:0 0 8px">' + L("Donne un nom à chaque tracé (salon, garage, terrain…) et choisis-le dans la carte Session : records et progression se comparent alors à piste égale.",
-        "Name each layout (living room, garage, field…) and pick it in the Session card: best laps and progress are then compared on the same track.") + "</p>" +
+    return '<p class="muted" style="margin:0 0 8px">' + L("Donne un nom à chaque tracé (salon, garage, terrain…) et choisis-le dans « Paramètres de session » : records et progression se comparent alors à piste égale.",
+        "Name each layout (living room, garage, field…) and pick it in “Session settings”: best laps and progress are then compared on the same track.") + "</p>" +
       (ts.length ? '<div class="c5x-list">' + ts.map(function (t) {
         return '<div class="c5x-item"><span>' + esc(t.name) + (t.id === prefs.track ? ' <b class="c5x-on">' + L("actuelle", "current") + "</b>" : "") + '</span><button class="ghost" data-deltrack="' + t.id + '">' + L("Supprimer", "Delete") + "</button></div>";
       }).join("") + "</div>" : '<p class="muted">' + L("Aucune piste enregistrée.", "No saved track.") + "</p>") +
@@ -3185,8 +3193,10 @@
     $("c5xPrefs").classList.toggle("c5x-insub", !!cat);
     if (head) head.innerHTML = cat ? '<span class="c5x-hic">' + icon(cat.id) + "</span>" + cat.t : "Réglages";
     var backB = $("c5xPrefsBack");
-    if (backB) backB.setAttribute("aria-label", cat ? L("Toutes les catégories", "All categories") : "Retour");
+    var toHw = !!cat && cat.id === "diag" && diagFrom === "hw";
+    if (backB) backB.setAttribute("aria-label", toHw ? L("Matériel et firmware", "Hardware and firmware") : cat ? L("Toutes les catégories", "All categories") : "Retour");
     if (!cat) {
+      diagFrom = null;
       $("c5xPrefsBody").innerHTML = hubHtml();
       $("c5xPrefsBody").querySelectorAll("[data-cat]").forEach(function (b) { b.onclick = function () { openCat(b.dataset.cat); }; });
       document.body.classList.remove("c5x-tune");
@@ -3195,7 +3205,7 @@
     var bodyHtml = '<p class="c5x-catdesc">' + cat.d + "</p>";
     if (cat.id === "pilots" || cat.id === "data") bodyHtml += catHtml(cat.id);   // ces pages ont leurs propres cartes
     else bodyHtml += '<div class="card c5x-opts">' + catHtml(cat.id) + "</div>";
-    bodyHtml += '<button class="c5x-hubback" id="c5xPrefsDone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M15 5l-7 7 7 7"/></svg>' + L("Toutes les catégories", "All categories") + "</button>";
+    bodyHtml += '<button class="c5x-hubback" id="c5xPrefsDone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M15 5l-7 7 7 7"/></svg>' + (toHw ? L("Matériel et firmware", "Hardware and firmware") : L("Toutes les catégories", "All categories")) + "</button>";
     $("c5xPrefsBody").innerHTML = bodyHtml;
     $("c5xPrefsDone").onclick = backToHub;
     bindCat(cat.id);
@@ -3268,7 +3278,7 @@
         linkRender();
       };
       rxHook(); rxRender();
-      $("c5xDiag").onclick = function () { if (N && N.showDiag) N.showDiag(); };
+      $("c5xGoDiag").onclick = function () { diagFrom = "hw"; openCat("diag"); };
       $("c5xAnt").onclick = function (e) {
         var b = e.target.closest("button"); if (!b) return;
         prefs.ant = b.dataset.v; prefs.antSet = true; savePrefs();
@@ -3285,6 +3295,9 @@
         if (window.C5Flash) C5Flash.setApiKey(k);
         $("c5xKeyIn").value = ""; keyRender();
       };
+    } else if (id === "diag") {
+      linkRender(); linkAsk();
+      $("c5xDiag").onclick = function () { if (N && N.showDiag) N.showDiag(); };
     } else if (id === "data") {
       bkRender();
     } else if (id === "about") {
@@ -3674,12 +3687,29 @@
     $("c5xHsUsePreset").onclick = function () {   // même effet que décocher « valeurs personnalisées »
       var c = $("chkThresholds"); if (!c || !c.checked) return;
       c.checked = false; c.dispatchEvent(new Event("change"));
-      toast(L("Sensibilité utilisée. Pour revenir aux seuils de la gate : choisis-la dans « Session ».", "Sensitivity in use. To go back to the gate thresholds: pick it in “Session”."), 3500);
+      toast(L("Sensibilité utilisée. Pour revenir aux seuils de la gate : choisis-la dans « Paramètres de session ».", "Sensitivity in use. To go back to the gate thresholds: pick it in “Session settings”."), 3500);
     };
 
-    // Session (drone, gate, piste) et record : gardés, plus bas et plus compacts.
-    var stb = $("btnStart");
-    ["c5xQuick", "c5xRecord"].forEach(function (id) { var el = $(id); if (el && stb) { el.classList.add("c5x-hcompact"); sets.insertBefore(el, stb); } });
+    // Réorganisation de la page Chrono (1.1.2). Les éléments existants sont déplacés tels quels (mêmes identifiants,
+    // mêmes états) : 1) « Paramètres de session » (drone, gate, piste, pilotes), 2) « Mode de session »,
+    // 3) « Calibrer la gate ou utiliser un preset » (calibration, sensibilité, tour minimum), puis Démarrer.
+    var stb = $("btnStart"), qk = $("c5xQuick"), rcd = $("c5xRecord");
+    if (qk && stb) {
+      qk.classList.add("c5x-hcompact");
+      var qh = qk.querySelector("h2"); if (qh) qh.textContent = L("Paramètres de session", "Session settings");
+      pc.classList.remove("card", "c5x-hcard"); pc.classList.add("c5x-hsub");
+      qk.appendChild(pc);
+      sets.insertBefore(qk, opts);
+    }
+    // La carte « Record perso » n'est plus affichée sur cette page : elle reste dans le document (masquée) pour que
+    // l'enregistrement, le calcul et les données des records personnels continuent de fonctionner comme avant.
+    if (rcd) { initHosts(); $("c5xPark").appendChild(rcd); }
+    if ($("c5xHomeVoice")) opts.appendChild($("c5xHomeVoice"));   // la voix suit le mode de session
+    var dc = mk("c5xHomeDetect", "card c5x-hcompact", "<h2>" + L("Calibrer la gate ou utiliser un preset", "Calibrate the gate or use a preset") + "</h2>");
+    cc.classList.remove("card", "c5x-hcard"); cc.classList.add("c5x-hsub");
+    dc.appendChild(cc); dc.appendChild(hs);
+    opts.insertAdjacentElement("afterend", dc);
+    var sgc = $("signalCard"); if (sgc) dc.insertAdjacentElement("afterend", sgc);   // graphique RSSI : à la suite de la détection
     if ($("c5xSetupSum")) $("c5xSetupSum").classList.add("c5x-horig");   // remplacé par les cartes ci-dessus (gardé pour le calcul de l'état)
 
     // Démarrer sans récepteur : on montre où se connecter au lieu d'un message en haut de page.

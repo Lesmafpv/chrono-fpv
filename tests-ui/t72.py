@@ -40,7 +40,11 @@ async def main():
         await E("C5X.openSettings('hw')"); await pg.wait_for_timeout(400)
         await push({"state":"reconnecting","attempt":2,"nextInMs":1000,"mtu":23,"txFailed":2,"txRetried":5,"reconnects":1})
         hw=await E("document.getElementById('c5xLinkInfo').innerText")
-        check("reconnexion (essai 2)" in hw and "MTU 23" in hw and "2 envoi(s) perdu(s)" in hw and "5 envoi(s) répété(s)" in hw and "1 reconnexion" in hw, "Matériel : état détaillé et diagnostic ("+hw.replace(chr(10),' / ')[:200]+")")
+        check("reconnexion (essai 2)" in hw, "Matériel : état de reconnexion ("+hw.replace(chr(10),' / ')[:120]+")")
+        await E("C5X.openSettings('diag')"); await pg.wait_for_timeout(400)
+        await push({"state":"reconnecting","attempt":2,"nextInMs":1000,"mtu":23,"txFailed":2,"txRetried":5,"reconnects":1})
+        hw=await E("document.getElementById('c5xLinkDiag').innerText")
+        check("MTU 23" in hw and "2 envoi(s) perdu(s)" in hw and "5 envoi(s) répété(s)" in hw and "1 reconnexion" in hw, "Outils de diagnostic : état détaillé ("+hw.replace(chr(10),' / ')[:200]+")")
         check(not pg.errs, "aucune erreur JS "+str(pg.errs[:2])); await ctx.close()
         # USB connecté : accueil et Matériel
         ctx,pg=await ctxpage(b, seed('usb')); E=pg.evaluate
@@ -48,6 +52,9 @@ async def main():
         t=await E(ST); check("Connecté" in t and "câble USB" in t, "USB connecté ("+t+")")
         await E("C5X.openSettings('hw')"); await pg.wait_for_timeout(400)
         check("C5 connectée en USB" in await E("document.getElementById('c5xLinkInfo').innerText"), "Matériel : état USB")
+        check(not await E("!!document.getElementById('c5xDiag')") and await E("!!document.getElementById('c5xGoDiag')"), "Matériel : le diagnostic USB a quitté la page, un accès Outils de diagnostic le remplace")
+        await E("C5X.openSettings('diag')"); await pg.wait_for_timeout(400)
+        check(await E("!!document.getElementById('c5xDiag')"), "Outils de diagnostic : le bouton Diagnostic USB est là")
         # Coach : 4 onglets, rien de perdu
         await E("C5X.back && C5X.back()"); await pg.wait_for_timeout(300)
         await E("document.querySelector('#c5xTabs [data-tab=coach]').click()"); await pg.wait_for_timeout(500)

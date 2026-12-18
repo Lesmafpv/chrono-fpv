@@ -18,6 +18,7 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
 | 1.0 bêta 3 | 15/12/2026 | 3e961d3 (main) | accueil, tutoriel, commandes vocales, Bluetooth expérimental | 164 JS, 11 Android, UI : OK | **publiée** (pre-release) | Chrono-FPV-1.0-beta3.apk |
 | 1.0 bêta 4 | 16/12/2026 | 822dc4e (branche beta4) | « Chrono reprendre », tutoriel vocal, firmware 1.3.1-bp4, annonce firmware | 164 JS, 11 Android, UI : OK | **publiée** (pre-release) | Chrono-FPV-1.0-beta4-test.2.apk |
 | 1.0 RC1 | 16/12/2026 | voir ci-dessous (branche rc1) | Bluetooth fiabilisé, état du lien, Coach 4 onglets, historique par piste, sauvegarde Android | 164/164 JS, 16/16 Android, 40/40 UI, lint 0 erreur, firmware C5 OK | non publiée, **matériel non testé** | Chrono-FPV-1.0-rc1-test.apk |
+| 1.0 RC1 + interface | 18/12/2026 | branche ui-reorg (locale) | page Chrono réorganisée, Record perso retiré de la page, page Outils de diagnostic, conseil retiré | 168 JS + Kotlin + lint + UI (t77 …) : OK, t8 déjà en échec avant | à valider | rc1 |
 
 ## 1.0 RC1 — détail des tests
 - Référence avant modifications (bêta 4, mêmes tests) : JS 164/164, Kotlin 11/11, interface 39/39 (t24 à t71).

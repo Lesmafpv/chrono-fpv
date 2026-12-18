@@ -12,6 +12,9 @@ Le détail technique est dans `CHANGELOG.md`.
   pour les démarrages suivants dans Réglages › Affichage et voix › « Au démarrage ».
 
 **Améliorations**
+- Page Chrono réorganisée : « Paramètres de session » (drone, gate, piste, pilotes), puis « Mode de session », puis « Calibrer la gate ou utiliser un preset » (calibrage, sensibilité, tour minimum). La carte « Record perso » n'est plus affichée sur cette page (tes records sont conservés).
+- Réglages : nouvelle page « Outils de diagnostic » (diagnostic USB, liaison, puissance Bluetooth, niveau de la C5, test Wi-Fi OSD), avec un retour vers « Matériel et firmware ».
+- Le conseil « Petit circuit et petites gates » est retiré.
 - Bluetooth plus fiable : reconnexion automatique de plus en plus espacée (jusqu'à 30 minutes) quand le boîtier s'éteint
   ou sort de portée, reprise dès que le Bluetooth du téléphone est réactivé, et bouton « Rechercher le boîtier
   maintenant ». Les commandes envoyées au boîtier sont vérifiées et renvoyées si besoin ; une commande perdue est signalée.

@@ -1831,7 +1831,11 @@ function buildGraphs() {
 function show(id) {
   for (const s of ["scrConnect", "scrSetup", "scrRun", "scrResults"]) $(s).hidden = s !== id;
   $("signalCard").hidden = id !== "scrSetup" && id !== "scrRun";
-  if (!$("signalCard").hidden) $(id).insertBefore($("signalCard"), id === "scrSetup" ? $("setupSettings") : $("btnStop"));
+  if (!$("signalCard").hidden) {
+    const dock = id === "scrSetup" && $("c5xHomeDetect");   // Android app (1.1.2): the graph follows "Calibrer la gate ou utiliser un preset"
+    if (dock) dock.after($("signalCard"));
+    else $(id).insertBefore($("signalCard"), id === "scrSetup" ? $("setupSettings") : $("btnStop"));
+  }
   document.body.classList.toggle("tuning", cfg.customThresholds && cfg.sens !== "auto" && id === "scrSetup");
   window.scrollTo(0, 0);
 }
