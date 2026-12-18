@@ -295,8 +295,16 @@ body.c5x-running .c5x-startbar { display: none; }
 .c5x-hcard { position: relative; overflow: hidden; padding: 12px 14px !important; margin-bottom: 10px;
   border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)) !important;
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, var(--panel)), var(--panel) 65%) !important; }
-.c5x-hcard::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0;
-  background: linear-gradient(var(--accent), var(--accent-2)); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 50%, transparent); }
+/* 1.1.2 : contour lumineux sur les quatre côtés de chaque encart de l'écran Chrono (il n'y avait qu'une bande à gauche).
+   Mêmes couleurs que l'ancienne bande (accent → accent 2) et même halo, trait fin et discret, angles arrondis comme l'encart. */
+:is(.c5x-hcard, #c5xQuick, #setupOptions, #c5xHomeDetect, #signalCard, #scrRun .lane) { position: relative; }
+:is(.c5x-hcard, #c5xQuick, #setupOptions, #c5xHomeDetect, #signalCard) { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 20%, transparent); }
+:is(.c5x-hcard, #c5xQuick, #setupOptions, #c5xHomeDetect, #signalCard, #scrRun .lane)::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; opacity: .7;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+html[data-theme=soleil] :is(.c5x-hcard, #c5xQuick, #setupOptions, #c5xHomeDetect, #signalCard) { box-shadow: none; }
 .c5x-hhead { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 !important; margin: 0;
   background: transparent !important; border: 0 !important; box-shadow: none !important; color: var(--text); text-align: left; text-transform: none !important; letter-spacing: 0 !important; }
 .c5x-hring { flex: none; width: 44px; height: 44px; border-radius: 50% !important; display: grid; place-items: center; color: var(--accent);
@@ -504,3 +512,25 @@ body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 
 /* 1.0 RC : nom du pilote jamais coupé (« Lé / a ») quand l'état à droite est long (« En attente du premier passage »). */
 .lane .name { flex: none; white-space: nowrap; }
 .lane .lapno { min-width: 0; text-align: right; }
+
+/* 1.1.2 : pilotes de « Paramètres de session » (liste, sélection, suppression confirmée) et ligne « Tour minimum » */
+.c5x-hplist { display: grid; gap: 8px; margin-top: 10px; }
+.c5x-hplist:empty { display: none; }
+.c5x-hpr { display: flex; align-items: center; gap: 8px; min-width: 0; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel2); }
+.c5x-hpr.on { border-color: var(--accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.c5x-hpsel { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px !important; margin: 0;
+  background: transparent !important; border: 0 !important; box-shadow: none !important; color: var(--text); text-align: left; text-transform: none !important; letter-spacing: 0 !important; }
+.c5x-hpsel i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.c5x-hpn { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.c5x-hpc { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.c5x-hpdel { flex: none; width: 44px; min-height: 44px; padding: 0 !important; margin: 0; display: grid; place-items: center; color: var(--muted);
+  background: transparent !important; border: 0 !important; border-left: 1px solid var(--line2) !important; border-radius: 0 12px 12px 0 !important; box-shadow: none !important; }
+.c5x-hpdel:active, .c5x-hpdel:hover { color: var(--bad); }
+.c5x-hpr.conf { flex-wrap: wrap; justify-content: space-between; padding: 10px 12px; border-color: color-mix(in srgb, var(--bad) 55%, var(--line2)); }
+.c5x-hpt { display: flex; align-items: flex-start; gap: 8px; min-width: 0; flex: 1 1 160px; }
+.c5x-hpt i { width: 10px; height: 10px; border-radius: 50%; flex: none; margin-top: 6px; }
+.c5x-hpt small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.c5x-hpb { display: flex; gap: 8px; flex: 0 0 auto; margin-left: auto; }
+.c5x-hpb button { min-height: 44px; padding: 0 14px; margin: 0; }
+.c5x-danger { background: var(--bad) !important; color: #fff !important; border-color: var(--bad) !important; font-weight: 700; }
+#c5xHomeMinRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; position: relative; }

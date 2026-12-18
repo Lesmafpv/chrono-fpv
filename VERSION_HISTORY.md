@@ -51,3 +51,6 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
 - Renommée **1.0 bêta 3** pour la publication (15/12/2026) : `versionName` `1.0-beta3`, versionCode 41, tag prévu
   `v1.0-beta3`. Les lignes « 1.1 bêta » et « 1.1.1 bêta » du tableau sont des étapes internes non publiées de cette version.
 - APK : `Chrono-FPV-1.0-beta3.apk`, signé (SHA-256 du certificat `36:31:5D:…:FF:A2`), versionCode 41.
+- Série 1.1.2 (interface), 2e lot, 18/12/2026, branche `ui-reorg`, non publiée : contour complet des cartes Chrono, gates par défaut « Gate N »,
+  calibration avec messages visibles, retour vers le Chrono, pilotes (liste/sélection/suppression confirmée), tour minimum dans « Paramètres de session ».
+  Tests : 177 JS, Kotlin, lint 0 erreur, UI complète OK (t79 ajouté ; t8 en échec avant et après). Essais physiques : aucun.

@@ -317,7 +317,7 @@
     var q = function (s) { return document.querySelector(s); };
     addHelp(q("#c5xHomeMode > .c5x-hlbl"), "mode"); addHelp(q("#c5xHmFmtBox > .c5x-hlbl"), "format");
     addHelp(q("#c5xHsPreset > .c5x-hlbl"), "sens"); addHelp(q("#c5xHsGate > .c5x-hlbl"), "gate");
-    addHelp(q("#c5xHomeSensBox .c5x-hrow > .c5x-hlbl"), "minlap");
+    addHelp(q("#c5xHomeMinRow > .c5x-hlbl"), "minlap");
     addHelp(q("#lapsBox > h2"), "laps"); addHelp(q("#timeBox > h2"), "laps");
     addHelp(q("#c5xHistory > .c5x-top h1"), "history");
   }

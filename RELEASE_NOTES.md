@@ -7,6 +7,13 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
 
+**Nouveau (interface, version de test, non volée)**
+- Contour lumineux complet autour de toutes les cartes de la page Chrono.
+- Pilotes : liste, sélection et suppression (avec confirmation) directement sur la page Chrono ; l'historique est conservé.
+- « Tour minimum » est maintenant dans « Paramètres de session ».
+- Calibrer une gate : messages clairs si impossible ; chaque calibration propose un nom « Gate N » pour apparaître dans la liste.
+- Le retour depuis une option ouverte depuis le Chrono revient au Chrono.
+
 **Nouveau**
 - Animation d'ouverture de 3 secondes au lancement de l'appli, avec son (ta musique baisse le temps de l'animation). Elle peut se désactiver
   pour les démarrages suivants dans Réglages › Affichage et voix › « Au démarrage ».

@@ -46,9 +46,9 @@ async def main():
         # ---- 2. commandes de l'accueil, récepteur connecté
         ctx,pg=await page(b,{"theme":"competition"}); E=pg.evaluate
         await pg.wait_for_timeout(800)
-        n0=await E("document.querySelectorAll('#c5xHpChips .c5x-hchip').length")
+        n0=await E("document.querySelectorAll('#c5xHpChips .c5x-hpr').length")
         await E("document.getElementById('c5xHpAdd').click()"); await pg.wait_for_timeout(300)
-        n1=await E("document.querySelectorAll('#c5xHpChips .c5x-hchip').length")
+        n1=await E("document.querySelectorAll('#c5xHpChips .c5x-hpr').length")
         check(n1==n0+1 and await E(CFG+".pilots.length")==n0+1,f"ajouter un pilote : {n0} -> {n1}")
         for _ in range(4): await E("document.getElementById('c5xHpAdd').click()"); await pg.wait_for_timeout(150)
         check(await E(CFG+".pilots.length")==4 and await E("document.getElementById('c5xHpAdd').hidden"),"4 pilotes max : bouton Ajouter masqué")

@@ -14,6 +14,16 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ## 1.0 RC1 — Release Candidate (versionName `1.0-rc1`, versionCode 43) — non publiée
 
+### Amélioration de l'interface et des fonctions (18/12/2026, branche `ui-reorg`, non publiée)
+Aucun changement de chronométrage, de détection, de RSSI, de seuils ni de protocole. Aucun test en vol ni sur matériel réel.
+- **Contour lumineux** : le liseré gauche est remplacé par un contour complet (4 côtés, coins réguliers) sur toutes les cartes de la page Chrono (cartes d'accueil, Paramètres de session, Récepteur, signal, couloirs de séance). Couleurs et halo conservés ; halo retiré au thème « soleil ».
+- **Gates** : une gate n'était enregistrée que si on tapait un nom en fin de calibration, d'où la liste vide. Un nom par défaut « Gate N » est maintenant proposé (jamais un nom déjà pris) ; effacer le nom = ne pas enregistrer. Le menu indique « Aucune gate enregistrée » ou « seuils personnalisés » au lieu de rester muet.
+- **Calibrer une gate** : `openCalib()` échouait en silence (récepteur non connecté, séance en cours, recherche en cours). La procédure existante est conservée ; tous les points d'entrée donnent maintenant un message visible (`calibrateGo`, `C5X.say`).
+- **Navigation** : tout écran ouvert depuis le Chrono (Pilotes, Récepteur, Drone, Piste, calibration…) ramène au Chrono avec la flèche et le bouton du bas ; la navigation interne des Réglages est inchangée.
+- **Pilotes** : liste sur la page Chrono (ajout, sélection, suppression). Suppression avec icône dédiée, confirmation (annulation auto après 8 s), impossible pour le dernier pilote ou en séance. Le pilote est retiré de la séance seulement : historique et records conservés. Le drone affiché suit le pilote sélectionné. Suppression depuis Réglages › Pilotes : inchangée (sans confirmation).
+- **Tour minimum** : déplacé dans « Paramètres de session » (même comportement, même valeur enregistrée) ; retiré de Réglages › Chronométrage (note de renvoi).
+- Tests : `t79` ajouté ; `t56`, `t59`, `t77` adaptés. 177 JS, Kotlin, lint 0 erreur, suite UI complète OK (sauf `t8`, déjà en échec avant).
+
 ### Réorganisation de l'interface (18/12/2026, branche `ui-reorg`, non publiée)
 
 ### Détecteur « Pic lissé » en option, bêta (18/12/2026, branche `ui-reorg`, non publiée)

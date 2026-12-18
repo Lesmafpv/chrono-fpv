@@ -180,7 +180,7 @@ async def main():
         check("Premier à N tours" in await E("document.getElementById('c5xTHelp').innerText"),"13. ⓘ Formats de course")
         await E("C5X.back()"); await pg.wait_for_timeout(100)
         await E("C5X.openSettings('timing')"); await pg.wait_for_timeout(400)
-        check(await E("document.querySelectorAll('#c5xPrefsBody .c5x-thelp').length")>=3,"13. ⓘ dans Réglages › Chronométrage (sensibilité, tour min, calibration)")
+        check(await E("document.querySelectorAll('#c5xPrefsBody .c5x-thelp').length")>=2,"13. ⓘ dans Réglages › Chronométrage (sensibilité, calibration ; tour min déplacé)")
         await E("document.querySelector('#c5xPrefsBody .c5x-thelp[data-help=calib]').click()"); await pg.wait_for_timeout(200)
         check(await E("!!document.getElementById('c5xTHelp')"),"   aide de la calibration depuis le menu Calibration")
         await E("C5X.back(); C5X.back(); C5X.back()"); await pg.wait_for_timeout(200)

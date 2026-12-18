@@ -345,7 +345,9 @@
   function gateName(id) { var x = gates().filter(function (g) { return g.id === id; })[0]; return x ? x.name : ""; }
   function nb1(v) { return window.C5LANG === "en" ? v.toFixed(1) : v.toFixed(1).replace(".", ","); }
 
-  // Carte « Session » (écran Chrono) : drone du pilote 1 et modèle de gate.
+  // Pilote sélectionné dans « Paramètres de session » : c'est son drone que le sélecteur « Drone » montre et change.
+  var selPilot = 0, delPilot = -1, delTimer = null;
+  // Carte « Paramètres de session » (écran Chrono) : drone du pilote sélectionné, gate et piste.
   function syncQuick() {
     var dSel = $("c5xQDrone"), gSel = $("c5xQGate"), tSel = $("c5xQTrack");
     if (!dSel || !hooks.quick) return;
@@ -356,14 +358,19 @@
         ts.map(function (t) { return '<option value="' + t.id + '"' + (t.id === prefs.track ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") +
         '<option value="__manage">' + L("+ Ajouter / gérer les pistes…", "+ Add / manage tracks…") + "</option>";
     }
-    var st = hooks.quick(), en = window.C5LANG === "en", gs = gates();
-    $("c5xQDroneLbl").textContent = st.pilots.length > 1 ? (en ? st.pilots[0] + "'s drone" : "Drone de " + st.pilots[0]) : "Drone";
+    if (selPilot > (summary() || { pilots: [0] }).pilots.length - 1) selPilot = 0;
+    var st = hooks.quick(selPilot), en = window.C5LANG === "en", gs = gates();
+    $("c5xQDroneLbl").textContent = st.pilots.length > 1 ? (en ? st.pilots[selPilot] + "'s drone" : "Drone de " + st.pilots[selPilot]) : "Drone";
     if (document.activeElement !== dSel) dSel.innerHTML = droneOptions(st.drone);
     if (document.activeElement !== gSel) {
+      var sm = summary(), th0 = sm && sm.thresholds && sm.thresholds[0];
+      var curLbl = sm && sm.custom && sm.sens !== "auto" && th0 && !st.gate
+        ? (en ? "— custom thresholds (" : "— seuils personnalisés (") + nb1(th0.enterDb) + " / " + nb1(th0.exitDb) + " dB) —"
+        : (en ? "— current setting —" : "— réglage actuel —");
       gSel.innerHTML = (gs.length
-        ? '<option value="">' + (en ? "— current setting —" : "— réglage actuel —") + "</option>" +
+        ? '<option value="">' + curLbl + "</option>" +
           gs.map(function (g) { return '<option value="' + g.id + '"' + (g.id === st.gate ? " selected" : "") + ">" + esc(g.name) + " (" + nb1(g.enter) + " / " + nb1(g.exit) + " dB)</option>"; }).join("")
-        : '<option value="">' + (en ? "No saved gate" : "Aucune gate enregistrée") + "</option>") +
+        : '<option value="">' + (sm && sm.custom && sm.sens !== "auto" && th0 && !st.gate ? curLbl + (en ? " · no saved gate" : " · aucune gate enregistrée") : (en ? "No saved gate" : "Aucune gate enregistrée")) + "</option>") +
         '<option value="__calib">' + (en ? "+ Calibrate a gate…" : "+ Calibrer une gate…") + "</option>";
     }
   }
@@ -2974,7 +2981,11 @@
         '<i class="st">' + esc(catStatus(c.id)) + '</i></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>';
     }).join("") + "</div>";
   }
+  // 1.1.2 : une option ouverte depuis l'écran Chrono (récepteur, pilotes, pistes, drones…) ramène au Chrono avec
+  // la flèche retour ou le bouton du bas ; ouverte depuis l'onglet Réglages, elle ramène à la liste des catégories.
+  var fromHome = false;
   function openCat(id, focus) {
+    if ($("c5xPrefs").hidden) fromHome = !!id;   // ouverte de l'extérieur (écran Chrono) : le retour y revient
     prefsCat = id;
     if ($("c5xPrefs").hidden) openPanel("c5xPrefs"); else renderPrefs();
     window.scrollTo(0, 0);
@@ -2984,6 +2995,7 @@
     if (!prefsCat) return false;
     if (prefsCat === "diag" && diagFrom === "hw") { diagFrom = null; openCat("hw"); return true; }
     diagFrom = null;
+    if (fromHome) { fromHome = false; closePanels(); return true; }   // retour à l'écran Chrono
     prefsCat = null; renderPrefs(); window.scrollTo(0, 0);
     return true;
   }
@@ -2996,7 +3008,7 @@
   function catHtml(id) {
     switch (id) {
       case "timing": return sec(L("Sensibilité de détection", "Detection sensitivity"), '<div id="c5xSlotSens"></div>') +
-        sec(L("Temps de tour minimum", "Minimum lap time"), '<div id="c5xSlotMinLap"></div>') +
+        muted(L("Le temps de tour minimum se règle dans « Paramètres de session », sur l'écran Chrono.", "The minimum lap time is set in “Session settings” on the Chrono screen."), 0) +
         sec(L("Calibration de la gate", "Gate calibration"),
           muted(L("L'assistant mesure le signal de ton drone à 2 m de la gate, dans les 4 coins, au centre et à côté, puis règle l'entrée et la sortie. Branche le récepteur et allume le drone avant.",
             "The assistant measures your quad's signal 2 m from the gate, in the 4 corners, in the centre and beside it, then sets entry and exit. Plug in the receiver and power the quad first."), 0) +
@@ -3194,9 +3206,10 @@
     if (head) head.innerHTML = cat ? '<span class="c5x-hic">' + icon(cat.id) + "</span>" + cat.t : "Réglages";
     var backB = $("c5xPrefsBack");
     var toHw = !!cat && cat.id === "diag" && diagFrom === "hw";
-    if (backB) backB.setAttribute("aria-label", toHw ? L("Matériel et firmware", "Hardware and firmware") : cat ? L("Toutes les catégories", "All categories") : "Retour");
+    var toHome = !!cat && !toHw && fromHome;
+    if (backB) backB.setAttribute("aria-label", toHw ? L("Matériel et firmware", "Hardware and firmware") : toHome ? L("Retour au Chrono", "Back to Chrono") : cat ? L("Toutes les catégories", "All categories") : "Retour");
     if (!cat) {
-      diagFrom = null;
+      diagFrom = null; fromHome = false;
       $("c5xPrefsBody").innerHTML = hubHtml();
       $("c5xPrefsBody").querySelectorAll("[data-cat]").forEach(function (b) { b.onclick = function () { openCat(b.dataset.cat); }; });
       document.body.classList.remove("c5x-tune");
@@ -3205,14 +3218,14 @@
     var bodyHtml = '<p class="c5x-catdesc">' + cat.d + "</p>";
     if (cat.id === "pilots" || cat.id === "data") bodyHtml += catHtml(cat.id);   // ces pages ont leurs propres cartes
     else bodyHtml += '<div class="card c5x-opts">' + catHtml(cat.id) + "</div>";
-    bodyHtml += '<button class="c5x-hubback" id="c5xPrefsDone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M15 5l-7 7 7 7"/></svg>' + (toHw ? L("Matériel et firmware", "Hardware and firmware") : L("Toutes les catégories", "All categories")) + "</button>";
+    bodyHtml += '<button class="c5x-hubback" id="c5xPrefsDone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M15 5l-7 7 7 7"/></svg>' + (toHw ? L("Matériel et firmware", "Hardware and firmware") : toHome ? L("Retour au Chrono", "Back to Chrono") : L("Toutes les catégories", "All categories")) + "</button>";
     $("c5xPrefsBody").innerHTML = bodyHtml;
     $("c5xPrefsDone").onclick = backToHub;
     bindCat(cat.id);
   }
   function bindCat(id) {
     if (id === "timing") {
-      place("c5xSlotSens", "sens"); place("c5xSlotMinLap", "minlap"); place("c5xSlotCalib", "calib");
+      place("c5xSlotSens", "sens"); place("c5xSlotCalib", "calib");
       signalHere("c5xSlotSignal");
       if (hooks.refresh) try { hooks.refresh(); } catch (e) {}
       thrRender();
@@ -3418,7 +3431,7 @@
     tabs.onclick = function (e) {
       var b = e.target.closest("button"); if (!b) return;
       if (b.dataset.tab === "chrono") closePanels();
-      else { if (b.dataset.tab === "prefs") prefsCat = null; openPanel(b.dataset.tab === "hist" ? "c5xHistory" : b.dataset.tab === "coach" ? "c5xCoach" : "c5xPrefs"); }
+      else { if (b.dataset.tab === "prefs") { prefsCat = null; fromHome = false; } openPanel(b.dataset.tab === "hist" ? "c5xHistory" : b.dataset.tab === "coach" ? "c5xCoach" : "c5xPrefs"); }
     };
 
     // Pied de page : seulement la mention de l'auteur et de la licence (pas de liens externes).
@@ -3456,7 +3469,7 @@
     setTimeout(restoredNotice, 400);
     if (prefs.reopenCat) {   // après un changement de langue : revenir sur « Affichage et voix »
       var rc0 = prefs.reopenCat; delete prefs.reopenCat; savePrefs();
-      setTimeout(function () { openCat(rc0); }, 0);
+      setTimeout(function () { openCat(rc0); fromHome = false; }, 0);   // changement de langue : on revient dans Réglages
     }
     $("c5xHistBack").onclick = function () { closePanels(); };
 
@@ -3522,7 +3535,7 @@
       $("c5xQDrone").onchange = function () {
         var v = this.value;
         if (v === "__manage") { syncQuick(); openDrones(); return; }
-        if (hooks.setDrone) hooks.setDrone(v);
+        if (hooks.setDrone) hooks.setDrone(v, selPilot);
         renderRecord();
       };
       $("c5xQTrack").onchange = function () {
@@ -3534,7 +3547,7 @@
       $("c5xQGate").onchange = function () {
         var v = this.value;
         this.blur();
-        if (v === "__calib") { syncQuick(); if (hooks.calibrate) hooks.calibrate(); return; }
+        if (v === "__calib") { syncQuick(); calibrateGo(); return; }
         if (v && hooks.applyGate) hooks.applyGate(v);
         syncQuick();
       };
@@ -3627,19 +3640,38 @@
     // C. Pilotes
     var pc = mk("c5xHomePilots", "card c5x-hcard",
       '<button class="c5x-hhead" id="c5xHpHead"><span class="c5x-hring">' + icon("pilots") + '</span><span class="c5x-htx"><b>' + L("Pilotes", "Pilots") + '</b><span id="c5xHpSub"></span></span>' + hicon("chev", "c5x-hchev") + "</button>" +
-      '<div class="c5x-hchips" id="c5xHpChips"></div><button class="ghost c5x-hadd" id="c5xHpAdd">' + hicon("plus") + "<span>" + L("Ajouter un pilote", "Add a pilot") + "</span></button>");
+      '<div class="c5x-hplist" id="c5xHpChips"></div><button class="ghost c5x-hadd" id="c5xHpAdd">' + hicon("plus") + "<span>" + L("Ajouter un pilote", "Add a pilot") + "</span></button>");
     setup.insertBefore(pc, first);
     $("c5xHpHead").onclick = function () { openCat("pilots"); };
-    $("c5xHpAdd").onclick = function () { var b = $("btnAddPilot"); if (b && !b.hidden) b.click(); homeRender(); };
+    $("c5xHpAdd").onclick = function () {
+      var b = $("btnAddPilot"), n0 = (summary() || { pilots: [] }).pilots.length;
+      if (b && !b.hidden) b.click();
+      var s1 = summary(); if (s1 && s1.pilots.length > n0) selPilot = s1.pilots.length - 1;   // le nouveau pilote est sélectionné
+      delPilot = -1; homeRender(); syncQuick();
+    };
+    // Sélection, suppression (avec confirmation) : un seul écouteur pour toute la liste.
+    $("c5xHpChips").onclick = function (e) {
+      var t = e.target.closest("button"); if (!t) return;
+      var d = t.dataset, n = (summary() || { pilots: [] }).pilots.length;
+      if (d.psel !== undefined) { selPilot = +d.psel; delPilot = -1; }
+      else if (d.pdel !== undefined) { delPilot = +d.pdel; clearTimeout(delTimer); delTimer = setTimeout(function () { delPilot = -1; homeRender(); }, 8000); }
+      else if (d.pcancel !== undefined) { delPilot = -1; }
+      else if (d.pconfirm !== undefined) {
+        var i = +d.pconfirm, nm = ((summary() || { pilots: [] }).pilots[i] || {}).name || "";
+        delPilot = -1; clearTimeout(delTimer);
+        if (n > 1 && hooks.removePilot && hooks.removePilot(i)) {
+          if (selPilot > i || selPilot >= n - 1) selPilot = Math.max(0, selPilot - 1);
+          toast(L("Pilote « " + nm + " » supprimé. Son historique est conservé.", "Pilot “" + nm + "” deleted. Their history is kept."), 3000);
+        }
+      }
+      homeRender(); syncQuick();
+    };
 
     // D. Calibration de la gate
     var cc = mk("c5xHomeCalib", "card c5x-hcard",
       '<button class="c5x-hhead" id="c5xHcHead"><span class="c5x-hring">' + hicon("calib") + '</span><span class="c5x-htx"><b>' + L("Calibrer la gate", "Calibrate the gate") + '</b><span id="c5xHcSub"></span></span>' + hicon("chev", "c5x-hchev") + "</button>");
     setup.insertBefore(cc, first);
-    $("c5xHcHead").onclick = function () {
-      if (!homeCon() || rx.nofw) { homeNeedRx(); return; }
-      if (hooks.calibrate) hooks.calibrate();
-    };
+    $("c5xHcHead").onclick = calibrateGo;
 
     // E/F. Mode de session et format de course : pilotent les boutons d'origine (#segMode).
     var origMode = $("segMode").closest("#setupOptions > div");
@@ -3681,7 +3713,6 @@
         '<p class="muted" style="margin:0;font-size:13px">' + L("La sensibilité ne s'applique pas : ce sont les seuils mesurés pour cette gate qui détectent les passages.",
           "Sensitivity doesn't apply: the thresholds measured for this gate detect the passes.") + "</p>" +
         '<button class="ghost" id="c5xHsUsePreset">' + L("Utiliser une sensibilité à la place", "Use a sensitivity instead") + "</button></div>" +
-      '<div class="c5x-hrow"><div class="c5x-hlbl">' + hicon("minlap") + L("Tour minimum (s)", "Minimum lap (s)") + '</div><div id="c5xHomeMinLap"></div></div>' +
       '<div id="c5xHomeVoice"></div>');
     lt.insertAdjacentElement("afterend", hs);
     $("c5xHsUsePreset").onclick = function () {   // même effet que décocher « valeurs personnalisées »
@@ -3697,6 +3728,10 @@
     if (qk && stb) {
       qk.classList.add("c5x-hcompact");
       var qh = qk.querySelector("h2"); if (qh) qh.textContent = L("Paramètres de session", "Session settings");
+      // Tour minimum : même élément d'origine (mêmes boutons, même valeur enregistrée), rangé avec les conditions de la session.
+      var mr = mk("c5xHomeMinRow", "c5x-hsub c5x-hrow",
+        '<div class="c5x-hlbl">' + hicon("minlap") + L("Tour minimum (s)", "Minimum lap (s)") + '</div><div id="c5xHomeMinLap"></div>');
+      qk.appendChild(mr);
       pc.classList.remove("card", "c5x-hcard"); pc.classList.add("c5x-hsub");
       qk.appendChild(pc);
       sets.insertBefore(qk, opts);
@@ -3726,6 +3761,15 @@
     park();   // sensibilité, tour minimum et voix : à leur place sur l'accueil
     homeRender();
     setInterval(homeLive, 1000);
+  }
+  // Calibration de la gate : même chemin depuis la liste « Gate » et depuis « Calibrer la gate ». Jamais silencieux :
+  // si elle ne peut pas démarrer, un message dit pourquoi (récepteur absent ou sans firmware, séance en cours, recherche du drone).
+  function calibrateGo() {
+    if (!homeCon() || rx.nofw) { homeNeedRx(); return; }
+    var why = hooks.calibBlock ? hooks.calibBlock() : null;
+    if (why === "run") { toast(L("Arrête la séance en cours avant de calibrer la gate.", "Stop the running session before calibrating the gate."), 3200); return; }
+    if (why === "scan") { toast(L("Recherche du drone en cours : attends la fin, puis recommence.", "Finding your quad: wait for it to finish, then try again."), 3200); return; }
+    if (hooks.calibrate) hooks.calibrate();
   }
   function homeNeedRx() {
     var c = $("c5xRxCard"); if (!c) return;
@@ -3808,8 +3852,23 @@
     var s = summary(); if (!s) return;
     // Pilotes
     var cols = colors || ["#3987e5", "#d95926", "#199e70", "#c98500"];
+    var multi = s.pilots.length > 1;
+    if (selPilot > s.pilots.length - 1) selPilot = Math.max(0, s.pilots.length - 1);
+    if (delPilot > s.pilots.length - 1) delPilot = -1;
+    var trash = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
     var chips = s.pilots.map(function (p, i) {
-      return '<span class="c5x-hchip c5x-hpil"><i style="background:' + esc(i === 0 ? pilotOneColor() : cols[i] || cols[0]) + '"></i>' + esc(p.name) + " · " + esc(p.ch) + "</span>";
+      var dot = '<i style="background:' + esc(i === 0 ? pilotOneColor() : cols[i] || cols[0]) + '"></i>';
+      if (delPilot === i) {
+        return '<div class="c5x-hpr conf" role="alertdialog" aria-label="' + L("Confirmer la suppression", "Confirm deletion") + '">' +
+          '<span class="c5x-hpt">' + dot + "<span>" + L("Supprimer ", "Delete ") + "<b>" + esc(p.name) + "</b> ?<small>" +
+          L("Son historique et ses records sont conservés.", "Their history and records are kept.") + "</small></span></span>" +
+          '<span class="c5x-hpb"><button class="ghost" data-pcancel="' + i + '">' + L("Annuler", "Cancel") + '</button>' +
+          '<button class="c5x-danger" data-pconfirm="' + i + '">' + L("Supprimer", "Delete") + "</button></span></div>";
+      }
+      return '<div class="c5x-hpr' + (multi && i === selPilot ? " on" : "") + '">' +
+        '<button class="c5x-hpsel" data-psel="' + i + '"' + (multi ? ' aria-pressed="' + (i === selPilot) + '"' : "") + ">" + dot +
+        '<span class="c5x-hpn">' + esc(p.name) + '</span><span class="c5x-hpc">' + esc(p.ch) + "</span></button>" +
+        (multi ? '<button class="ghost c5x-hpdel" data-pdel="' + i + '" aria-label="' + L("Supprimer le pilote ", "Delete pilot ") + esc(p.name) + '" title="' + L("Supprimer", "Delete") + '">' + trash + "</button>" : "") + "</div>";
     }).join("");
     if ($("c5xHpChips").innerHTML !== chips) $("c5xHpChips").innerHTML = chips;
     $("c5xHpSub").textContent = s.pilots.length + " / 4 · " + L("volent ensemble, chacun sur son canal", "flying together, each on their channel");
@@ -3932,6 +3991,12 @@
     yawDemo: { html: yawHtml, start: yawStart, live: yawLive },
     useColors: function (arr) { colors = arr; arr[0] = pilotOneColor(); },
     hooks: function (h) { hooks = h || {}; },
+    say: function (t, ms) { toast(t, ms || 3000); },   // message visible (utilisé quand la calibration ne peut pas démarrer)
+    nextGateName: function () {   // nom proposé à la fin d'une calibration : « Gate 1 », « Gate 2 »… (jamais un nom déjà pris)
+      var used = {}; gates().forEach(function (g) { used[g.name.trim().toLowerCase()] = 1; });
+      var n = gates().length + 1; while (used["gate " + n]) n++;
+      return "Gate " + n;
+    },
     algoState: function () { return hooks.algoState ? hooks.algoState() : null; },   // lecture seule (tests)
     sessionEnded: sessionEnded,
     droneOptions: droneOptions, droneName: droneName, openDrones: openDrones,

@@ -1727,8 +1727,9 @@ function gateSvg(active) {
 }
 
 function openCalib() {
-  if (!link.connected) { notice("Connect the receiver first.", true); return; }
-  if (running || scanning) return;
+  const en = window.C5LANG === "en";
+  if (!link.connected) { notice("Connect the receiver first.", true); window.C5X?.say?.(en ? "Connect the receiver first." : "Connecte d'abord le récepteur."); return; }
+  if (running || scanning) { window.C5X?.say?.(running ? (en ? "Stop the running session before calibrating the gate." : "Arrête la séance en cours avant de calibrer la gate.") : (en ? "Finding your quad: wait for it to finish." : "Recherche du drone en cours : attends la fin.")); return; }
   calib = { pilot: 0, step: -1, results: {}, samples: [], measuring: false, live: [], timer: null, feed: calFeed };
   $("calib").hidden = false;
   document.body.classList.add("calib-open");
@@ -1877,7 +1878,7 @@ function calResults() {
     ${ok ? `<div class="card"><h2>Réglage proposé${cfg.pilots.length > 1 ? " pour " + escapeHtml(p.name) : ""}</h2>
       <div class="calib-level">${calF1(enter)} / ${calF1(exit)} dB<small>entrée / sortie, au-dessus du niveau de fond</small></div>
       <p class="muted" style="margin-top:8px">Appliqué comme valeurs personnalisées (Avancé : valeurs personnalisées). Tu pourras les ajuster sur le graphique RSSI.${cfg.sens === "auto" ? " La sensibilité Auto sera remplacée par ces valeurs fixes." : ""}</p>
-      <label style="display:block;margin-top:12px;color:var(--soft)">Enregistrer comme modèle de gate (facultatif)<input type="text" id="calGateName" maxlength="24" autocomplete="off" placeholder="ex. Gate 60 cm" value="${escapeHtml(window.C5X?.gateName?.(cfg.gateProfile) || "")}" style="margin-top:6px"></label></div>` : ""}
+      <label style="display:block;margin-top:12px;color:var(--soft)">Enregistrer comme modèle de gate (facultatif)<input type="text" id="calGateName" maxlength="24" autocomplete="off" placeholder="ex. Gate 60 cm" value="${escapeHtml(window.C5X?.gateName?.(cfg.gateProfile) || window.C5X?.nextGateName?.() || "")}" style="margin-top:6px"></label></div>` : ""}
     ${warn ? `<div class="notice${ok ? "" : " err"}">${warn}</div>` : ""}
     ${ok ? '<button class="primary big" id="calApply">Appliquer</button>' : ""}
     <div class="row"><button id="calRedo">Recommencer</button><button id="calCancel">Annuler</button></div>`;
@@ -2655,12 +2656,19 @@ window.C5X?.hooks?.({
   summary: () => ({ pilots: cfg.pilots.map(p => ({ id: p.id, name: p.name, ch: channelName(p.mhz), mhz: p.mhz, drone: p.drone || null })),
                     sens: cfg.sens, minLapS: cfg.minLapS, custom: cfg.customThresholds, voice: cfg.voice, mode: cfg.mode, laps: cfg.laps,
                     thresholds: cfg.pilots.map(p => thresholds(p)) }),
-  quick: () => {
-    const p0 = cfg.pilots[0], gates = window.C5X?.gates?.() || [], g = gates.find(x => x.id === cfg.gateProfile);
+  quick: i => {
+    const p0 = cfg.pilots[Number.isInteger(i) && cfg.pilots[i] ? i : 0], gates = window.C5X?.gates?.() || [], g = gates.find(x => x.id === cfg.gateProfile);
     const gateOn = g && cfg.customThresholds && cfg.sens !== "auto" && cfg.pilots.every(p => p.enterDb === g.enter && p.exitDb === g.exit);
     return { pilots: cfg.pilots.map(p => p.name), drone: p0.drone || "", gate: gateOn ? g.id : "", running };
   },
-  setDrone: id => { cfg.pilots[0].drone = id || null; save(); renderSetup(); },
+  setDrone: (id, i) => { const p = cfg.pilots[Number.isInteger(i) && cfg.pilots[i] ? i : 0]; p.drone = id || null; save(); renderSetup(); },
+  // Remove a pilot from the session (same steps as the × button of the pilot list). The pilot's history stays: it is keyed by id.
+  removePilot: i => {
+    if (running || cfg.pilots.length <= 1 || !cfg.pilots[i]) return false;
+    cfg.pilots.splice(i, 1); save(); applyChannels(); renderSetup();
+    return true;
+  },
+  calibBlock: () => running ? "run" : scanning ? "scan" : null,
   applyGate: id => applyGateModel(id),
   calibrate: () => openCalib(),
   // Boîtier 2 cartes (c5-extras.js) : lignes de commande vers la C5 (« bp … »)
