@@ -53,7 +53,7 @@ window.CF_EN = {
  "t050": "The next-generation FPV lap timer. Lap timing, training, statistics and reception analysis, all in one app.",
  "t051": "Download Chrono FPV",
  "t052": "Explore the features",
- "t053": "Free Android app, for the FPVGate C5MK receiver. Timing works offline, no subscription.",
+ "t053": "Free, no ads, no account. Android app for the FPVGate C5MK receiver. The timer works offline, no subscription.",
  "t054": "Preview of the next version — 1.0 beta 3",
  "t055": "The receiver sits at the red gate. On every pass, the quad’s signal peaks and the lap is counted.",
  "t056": "Plug in",
