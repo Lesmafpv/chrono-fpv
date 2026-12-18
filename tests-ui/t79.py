@@ -1,5 +1,5 @@
 # 1.1.2 (2e série) : contour lumineux complet, gates, calibration, navigation vers le Chrono, pilotes (ajout / sélection /
-# suppression confirmée), tour minimum dans Paramètres de session.
+# suppression confirmée), tour minimum dans Mode de session.
 import asyncio, json
 from base import *
 ok=True
@@ -145,9 +145,9 @@ async def main():
         await E("document.querySelector('#c5xHpChips [data-pdel=\"1\"]').click()"); await E("document.querySelector('#c5xHpChips [data-pconfirm]').click()"); await pg.wait_for_timeout(400)
         check(await E("localStorage.getItem('c5x.history')")==before, "supprimer un pilote ne modifie pas l'historique enregistré"); await ctx.close()
 
-        # ---- 5. tour minimum : dans Paramètres de session, même fonctionnement, valeur conservée
+        # ---- 5. tour minimum : dans Mode de session, même fonctionnement, valeur conservée
         ctx,pg=await page(b,{"theme":"neon","uiLang":"fr","voiceLang":"fr"},cfg={"minLapS":6.5,"sens":"low"}); E=pg.evaluate; await pg.wait_for_timeout(1000)
-        check(await E("document.querySelector('#c5xQuick #c5xHomeMinLap #minLapIn').value")=="6,5", "la valeur déjà enregistrée (6,5 s) est conservée et affichée dans Paramètres de session")
+        check(await E("document.querySelector('#c5xHomeMode #c5xHomeMinLap #minLapIn').value")=="6,5", "la valeur déjà enregistrée (6,5 s) est conservée et affichée dans Mode de session")
         check(not await E("!!document.querySelector('#c5xHomeDetect #minLapIn')") and not await E("!!document.querySelector('#c5xHomeSensBox #minLapIn')"), "plus dans la section Calibrer/preset")
         await E("document.getElementById('minLapPlus').click()"); await pg.wait_for_timeout(300)
         check((await E(CFG))["minLapS"]==7 and await E("document.getElementById('minLapIn').value")=="7,0", "« + » : 6,5 → 7,0 enregistré")
@@ -157,9 +157,9 @@ async def main():
         check((await E(CFG))["minLapS"]==4.2 and (await E(CFG))["sens"]=="low", "valeur saisie 4,2 enregistrée, autres réglages inchangés")
         await E("C5X.openSettings('timing')"); await pg.wait_for_timeout(500)
         t=await E("document.getElementById('c5xPrefsBody').innerText")
-        check("Temps de tour minimum" not in t and "Paramètres de session" in t and not await E("!!document.getElementById('c5xSlotMinLap')"), "Réglages › Chronométrage : le réglage n'y est plus (un renvoi l'indique)")
+        check("Temps de tour minimum" not in t and "Mode de session" in t and not await E("!!document.getElementById('c5xSlotMinLap')"), "Réglages › Chronométrage : le réglage n'y est plus (un renvoi l'indique)")
         await E("document.getElementById('c5xPrefsBack').click()"); await pg.wait_for_timeout(500)
-        check(await E("!!document.querySelector('#c5xQuick #minLapIn')"), "au retour, le tour minimum est toujours dans Paramètres de session")
+        check(await E("!!document.querySelector('#c5xHomeMode #minLapIn')"), "au retour, le tour minimum est toujours dans Mode de session")
         check(not pg.errs,"aucune erreur JS "+str(pg.errs[:2])); await ctx.close()
         await b.close()
     print("RESULT","OK" if ok else "FAIL")

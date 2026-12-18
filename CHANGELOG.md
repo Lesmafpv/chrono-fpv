@@ -21,7 +21,7 @@ Aucun changement de chronométrage, de détection, de RSSI, de seuils ni de prot
 - **Calibrer une gate** : `openCalib()` échouait en silence (récepteur non connecté, séance en cours, recherche en cours). La procédure existante est conservée ; tous les points d'entrée donnent maintenant un message visible (`calibrateGo`, `C5X.say`).
 - **Navigation** : tout écran ouvert depuis le Chrono (Pilotes, Récepteur, Drone, Piste, calibration…) ramène au Chrono avec la flèche et le bouton du bas ; la navigation interne des Réglages est inchangée.
 - **Pilotes** : liste sur la page Chrono (ajout, sélection, suppression). Suppression avec icône dédiée, confirmation (annulation auto après 8 s), impossible pour le dernier pilote ou en séance. Le pilote est retiré de la séance seulement : historique et records conservés. Le drone affiché suit le pilote sélectionné. Suppression depuis Réglages › Pilotes : inchangée (sans confirmation).
-- **Tour minimum** : déplacé dans « Paramètres de session » (même comportement, même valeur enregistrée) ; retiré de Réglages › Chronométrage (note de renvoi).
+- **Tour minimum** : déplacé dans « Mode de session » (même comportement, même valeur enregistrée) ; retiré de Réglages › Chronométrage (note de renvoi).
 - Tests : `t79` ajouté ; `t56`, `t59`, `t77` adaptés. 177 JS, Kotlin, lint 0 erreur, suite UI complète OK (sauf `t8`, déjà en échec avant).
 
 ### Réorganisation de l'interface (18/12/2026, branche `ui-reorg`, non publiée)

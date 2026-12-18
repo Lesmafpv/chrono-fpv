@@ -3008,7 +3008,7 @@
   function catHtml(id) {
     switch (id) {
       case "timing": return sec(L("Sensibilité de détection", "Detection sensitivity"), '<div id="c5xSlotSens"></div>') +
-        muted(L("Le temps de tour minimum se règle dans « Paramètres de session », sur l'écran Chrono.", "The minimum lap time is set in “Session settings” on the Chrono screen."), 0) +
+        muted(L("Le temps de tour minimum se règle dans « Mode de session », sur l'écran Chrono.", "The minimum lap time is set in “Session mode” on the Chrono screen."), 0) +
         sec(L("Calibration de la gate", "Gate calibration"),
           muted(L("L'assistant mesure le signal de ton drone à 2 m de la gate, dans les 4 coins, au centre et à côté, puis règle l'entrée et la sortie. Branche le récepteur et allume le drone avant.",
             "The assistant measures your quad's signal 2 m from the gate, in the 4 corners, in the centre and beside it, then sets entry and exit. Plug in the receiver and power the quad first."), 0) +
@@ -3728,10 +3728,10 @@
     if (qk && stb) {
       qk.classList.add("c5x-hcompact");
       var qh = qk.querySelector("h2"); if (qh) qh.textContent = L("Paramètres de session", "Session settings");
-      // Tour minimum : même élément d'origine (mêmes boutons, même valeur enregistrée), rangé avec les conditions de la session.
+      // Tour minimum : même élément d'origine (mêmes boutons, même valeur enregistrée), rangé dans « Mode de session ».
       var mr = mk("c5xHomeMinRow", "c5x-hsub c5x-hrow",
         '<div class="c5x-hlbl">' + hicon("minlap") + L("Tour minimum (s)", "Minimum lap (s)") + '</div><div id="c5xHomeMinLap"></div>');
-      qk.appendChild(mr);
+      mc.insertBefore(mr, $("modeHint") && $("modeHint").parentNode === mc ? $("modeHint") : null);
       pc.classList.remove("card", "c5x-hcard"); pc.classList.add("c5x-hsub");
       qk.appendChild(pc);
       sets.insertBefore(qk, opts);

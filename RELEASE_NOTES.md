@@ -10,7 +10,7 @@ Le détail technique est dans `CHANGELOG.md`.
 **Nouveau (interface, version de test, non volée)**
 - Contour lumineux complet autour de toutes les cartes de la page Chrono.
 - Pilotes : liste, sélection et suppression (avec confirmation) directement sur la page Chrono ; l'historique est conservé.
-- « Tour minimum » est maintenant dans « Paramètres de session ».
+- « Tour minimum » est maintenant dans « Mode de session ».
 - Calibrer une gate : messages clairs si impossible ; chaque calibration propose un nom « Gate N » pour apparaître dans la liste.
 - Le retour depuis une option ouverte depuis le Chrono revient au Chrono.
 
