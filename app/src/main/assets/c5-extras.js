@@ -2331,6 +2331,7 @@
       var t = /txp (-?\d+)( auto)?(?: rssi (-?\d+))?/.exec(s), n = /nerr (\d+)/.exec(s);
       if (t) { lk.info.txp = +t[1]; lk.info.txpAuto = !!t[2]; lk.info.rssi = t[3] !== undefined ? +t[3] : null; }
       if (n) lk.info.nerr = +n[1];
+      var w = /wifi (\d)/.exec(s); if (w) lk.info.wifi = +w[1];
       lk.info.level = hooks.c5Level ? hooks.c5Level() : null;
       if (prefsCat === "hw") linkRender();
     });
@@ -2371,11 +2372,25 @@
       '<div class="c5x-kvs" style="margin-top:8px">' +
       '<div class="c5x-kv"><span>' + L("Signal du téléphone reçu", "Phone signal received") + "</span><b>" + (i.rssi !== null && i.rssi !== undefined ? dbm(i.rssi) : "–") + "</b></div>" +
       '<div class="c5x-kv"><span>' + L("Niveau C5 (pilote 1, moyenne)", "C5 level (pilot 1, average)") + "</span><b>" + (Number.isFinite(i.level) ? i.level.toFixed(1) + " dB" : "–") + "</b></div>" +
+      '<div class="c5x-kv"><span>' + L("Wi-Fi OSD de la XIAO", "XIAO OSD Wi-Fi") + "</span><b>" + (i.wifi === undefined ? "–" : i.wifi ? L("allumé", "on") : L("coupé", "off")) + "</b></div>" +
       '<div class="c5x-kv"><span>' + L("Erreurs d'envoi / perdues", "Send errors / lost") + "</span><b" + (i.nerr || i.drops ? ' class="warn"' : "") + ">" + (i.nerr || 0) + " / " + (i.drops || 0) + "</b></div>" +
       "</div>" +
+      '<button class="ghost" id="c5xWifiTest" style="width:100%;margin-top:8px">' + (lk.wifiTest ? L("Arrêter le test Wi-Fi OSD", "Stop the OSD Wi-Fi test") : L("Allumer le Wi-Fi OSD (test, sans session)", "Turn on the OSD Wi-Fi (test, no session)")) + "</button>" +
+      (lk.wifiTest && !bx.uid ? '<div class="notice err" style="margin-top:8px">' + L("Saisis une bind phrase dans Réglages › OSD (n'importe quel mot pour ce test).", "Enter a bind phrase in Settings › OSD (any word for this test).") + "</div>" : "") +
+      muted(L("Wi-Fi OSD : le bouton fait envoyer « FPVGATE OSD OK » aux lunettes chaque seconde, ce qui garde le Wi-Fi de la XIAO allumé. Compare le niveau de la C5 allumé puis arrêté (attends 30 s après l'arrêt).",
+        "OSD Wi-Fi: the button sends “FPVGATE OSD OK” to the goggles every second, which keeps the XIAO's Wi-Fi on. Compare the C5 level on, then stopped (wait 30 s after stopping)."), 6) +
       muted(L("Pour le test : drone éteint, compare le niveau de la C5 à +9 puis à −21 (attends 20 s à chaque fois). Ensuite, téléphone à sa place habituelle, descends palier par palier et garde le plus bas où les erreurs restent à 0. Repasse sur Auto à la fin : un redémarrage du boîtier y revient aussi.",
         "For the test: drone off, compare the C5 level at +9 then at −21 (wait 20 s each time). Then, phone in its usual spot, step down and keep the lowest level where errors stay at 0. Go back to Auto at the end: restarting the box also does."), 6) + "</div>";
   }
+  // Test Wi-Fi OSD : maintient le texte de test de l'OSD (comme « Tester l'OSD », renouvelé),
+  // donc le Wi-Fi de la XIAO, sans session. Rien d'envoyé si l'OSD n'a pas de bind phrase.
+  function wifiTestTick() {
+    if (!lk.wifiTest) return;
+    if (!(hooks.c5Connected && hooks.c5Connected())) { lk.wifiTest = false; return; }
+    if (!prefs.osdOn) { prefs.osdOn = true; savePrefs(); osdConfigure(); }
+    osd.testUntil = Date.now() + 2500;
+  }
+  setInterval(wifiTestTick, 1000);
   function linkRender() {
     var el = $("c5xLinkInfo"); if (!el) return;
     var ble = linkKind() === "ble", con = !!(hooks.c5Connected && hooks.c5Connected()), h = "";
@@ -2409,6 +2424,8 @@
       setTimeout(linkAsk, 400);
       Array.prototype.forEach.call(tp.children, function (x) { x.className = x === b ? "on" : ""; });
     };
+    var wt = $("c5xWifiTest");
+    if (wt) wt.onclick = function () { lk.wifiTest = !lk.wifiTest; wifiTestTick(); setTimeout(linkAsk, 1500); linkRender(); };
     var f = $("c5xBleForget");
     if (f) f.onclick = function () {
       if (hooks.c5Connected && hooks.c5Connected() && hooks.c5Disconnect) hooks.c5Disconnect();
