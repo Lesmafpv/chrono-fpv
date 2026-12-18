@@ -3790,7 +3790,7 @@
     var origMode = $("segMode").closest("#setupOptions > div");
     if (origMode) origMode.classList.add("c5x-horig");
     var mc = mk("c5xHomeMode", "c5x-hsec",
-      '<div class="c5x-hlbl">' + hicon("practice") + L("Mode de session", "Session mode") + "</div>" +
+      '<div class="c5x-hlbl c5x-httl">' + hicon("practice") + L("Mode de session", "Session mode") + "</div>" +
       '<div class="c5x-hseg2" id="c5xHmSess"><button data-v="practice">' + hicon("practice") + "<span>" + L("Entraînement", "Practice") + '</span></button>' +
       '<button data-v="race">' + hicon("race") + "<span>" + L("Course", "Race") + "</span></button></div>" +
       '<div id="c5xHmFmtBox"><div class="c5x-hlbl">' + hicon("fmt_race") + L("Format de course", "Race format") + "</div>" +
@@ -3840,7 +3840,7 @@
     var stb = $("btnStart"), qk = $("c5xQuick"), rcd = $("c5xRecord");
     if (qk && stb) {
       qk.classList.add("c5x-hcompact");
-      var qh = qk.querySelector("h2"); if (qh) qh.textContent = L("Paramètres de session", "Session settings");
+      var qh = qk.querySelector("h2"); if (qh) qh.innerHTML = hicon("practice") + L("Paramètres de session", "Session settings");   // même présentation que « Mode de session » (flèche + accent)
       // Tour minimum : même élément d'origine (mêmes boutons, même valeur enregistrée), rangé dans « Mode de session ».
       var mr = mk("c5xHomeMinRow", "c5x-hsub c5x-hrow",
         '<div class="c5x-hlbl">' + hicon("minlap") + L("Temps de tour minimum (s)", "Minimum lap time (s)") + '</div><div id="c5xHomeMinLap"></div>');
@@ -3853,7 +3853,7 @@
     // l'enregistrement, le calcul et les données des records personnels continuent de fonctionner comme avant.
     if (rcd) { initHosts(); $("c5xPark").appendChild(rcd); }
     if ($("c5xHomeVoice")) opts.appendChild($("c5xHomeVoice"));   // la voix suit le mode de session
-    var dc = mk("c5xHomeDetect", "card c5x-hcompact", "<h2>" + L("Calibrer la gate ou utiliser un preset", "Calibrate the gate or use a preset") + "</h2>");
+    var dc = mk("c5xHomeDetect", "card c5x-hcompact", "<h2>" + hicon("practice") + L("Calibrer la gate ou utiliser un preset", "Calibrate the gate or use a preset") + "</h2>");
     cc.classList.remove("card", "c5x-hcard"); cc.classList.add("c5x-hsub");
     dc.appendChild(cc); dc.appendChild(hs);
     opts.insertAdjacentElement("afterend", dc);

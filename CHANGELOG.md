@@ -14,6 +14,11 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ## 1.0 RC1 — Release Candidate (versionName `1.0-rc1`, versionCode 43) — non publiée
 
+### Harmonisation visuelle de la page Chrono, 8e lot (19/12/2026, branche `ui-reorg`, non publiée)
+Présentation seulement : menus, boutons, paramètres et interactions inchangés. Aucun essai sur téléphone réel.
+- Les intitulés « Paramètres de session », « Mode de session » et « Calibrer la gate ou utiliser un preset » ont la même présentation : police de « Mode de session » (14 px, graisse 600), même petite flèche devant (icône existante), couleur d'accent comme l'état « Lesma (R1) · 1 drone » des Réglages (suit le thème et l'accent personnalisé). Fichiers : `c5-extras.js` (classe et icône), `c5-themes.css` (règle commune).
+- Tests : `t85` ajouté (6 thèmes, 320 et 400 px).
+
 ### Modifications ciblées, 7e lot (19/12/2026, branche `ui-reorg`, non publiée)
 Aucun changement de chronométrage, de détection, de protocole du pont XIAO, de clé API ni de clé de signature. Aucun essai sur téléphone réel.
 - **Code source du pont XIAO retiré de l'APK** : `pont-xiao-s3-source.zip` n'est plus dans les ressources (déplacé dans le dépôt : `sources/`, hors APK) ; boutons « Enregistrer le code source du pont XIAO » retirés (À propos et Mettre à jour un firmware) ; méthode native `flashSaveSource` retirée ; textes de licence (appli et `firmwares/LICENCES.txt`) renvoient vers le dépôt GitHub (GPL-3.0 du pont inchangée). Le firmware du pont (`xiao-s3-pont-ble-complet.bin`) et toute la communication Bluetooth restent. APK : 15 182 835 → 15 125 931 octets. **À faire côté GitHub : pousser le dossier `sources/` pour que le lien des licences soit valide.**

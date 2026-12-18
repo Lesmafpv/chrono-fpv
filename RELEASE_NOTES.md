@@ -7,6 +7,9 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
 
+**Présentation (8e lot, version de test)**
+- Page Chrono : « Paramètres de session », « Mode de session » et « Calibrer la gate ou utiliser un preset » ont le même style (flèche et couleur d'accent).
+
 **Modifications (7e lot, version de test)**
 - Le code source du pont XIAO n'est plus dans l'appli (il reste sur GitHub) ; la communication avec le pont est inchangée.
 - Le calibrage de la gate est marqué « BÊTA » (il fonctionne comme avant).

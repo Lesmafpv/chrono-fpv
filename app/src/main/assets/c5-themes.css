@@ -573,3 +573,8 @@ body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 
 /* badge BÊTA du calibrage de la gate (carte de l'accueil et assistant) */
 .c5x-htx .c5x-beta, .calib-top .c5x-beta { display: inline-block; vertical-align: middle; }
 .c5x-calnote { margin: 4px 0 0; font-size: 13px; }
+
+/* Page Chrono : les trois intitulés de carte (« Paramètres de session », « Mode de session », « Calibrer la gate ou utiliser un preset »)
+   ont la même présentation : police de « Mode de session », petite flèche devant, couleur d'accent (comme l'état « Lesma (R1) · 1 drone » des Réglages). */
+.c5x-httl, #c5xQuick.c5x-hcompact > h2, #c5xHomeDetect.c5x-hcompact > h2 { display: flex; align-items: center; gap: 7px; font-family: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; line-height: normal; color: var(--accent); }
+.c5x-httl svg, #c5xQuick.c5x-hcompact > h2 svg, #c5xHomeDetect.c5x-hcompact > h2 svg { color: var(--accent); flex: none; }
