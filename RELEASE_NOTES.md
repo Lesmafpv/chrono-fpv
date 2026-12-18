@@ -7,6 +7,11 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
 
+**Modifications (7e lot, version de test)**
+- Le code source du pont XIAO n'est plus dans l'appli (il reste sur GitHub) ; la communication avec le pont est inchangée.
+- Le calibrage de la gate est marqué « BÊTA » (il fonctionne comme avant).
+- Le conseil pour les petits circuits (prise IPEX) est de retour dans Matériel et firmware › Antenne.
+
 **Corrections (6e lot, version de test)**
 - Mode de session : le bouton sélectionné change de couleur même sur un WebView ancien.
 - Coach FPV : tous les pilotes enregistrés sont proposés ; les conseils utilisent les données du pilote choisi.

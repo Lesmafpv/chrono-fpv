@@ -2250,6 +2250,8 @@
       : ant.state === "ext" ? L("La C5 utilise l'antenne externe (prise IPEX).", "The C5 is using the external antenna (IPEX socket).")
       : ant.state === "int" ? L("La C5 utilise l'antenne intégrée.", "The C5 is using the built-in antenna.")
       : L("Lecture du réglage de la C5…", "Reading the C5's setting…");
+    var w = $("c5xAntWarn");
+    if (w) w.hidden = prefs.ant !== "ext" || ant.state === "old";
   }
   setInterval(function () {   // à chaque connexion de la C5 : lire (et appliquer) le choix d'antenne
     var con = !!(hooks.c5Connected && hooks.c5Connected());
@@ -3162,6 +3164,9 @@
         sec(L("Antenne de la C5-Zero", "C5-Zero antenna"),
           seg("c5xAnt", { "int": L("Intégrée", "Built-in"), ext: L("Externe (IPEX)", "External (IPEX)") }, prefs.ant === "ext" ? "ext" : "int") +
           '<p class="muted" id="c5xAntStat" style="margin-top:8px"></p>' +
+          '<p id="c5xAntWarn" class="c5x-betanote"' + (prefs.ant === "ext" ? "" : " hidden") + '><b>' + L("💡 Petit circuit et petites gates (type RaceGOW)", "💡 Small track and small gates (RaceGOW type)") + "</b><br>" +
+            L("Laisse la prise IPEX sans antenne et règle la sensibilité sur Moyenne : ça devrait bien fonctionner. Sans antenne, la C5 capte moins loin et ne détecte le drone qu'au passage de la gate. Aucun risque pour la carte : elle ne fait que recevoir, elle ne chauffe donc pas plus sans antenne. Pour un grand circuit, branche une antenne 5,8 GHz sur la prise IPEX-1.",
+              "Leave the IPEX socket without an antenna and set the sensitivity to Medium: it should work well. Without an antenna, the C5 picks up a shorter range and only detects the quad as it goes through the gate. No risk for the board: it only receives, so it doesn't run any hotter without an antenna. For a large track, plug a 5.8 GHz antenna into the IPEX-1 socket.") + '</p>' +
           '<p class="muted" style="margin-top:6px">' + L("Waveshare C5-Zero uniquement, avec FPVGate C5MK 1.3.1 ou plus récent. Le choix est gardé dans la C5.", "Waveshare C5-Zero only, with FPVGate C5MK 1.3.1 or newer. The choice is kept in the C5.") + '</p>', "c5xAntSec") +
         sec("Firmware", '<button class="primary" id="c5xFlashOpen" style="width:100%">' + L("Mettre à jour un firmware", "Update a firmware") + '</button>' +
           '<p class="muted" style="margin-top:8px">' + L("Firmware officiel FPVGate C5MK (toujours la dernière version, téléchargée depuis fpvgate.xyz puis gardée dans le téléphone), firmwares du boîtier 2 cartes ou fichier .bin au choix, écrit dans une carte branchée en USB, sans ordinateur.", "Official FPVGate C5MK firmware (always the latest version, downloaded from fpvgate.xyz then kept on the phone), 2-board box firmware or any .bin file, written to a board plugged in over USB, no computer needed.") + '</p>' +
@@ -3196,10 +3201,9 @@
         sec(L("Licences", "Licences"), '<ul class="c5x-hwl">' +
           "<li>" + L("Page du chronomètre et firmware FPVGate C5MK © Louis Hitchcock — ", "FPVGate C5MK timer page and firmware © Louis Hitchcock — ") + '<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. ' + L("Usage personnel, non commercial.", "Personal, non-commercial use.") + "</li>" +
           "<li>" + L("Cette adaptation Android est partagée sous la même licence.", "This Android adaptation is shared under the same licence.") + "</li>" +
-          "<li>" + L("Pont XIAO ESP32-S3 (dérivé d'ELRS) : GPL-3.0, code source fourni.", "XIAO ESP32-S3 bridge (derived from ELRS): GPL-3.0, source code included.") + "</li>" +
+          "<li>" + L("Pont XIAO ESP32-S3 (dérivé d'ELRS) : GPL-3.0, code source sur GitHub (Lesmafpv/chrono-fpv, dossier « sources »).", "XIAO ESP32-S3 bridge (derived from ELRS): GPL-3.0, source code on GitHub (Lesmafpv/chrono-fpv, “sources” folder).") + "</li>" +
           "<li>" + L("Commandes vocales : Vosk © Alpha Cephei, et ses modèles vosk-model-small-fr-0.22 et vosk-model-small-en-us-0.15 (un seul, téléchargé à l'activation) : Apache 2.0.", "Voice commands: Vosk © Alpha Cephei, and its models vosk-model-small-fr-0.22 and vosk-model-small-en-us-0.15 (only one, downloaded when turned on): Apache 2.0.") + "</li>" +
-          "<li>" + L("Polices : SIL Open Font License 1.1.", "Fonts: SIL Open Font License 1.1.") + "</li></ul>" +
-          '<button id="c5xSrcXiao" style="width:100%;margin-top:10px">' + L("Enregistrer le code source du pont XIAO", "Save the XIAO bridge source code") + "</button>") +
+          "<li>" + L("Polices : SIL Open Font License 1.1.", "Fonts: SIL Open Font License 1.1.") + "</li></ul>") +
         sec(L("Liens et documentation", "Links and documentation"),
           linkBtn("https://github.com/LouisHitchcock/FPVGateC5MK", L("FPVGate C5MK sur GitHub ↗", "FPVGate C5MK on GitHub ↗")) +
           linkBtn("https://fpvgate.xyz", L("Site FPVGate (fpvgate.xyz) ↗", "FPVGate website (fpvgate.xyz) ↗")) +
@@ -3398,7 +3402,6 @@
       bkRender();
     } else if (id === "about") {
       if (window.C5Tuto) C5Tuto.bindSettings();
-      $("c5xSrcXiao").onclick = function () { if (N && N.flashSaveSource) N.flashSaveSource(); };
       $("c5xGoNotice").onclick = function () { osdView = "notice"; openCat("osd"); };
       updBind();
     }
@@ -3868,9 +3871,23 @@
     if (conScr && !conScr.hidden && setup.hidden) { setup.hidden = false; try { hooks.refresh && hooks.refresh(); } catch (e) {} }
     var ct = $("connText");
     if (ct) new MutationObserver(function () { homeRender(); }).observe(ct, { childList: true, characterData: true, subtree: true });
+    calibBeta();
     park();   // sensibilité, tour minimum et voix : à leur place sur l'accueil
     homeRender();
     setInterval(homeLive, 1000);
+  }
+  // Calibrage de la gate : fonction bêta (badge sur la carte de l'accueil et sur l'assistant, courte mention dans l'assistant). Le fonctionnement ne change pas.
+  function calibBeta() {
+    var badge = '<span class="c5x-beta">' + L("BÊTA", "BETA") + "</span>";
+    var b = document.querySelector("#c5xHcHead .c5x-htx b");
+    if (b && !b.querySelector(".c5x-beta")) b.insertAdjacentHTML("beforeend", badge);
+    var top = document.querySelector("#calib .calib-top"), t = top && top.querySelector("b");
+    if (t && !t.querySelector(".c5x-beta")) {
+      t.insertAdjacentHTML("beforeend", badge);
+      var n = document.createElement("p"); n.className = "muted c5x-calnote";
+      n.textContent = L("Fonction bêta : encore en cours de développement, elle peut évoluer.", "Beta feature: still in development, it may change.");
+      top.insertAdjacentElement("afterend", n);
+    }
   }
   // Calibration de la gate : même chemin depuis la liste « Gate » et depuis « Calibrer la gate ». Jamais silencieux :
   // si elle ne peut pas démarrer, un message dit pourquoi (récepteur absent ou sans firmware, séance en cours, recherche du drone).

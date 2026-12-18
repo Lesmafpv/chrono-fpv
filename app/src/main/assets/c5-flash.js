@@ -175,9 +175,9 @@
       '<button id="c5fPick" style="width:100%;margin-top:8px' + (st.file && !st.file.error && !st.file.bundled ? ";border-color:var(--accent)" : "") + '"' + (st.busy ? " disabled" : "") + ">" +
       (st.file && !st.file.error && !st.file.bundled ? L("Fichier choisi ✓ — en choisir un autre…", "File chosen ✓ — choose another…") : L("Autre fichier .bin…", "Other .bin file…")) + "</button>" +
       '<div style="margin-top:12px">' + fileHtml() + "</div>" +
-      (bundled && bundled.length ? '<p class="muted" style="margin-top:8px;font-size:13px">' + L("Inclus dans l'appli : C5 modifié = FPVGate C5MK © Louis Hitchcock (CC BY-NC-SA 4.0), modifié ; pont XIAO = elrs-netpack (GPL-3.0, modifié), code source inclus dans l'appli.", "Included in the app: modified C5 = FPVGate C5MK © Louis Hitchcock (CC BY-NC-SA 4.0), modified; XIAO bridge = elrs-netpack (GPL-3.0, modified), source code included in the app.") + "</p>" +
+      (bundled && bundled.length ? '<p class="muted" style="margin-top:8px;font-size:13px">' + L("Inclus dans l'appli : C5 modifié = FPVGate C5MK © Louis Hitchcock (CC BY-NC-SA 4.0), modifié ; pont XIAO = elrs-netpack (GPL-3.0, modifié), code source sur GitHub (Lesmafpv/chrono-fpv, dossier sources).", "Included in the app: modified C5 = FPVGate C5MK © Louis Hitchcock (CC BY-NC-SA 4.0), modified; XIAO bridge = elrs-netpack (GPL-3.0, modified), source code on GitHub (Lesmafpv/chrono-fpv, sources folder).") + "</p>" +
         '<a class="c5x-gh" href="https://github.com/LouisHitchcock/FPVGateC5MK">' + L("Page GitHub de Louis Hitchcock (FPVGate C5MK) ↗", "Louis Hitchcock's GitHub page (FPVGate C5MK) ↗") + "</a>" +
-        '<button id="c5fSrc" style="width:100%;margin-top:8px">' + L("Enregistrer le code source du pont XIAO", "Save the XIAO bridge source code") + "</button>" : "") +
+        "" : "") +
       "</div>" +
       '<div><h2>' + L("2. Carte", "2. Board") + '</h2><div id="c5fDevs">' + devHtml() + "</div>" +
       '<p class="muted" style="margin-top:8px">' + L("Une carte à la fois. Pour la XIAO du boîtier : débranche la C5 du téléphone, puis branche la XIAO seule. La C5 se met à jour directement à sa place habituelle.", "One board at a time. For the box's XIAO: unplug the C5 from the phone, then plug in the XIAO alone. The C5 updates right where it usually is.") + "</p></div>" +
@@ -198,7 +198,6 @@
       '<p class="muted">' + L("Même méthode qu'esptool (chargeur intégré à la puce, sans stub), avec vérification MD5 à la fin. Si ça échoue, la carte reste en mode téléchargement : rebranche-la et recommence.", "Same method as esptool (the chip's built-in loader, no stub), with an MD5 check at the end. If it fails, the board stays in download mode: replug it and try again.") + "</p>" +
       "</div>";
     $("c5fBack").onclick = close;
-    if ($("c5fSrc")) $("c5fSrc").onclick = function () { if (N && N.flashSaveSource) N.flashSaveSource(); };
     $("c5fPick").onclick = function () { if (N && N.flashPickFile) N.flashPickFile(); };
     $("c5fFws").onclick = function (e) {
       if (st.busy) return;

@@ -640,7 +640,6 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun saveFile(name: String, text: String) = saveExport(name, text)
-        @JavascriptInterface fun flashSaveSource() = saveAsset("firmwares/pont-xiao-s3-source.zip", "application/zip")
         // Boîtiers à imprimer (STL dans un ZIP) : Téléchargements, ou partage (Drive, mail, Quick Share…) vers le PC.
         @JavascriptInterface fun appVersion(): String = version
         @JavascriptInterface fun updateCheck() = updater.check()

@@ -20,6 +20,6 @@ xiao-s3-pont-ble-complet.bin
   Basé sur elrs-netpack (yanazoo), licence GPL-3.0.
   Version modifiée pour la Seeed XIAO ESP32-S3 (UART1 RX = D7/GPIO44, TX = D6/GPIO43, 921600 bauds, LED),
   avec la liaison Bluetooth Low Energy vers le téléphone (service Nordic UART).
-  Code source complet (sources modifiées + pont-xiao-s3.patch + licence GPL-3.0) :
-  pont-xiao-s3-source.zip, dans ce même dossier de l'appli. Dans l'appli : Réglages > À propos et support >
-  « Enregistrer le code source du pont XIAO » (copie dans Téléchargements).
+  Code source complet (sources modifiées + pont-xiao-s3.patch + licence GPL-3.0) : non embarqué dans l'appli,
+  disponible dans le dépôt GitHub du projet : https://github.com/Lesmafpv/chrono-fpv (dossier « sources »,
+  fichier pont-xiao-s3-source.zip). Sur demande, le même code source peut aussi être fourni.
