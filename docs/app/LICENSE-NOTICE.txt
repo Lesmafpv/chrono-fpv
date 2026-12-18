@@ -1,0 +1,13 @@
+FPVGate C5MK lap timer page (c) Louis Hitchcock
+https://github.com/LouisHitchcock/FPVGateC5MK
+Licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+This Android app is an unofficial adaptation for personal, non-commercial use.
+Changes: WebUSB preferred on Android (transportKind), and the page is wrapped in
+an Android WebView with a native USB bridge (c5-android-shim.js + Kotlin code).
+The adaptation is shared under the same license (CC BY-NC-SA 4.0).
+
+Fonts bundled in assets/fonts (Chakra Petch, Inter, Share Tech Mono, Barlow
+Condensed, Archivo, Space Grotesk, Orbitron, Rajdhani) are licensed under the SIL Open Font
+License 1.1; see assets/fonts/LICENSE-*.txt.
