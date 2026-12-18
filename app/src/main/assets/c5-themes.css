@@ -349,9 +349,11 @@ body.c5x-home #setupOptions > div, body.c5x-home #setupOptions > label { margin:
 .c5x-hfmts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .c5x-hfmts button { flex-direction: column; gap: 4px; min-height: 64px; font-size: 12.5px; line-height: 1.2; text-align: center; }
 .c5x-hfmts button svg { width: 20px; height: 20px; }
-.c5x-hseg2 button.on, .c5x-hfmts button.on { color: var(--accent-ink); border-color: transparent; background: var(--accent-fill, var(--accent)); }
-@supports (background: color-mix(in srgb, red 50%, blue)) { .c5x-hseg2 button.on, .c5x-hfmts button.on {
-  background: linear-gradient(135deg, var(--accent-fill, var(--accent)), color-mix(in srgb, var(--accent) 62%, var(--accent-2)));
+/* Sur téléphone, :hover/:focus restent collés sur le dernier bouton touché et la règle générale button:hover (fond sombre) masquait la couleur
+   du bouton choisi : l'état choisi l'emporte toujours (!important), quel que soit l'état de toucher. */
+.c5x-hseg2 button.on, .c5x-hfmts button.on, .c5x-hseg2 button.on:hover, .c5x-hfmts button.on:hover, .c5x-hseg2 button.on:focus, .c5x-hfmts button.on:focus, .c5x-hseg2 button.on:active, .c5x-hfmts button.on:active { color: var(--accent-ink) !important; border-color: transparent !important; background: var(--accent-fill, var(--accent)) !important; }
+@supports (background: color-mix(in srgb, red 50%, blue)) { .c5x-hseg2 button.on, .c5x-hfmts button.on, .c5x-hseg2 button.on:hover, .c5x-hfmts button.on:hover, .c5x-hseg2 button.on:focus, .c5x-hfmts button.on:focus, .c5x-hseg2 button.on:active, .c5x-hfmts button.on:active {
+  background: linear-gradient(135deg, var(--accent-fill, var(--accent)), color-mix(in srgb, var(--accent) 62%, var(--accent-2))) !important;
   box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); } }
 #c5xHmFmtBox { display: grid; gap: 8px; margin-top: 4px; }
 #c5xHmFmtBox[hidden] { display: none; }

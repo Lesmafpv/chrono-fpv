@@ -35,30 +35,36 @@ async def main():
             for th in ["neon","competition","classique","soleil","oled","osd"]:
                 ctx,pg=await page(b,{"theme":th,"uiLang":"fr"},400,900,nocolormix=nocm); E=pg.evaluate; await pg.wait_for_timeout(800)
                 tag="%s%s"%(th," (sans color-mix)" if nocm else "")
-                PAINT="""(s=>{const e=document.querySelector(s);const c=getComputedStyle(e);return [c.backgroundColor,c.backgroundImage!=='none'?'img':'',e.classList.contains('on')]})"""
+                # un bouton choisi est « coloré » s'il a la classe on ET un fond différent de celui d'un bouton non choisi du même groupe
+                PAINT="""(s=>{const e=document.querySelector(s);const c=getComputedStyle(e);const ref=[...e.parentElement.children].find(x=>!x.classList.contains('on')&&x!==e);const rb=ref?getComputedStyle(ref).backgroundColor:'';return [c.backgroundColor,c.backgroundImage!=='none'?'img':'',e.classList.contains('on'),rb]})"""
                 async def paint(s): return await E(PAINT+"(%s)"%json.dumps(s))
-                def colored(a): return a[2] and (a[0] not in ("rgba(0, 0, 0, 0)","transparent") or a[1]=="img")
+                def colored(a): return a[2] and (a[1]=="img" or (a[0] not in ("rgba(0, 0, 0, 0)","transparent") and a[0]!=a[3]))
                 async def state():
                     return await E("(()=>{const m=document.querySelector('#segMode .on'),s=document.querySelector('#segSens .on'),f=document.querySelector('#c5xHmFmt .on'),h=document.querySelector('#c5xHmSess .on');return [m&&m.dataset.v,s&&s.dataset.v,f&&f.dataset.v,h&&h.dataset.v]})()")
+                # simule le :hover collé du toucher + la règle générale button:hover, plus forte que les règles du thème
+                await pg.add_style_tag(content="html body button:hover:not(:disabled), html body button:focus:not(:disabled) { background: #171b20; border-color: #444; }")
                 # entraînement
                 a=await paint("#c5xHmSess [data-v=practice]"); r=await paint("#c5xHmSess [data-v=race]")
                 check(colored(a) and not colored(r) and (await state())[0]=="practice", "%s : Entraînement coloré, Course normale, valeur = practice"%tag)
-                await E("document.querySelector('#c5xHmSess [data-v=race]').click()"); await pg.wait_for_timeout(500)
+                await pg.click("#c5xHmSess [data-v=race]"); await pg.wait_for_timeout(500)
                 a=await paint("#c5xHmSess [data-v=practice]"); r=await paint("#c5xHmSess [data-v=race]"); st=await state()
                 check(colored(r) and not colored(a) and st[0]=="race" and st[3]=="race", "%s : Course colorée, Entraînement revenu à la normale, valeur = race"%tag)
                 for fmt in ["race","timed","bestlap","consec3"]:
-                    await E("document.querySelector('#c5xHmFmt [data-v=%s]').click()"%fmt); await pg.wait_for_timeout(450)
+                    await pg.click("#c5xHmFmt [data-v=%s]"%fmt); await pg.wait_for_timeout(450)
                     cs=[colored(await paint("#c5xHmFmt [data-v=%s]"%k)) for k in ["race","timed","bestlap","consec3"]]
                     st=await state()
                     check(cs==[k==fmt for k in ["race","timed","bestlap","consec3"]] and st[0]==fmt and st[2]==fmt, "%s : format %s : seul ce bouton est coloré, valeur enregistrée = %s"%(tag,fmt,st[0]))
                 for sv in ["vlow","low","medium","high","auto"]:
-                    await E("document.querySelector('#segSens [data-v=%s]').click()"%sv); await pg.wait_for_timeout(350)
+                    await pg.click("#segSens [data-v=%s]"%sv); await pg.wait_for_timeout(350)
                     cs=[colored(await paint("#segSens [data-v=%s]"%k)) for k in ["vlow","low","medium","high","auto"]]
                     check(cs==[k==sv for k in ["vlow","low","medium","high","auto"]], "%s : sensibilité %s : seul ce bouton est coloré"%(tag,sv))
                 for al in ["peak","classic"]:
-                    await E("document.querySelector('#segAlgo [data-v=%s]').click()"%al); await pg.wait_for_timeout(350)
+                    await pg.click("#segAlgo [data-v=%s]"%al); await pg.wait_for_timeout(350)
                     cs=[colored(await paint("#segAlgo [data-v=%s]"%k)) for k in ["classic","peak"]]
                     check(cs==[k==al for k in ["classic","peak"]], "%s : algorithme %s : seul ce bouton est coloré"%(tag,al))
+                await pg.click("#c5xHmSess [data-v=practice]"); await pg.wait_for_timeout(500)
+                a=await paint("#c5xHmSess [data-v=practice]"); r=await paint("#c5xHmSess [data-v=race]")
+                check(colored(a) and not colored(r) and (await state())[0]=="practice", "%s : Entraînement touché (la souris reste dessus) : bien coloré"%tag)
                 check(not pg.errs,"%s : aucune erreur JS"%tag); await ctx.close()
         # ================= 2. Coach FPV =================
         PILOTS=[{"id":"pA","name":"Mathieu"},{"id":"pB","name":"Léo"}]
