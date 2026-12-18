@@ -456,6 +456,14 @@
     p.appendChild(dot); p.appendChild(txt);
     p.insertAdjacentHTML("beforeend", '<span class="sep" hidden></span><span class="sig" hidden aria-label="Signal"><i></i><i></i><i></i><i></i></span><span class="ant" hidden></span>');
     var sig = p.querySelector(".sig"), ant = p.querySelector(".ant"), sep = p.querySelector(".sep");
+    // Niveau de réception et antenne : une zone cliquable qui mène directement au choix de l'antenne.
+    var goAnt = function () { if (p.classList.contains("live") && window.C5X && C5X.goAntenna) C5X.goAntenna(); };
+    [sig, ant].forEach(function (el) {
+      el.setAttribute("role", "button"); el.tabIndex = 0;
+      el.addEventListener("click", goAnt);
+      el.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goAnt(); } });
+    });
+    sig.setAttribute("aria-label", "Signal · antenne");
     setInterval(function () {
       var h = window.C5X && C5X.hooksRef ? C5X.hooksRef() : {};
       var con = !!(h.c5Connected && h.c5Connected());

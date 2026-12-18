@@ -7,6 +7,15 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
 
+**Nouveau (interface, 3e lot, version de test)**
+- Pilotes : on peut renommer un emplacement, et ajouter un pilote depuis une fiche déjà enregistrée ou avec un nom générique.
+- « Comment brancher le récepteur ? » suit le mode choisi (USB ou Bluetooth).
+- Fiches pilotes : suppression avec confirmation ; les sessions sont conservées.
+- Les pistes se gèrent dans Réglages › Pilotes et drones.
+- Un toucher sur le niveau de réception (en haut à droite) ouvre le choix de l'antenne.
+- La clé API firmware n'est plus à gérer dans l'interface (elle est incluse dans l'appli).
+- « Temps de tour minimum » remplace « Tour minimum ». Le doublon « Outils de diagnostic » de Matériel et firmware est retiré.
+
 **Nouveau (interface, version de test, non volée)**
 - Contour lumineux complet autour de toutes les cartes de la page Chrono.
 - Pilotes : liste, sélection et suppression (avec confirmation) directement sur la page Chrono ; l'historique est conservé.

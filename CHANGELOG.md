@@ -14,6 +14,18 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ## 1.0 RC1 — Release Candidate (versionName `1.0-rc1`, versionCode 43) — non publiée
 
+### Évolutions interface, 3e lot (18/12/2026, branche `ui-reorg`, non publiée)
+Aucun changement de chronométrage, de détection, de RSSI, de seuils, de protocole, de clé de signature ni d'identifiant d'application. Aucun essai en vol ni sur matériel réel.
+- **Pilotes (écran Chrono)** : toucher le pilote sélectionné (ou le crayon) ouvre un champ pour renommer l'emplacement ; seul le nom change, l'identifiant et la fiche restent (le renommage se reporte à la fiche, comme dans Réglages › Pilotes). Nom vide ou déjà pris par un autre emplacement : refusé. « Ajouter un pilote » propose les fiches enregistrées pas encore sur la séance (même identifiant, même historique) ou un pilote générique « Pilote N » ; une fiche déjà sur la séance n'est jamais proposée ni ajoutée deux fois. Pilote 1 reste le premier, l'ordre est conservé. Nouveaux points d'entrée `renamePilot` et `addPilot` (timer.html).
+- **Aide « Comment brancher le récepteur ? »** : étapes USB (d'origine) ou Bluetooth selon le mode de connexion choisi, changement automatique.
+- **Doublon « Outils de diagnostic »** retiré de Réglages › Matériel et firmware (le bouton et son texte). Aucun outil supprimé : la page de l'onglet « Outils de diagnostic » est inchangée.
+- **Libellé** « Tour minimum (s) » → « Temps de tour minimum (s) » (Mode de session). Texte seul.
+- **Fiches pilotes** : suppression avec icône, confirmation (nombre de sessions affiché, annulation auto après 8 s), copie de sécurité avant suppression. Impossible pour une fiche « au chrono ». L'historique n'est pas touché ; les sessions gardent le nom du pilote : `pilotName` retombe sur le nom enregistré dans la session quand la fiche n'existe plus (avant : « ? »). Pas de changement de structure des données.
+- **Pistes** déplacées de Réglages › Chronométrage vers Réglages › Pilotes et drones (rubrique unique, descriptif adapté, mêmes données `c5x.tracks`). Ajout d'un bouton « Utiliser » pour choisir la piste depuis cette page. La description de la catégorie Chronométrage ne cite plus le temps de tour minimum (déplacé au lot précédent).
+- **Clé API firmware** : seuls la saisie, l'état « clé enregistrée » et le lien « Demander une clé » quittent Réglages › Matériel et firmware. Inchangés : `BuildConfig.FPVGATE_API_KEY`, `FirmwareFlasher.kt`, `flashSetApiKey` / `flashBuiltinKey`, `C5Flash.apiKey/setApiKey`. Une clé personnelle déjà enregistrée reste utilisée.
+- **Niveau de réception / antenne** (barres et badge INT/IPEX de l'en-tête) : un toucher ouvre Réglages › Matériel et firmware, positionné sur « Antenne de la C5-Zero » (navigation interne, `C5X.goAntenna`) ; refusé avec un message pendant une séance. Affichage et mesures inchangés.
+- Tests : `t80` ajouté ; `t52`, `t72`, `t77`, `t79` adaptés au doublon retiré.
+
 ### Amélioration de l'interface et des fonctions (18/12/2026, branche `ui-reorg`, non publiée)
 Aucun changement de chronométrage, de détection, de RSSI, de seuils ni de protocole. Aucun test en vol ni sur matériel réel.
 - **Contour lumineux** : le liseré gauche est remplacé par un contour complet (4 côtés, coins réguliers) sur toutes les cartes de la page Chrono (cartes d'accueil, Paramètres de session, Récepteur, signal, couloirs de séance). Couleurs et halo conservés ; halo retiré au thème « soleil ».

@@ -52,7 +52,7 @@ async def main():
         t=await E(ST); check("Connecté" in t and "câble USB" in t, "USB connecté ("+t+")")
         await E("C5X.openSettings('hw')"); await pg.wait_for_timeout(400)
         check("C5 connectée en USB" in await E("document.getElementById('c5xLinkInfo').innerText"), "Matériel : état USB")
-        check(not await E("!!document.getElementById('c5xDiag')") and await E("!!document.getElementById('c5xGoDiag')"), "Matériel : le diagnostic USB a quitté la page, un accès Outils de diagnostic le remplace")
+        check(not await E("!!document.getElementById('c5xDiag')") and not await E("!!document.getElementById('c5xGoDiag')"), "Matériel : le diagnostic USB a quitté la page et le doublon « Outils de diagnostic » aussi (l'onglet du menu suffit)")
         await E("C5X.openSettings('diag')"); await pg.wait_for_timeout(400)
         check(await E("!!document.getElementById('c5xDiag')"), "Outils de diagnostic : le bouton Diagnostic USB est là")
         # Coach : 4 onglets, rien de perdu

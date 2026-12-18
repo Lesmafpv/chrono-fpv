@@ -58,12 +58,7 @@ async def main():
         check(await E("!!document.querySelector('.c5x-cat[data-cat=diag]')"), "depuis le hub : retour au hub")
         await E("document.querySelector('.c5x-cat[data-cat=hw]').click()"); await pg.wait_for_timeout(400)
         check(not await E("!!document.getElementById('c5xDiag')") and await E("!!document.getElementById('c5xFlashOpen') && !!document.getElementById('c5xAnt')"), "Matériel et firmware : plus de diagnostic, firmware et antenne toujours là")
-        await E("document.getElementById('c5xGoDiag').click()"); await pg.wait_for_timeout(400)
-        await E("document.getElementById('c5xPrefsBack').click()"); await pg.wait_for_timeout(400)
-        check(await E("!!document.getElementById('c5xFlashOpen')"), "flèche retour : on revient à Matériel et firmware")
-        await E("document.getElementById('c5xGoDiag').click()"); await pg.wait_for_timeout(400)
-        await E("document.getElementById('c5xPrefsDone').click()"); await pg.wait_for_timeout(400)
-        check(await E("!!document.getElementById('c5xFlashOpen')"), "bouton du bas : retour à Matériel et firmware")
+        check(not await E("!!document.getElementById('c5xGoDiag')"), "Matériel et firmware : plus de sous-onglet « Outils de diagnostic » en doublon")
         check(not pg.errs, "aucune erreur JS "+str(pg.errs[:2])); await ctx.close()
 
         # --- tailles d'écran et thèmes ---

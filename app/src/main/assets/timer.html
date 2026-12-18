@@ -2668,6 +2668,25 @@ window.C5X?.hooks?.({
     cfg.pilots.splice(i, 1); save(); applyChannels(); renderSetup();
     return true;
   },
+  // Renommer l'emplacement d'un pilote : même identifiant, même association ; seul le nom change.
+  renamePilot: (i, name) => {
+    const p = cfg.pilots[i], nm = String(name ?? "").trim().slice(0, 16);
+    if (!p || running) return { ok: false, why: "state" };
+    if (!nm) return { ok: false, why: "empty" };
+    if (cfg.pilots.some((q, k) => k !== i && String(q.name).toLowerCase() === nm.toLowerCase())) return { ok: false, why: "dup" };
+    p.name = nm; save(); buildGraphs(); renderThresholds(); renderSetup();
+    return { ok: true };
+  },
+  // Ajouter un pilote : une fiche enregistrée ({ id, name }) ou un nouveau pilote générique (null). Jamais la même fiche deux fois.
+  addPilot: f => {
+    if (running || cfg.pilots.length >= MAX_PILOTS) return false;
+    if (f && f.id && cfg.pilots.some(p => p.id === f.id)) return false;
+    const used = new Set(cfg.pilots.map(p => p.mhz));
+    const mhz = DEFAULT_CHANNELS.find(x => !used.has(x)) ?? bandChannels().find(x => !used.has(x));
+    cfg.pilots.push({ id: f && f.id ? f.id : newPilotId(), name: f && f.name ? f.name : `${window.C5LANG === "en" ? "Pilot" : "Pilote"} ${cfg.pilots.length + 1}`, mhz });
+    save(); applyChannels(); renderSetup();
+    return true;
+  },
   calibBlock: () => running ? "run" : scanning ? "scan" : null,
   applyGate: id => applyGateModel(id),
   calibrate: () => openCalib(),

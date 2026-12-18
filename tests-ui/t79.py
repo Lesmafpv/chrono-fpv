@@ -97,11 +97,9 @@ async def main():
         check(await home(), "flèche depuis la liste des catégories : retour au Chrono")
         # diagnostic depuis le Chrono → matériel → diagnostic → retour matériel → retour Chrono
         await E("document.getElementById('c5xRxHead').click()"); await pg.wait_for_timeout(300)
-        await E("document.getElementById('c5xGoDiag').click()"); await pg.wait_for_timeout(300)
+        check(not await E("!!document.getElementById('c5xGoDiag')"), "Matériel et firmware : pas de doublon « Outils de diagnostic »")
         await E("document.getElementById('c5xPrefsDone').click()"); await pg.wait_for_timeout(300)
-        check(await E("!!document.getElementById('c5xFlashOpen')"), "Outils de diagnostic → retour à Matériel et firmware")
-        await E("document.getElementById('c5xPrefsDone').click()"); await pg.wait_for_timeout(300)
-        check(await home(), "…puis retour à l'écran Chrono")
+        check(await home(), "…retour à l'écran Chrono")
         check(not pg.errs,"aucune erreur JS "+str(pg.errs[:2])); await ctx.close()
 
         # ---- 4. pilotes : ajout, sélection (drone du pilote choisi), suppression confirmée

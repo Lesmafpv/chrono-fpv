@@ -54,3 +54,6 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
 - Série 1.1.2 (interface), 2e lot, 18/12/2026, branche `ui-reorg`, non publiée : contour complet des cartes Chrono, gates par défaut « Gate N »,
   calibration avec messages visibles, retour vers le Chrono, pilotes (liste/sélection/suppression confirmée), tour minimum dans « Mode de session ».
   Tests : 177 JS, Kotlin, lint 0 erreur, UI complète OK (t79 ajouté ; t8 en échec avant et après). Essais physiques : aucun.
+- Série 1.1.2 (interface), 3e lot, 18/12/2026, branche `ui-reorg`, non publiée : renommage et ajout de pilotes depuis les fiches, aide de branchement USB/Bluetooth,
+  doublon diagnostic retiré, « Temps de tour minimum », suppression de fiches pilotes, Pistes dans « Pilotes et drones », saisie de la clé API retirée de l'interface
+  (clé intégrée inchangée), niveau de réception cliquable vers l'antenne. Tests : t80 ajouté. Essais physiques : aucun.

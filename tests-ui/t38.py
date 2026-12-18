@@ -48,9 +48,11 @@ async def main():
         await E("window.__offline=false; C5Flash.close()")
         # settings hw key UI
         await E("C5X.openSettings('hw')"); await pg.wait_for_timeout(300)
-        print("key stat:", await E("document.getElementById('c5xKeyStat').innerText"))
-        await E("document.getElementById('c5xKeyDel').click()"); await pg.wait_for_timeout(100)
-        print("after clear:", await E("document.getElementById('c5xKeyStat').innerText"), "| native key:", repr(await E("window.__key")))
+        # 1.1.2 : la saisie de la clé a quitté l'interface ; la clé (intégrée ou déjà enregistrée) reste lue et transmise
+        print("key UI absent:", await E("!document.getElementById('c5xKeyStat') && !document.getElementById('c5xKeyIn') && !document.getElementById('c5xKeySave')"))
+        print("stored key:", repr(await E("C5Flash.apiKey()")))
+        await E("C5Flash.setApiKey('')"); await pg.wait_for_timeout(100)
+        print("after clear:", repr(await E("C5Flash.apiKey()")), "| native key:", repr(await E("window.__key")))
         await E("document.getElementById('c5xFlashOpen').click()"); await pg.wait_for_timeout(300)
         # fpvgate link preset
         await E("C5Flash.close()"); await E("C5Flash.setApiKey('K2')")
