@@ -254,7 +254,7 @@ html[data-theme=oled] body.c5x-big #scrRun .lanes.n2 .lane .stats b { font-size:
    restent celles de chaque thème (variables --accent, --panel, --line…). */
 :root { --c5x-tap: 48px; --c5x-gap: 16px; --c5x-ease: cubic-bezier(.2, .7, .3, 1); }
 button, select, .seg button, .stepper button { min-height: 44px; touch-action: manipulation; }
-button.primary, .c5x-btns > button, .c5x-startbar button { min-height: var(--c5x-tap); }
+button.primary, .c5x-btns > button { min-height: var(--c5x-tap); }
 select { min-height: 44px; max-width: 100%; }
 input[type="text"], input[type="number"] { min-height: 44px; }
 label.check { min-height: 44px; display: flex; align-items: center; gap: 10px; }
@@ -266,14 +266,6 @@ label.check { min-height: 44px; display: flex; align-items: center; gap: 10px; }
 section.screen:not([hidden]), #c5xHistory:not([hidden]), #c5xPrefs:not([hidden]) { animation: c5xScreenIn .16s var(--c5x-ease); }
 @keyframes c5xScreenIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .c5x-recov-in { animation: c5xScreenIn .18s var(--c5x-ease); }
-/* barre Démarrer (écran Chrono) au-dessus des onglets */
-.c5x-startbar { position: fixed; left: 0; right: 0; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 39; padding: 8px 12px;
-  background: linear-gradient(to top, var(--bg) 55%, transparent); animation: c5xScreenIn .14s var(--c5x-ease); }
-.c5x-startbar button { width: 100%; max-width: 720px; display: block; margin: 0 auto; font-size: 18px; }
-body.c5x-running .c5x-startbar { display: none; }
-/* bouton Démarrer d'origine masqué quand la barre fixe est affichée ; le contenu garde de la place sous la barre */
-body.c5x-startfix #btnStart { display: none !important; }
-body.c5x-startfix #scrSetup { padding-bottom: 20px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

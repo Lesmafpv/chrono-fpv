@@ -14,7 +14,7 @@ Le détail technique est dans `CHANGELOG.md`.
 
 **Nouveau (interface, 4e lot, version de test)**
 - Le thème « Compétition » devient « Personnalisé » : même look, avec la couleur de fond de ton choix (Réglages › Affichage et voix). Le dégradé s'adapte à ta couleur et elle est gardée au redémarrage.
-- Le bouton « Démarrer » reste fixé en bas de l'écran Chrono pendant le défilement.
+- Le bouton « Démarrer » est tout en bas de la page Chrono (il faut faire défiler jusqu'en bas) ; pas de barre fixe (annulé au 5e lot).
 
 **Nouveau (interface, 3e lot, version de test)**
 - Pilotes : on peut renommer un emplacement, et ajouter un pilote depuis une fiche déjà enregistrée ou avec un nom générique.

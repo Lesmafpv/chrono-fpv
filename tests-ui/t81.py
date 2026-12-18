@@ -1,5 +1,5 @@
 # 1.1.2 (4e série) : thème « Compétition » devenu « Personnalisé » (couleur de fond au choix, dégradé adaptatif, sauvegarde)
-# et barre « Démarrer » fixe en bas de l'écran Chrono.
+# et bouton « Démarrer » en bas du contenu (barre fixe abandonnée).
 import asyncio, json
 from base import *
 ok=True
@@ -85,33 +85,21 @@ async def main():
         check("Custom" in await E("[...document.querySelectorAll('#c5xTheme button')].map(b=>b.textContent)") and "Background colour" in await E("document.querySelector('.c5x-bgrow').innerText"), "anglais : « Custom » et « Background colour »")
         await ctx.close()
 
-        # ---- 5. barre Démarrer fixe
+        # ---- 5. bouton Démarrer : tout en bas du contenu, dans le flux (ni fixe ni flottant)
         for w,h in [(320,568),(360,740),(412,915),(800,1280)]:
             ctx,pg=await page(b,{"theme":"neon","uiLang":"fr"},w,h); E=pg.evaluate; await pg.wait_for_timeout(2000)
-            BAR="(()=>{const r=document.getElementById('c5xStartBar').getBoundingClientRect();return [Math.round(r.top),Math.round(r.bottom)]})()"
-            check(not await E("document.getElementById('c5xStartBar').hidden"), "%d×%d : la barre Démarrer est affichée"%(w,h))
-            p0=await E(BAR)
-            await E("window.scrollTo(0,400)"); await pg.wait_for_timeout(200); p1=await E(BAR)
-            await E("window.scrollTo(0,document.documentElement.scrollHeight)"); await pg.wait_for_timeout(200); p2=await E(BAR)
-            check(p0==p1==p2 and p0[1]<=h, "%d×%d : la barre ne bouge pas pendant le défilement %s"%(w,h,p0))
-            tabs=await E("Math.round(document.getElementById('c5xTabs').getBoundingClientRect().top)")
-            check(p0[1]<=tabs+1, "%d×%d : elle reste au-dessus des onglets (barre %d ≤ onglets %d)"%(w,h,p0[1],tabs))
-            gap=await E("(()=>{const bt=[...document.querySelectorAll('#scrSetup button, #scrSetup select, #scrSetup input, #scrSetup label')].filter(e=>e.offsetHeight&&e.getBoundingClientRect().height>0);const last=bt.map(e=>e.getBoundingClientRect().bottom).reduce((a,b)=>Math.max(a,b),0);return Math.round(document.getElementById('c5xStartBar').getBoundingClientRect().top-last)})()")
-            check(gap>=8, "%d×%d : en bas de page, le dernier élément n'est pas masqué (marge %d px)"%(w,h,gap))
-            check(not await E("getComputedStyle(document.getElementById('btnStart')).display!=='none'"), "%d×%d : le bouton d'origine est masqué (pas de doublon)"%(w,h))
+            check(not await E("!!document.getElementById('c5xStartBar')"), "%d×%d : plus de barre Démarrer fixe"%(w,h))
+            pos=await E("(()=>{let e=document.getElementById('btnStart'),r=[];while(e&&e!==document.documentElement){r.push(getComputedStyle(e).position);e=e.parentElement}return r})()")
+            check(not any(x in ("fixed","sticky") for x in pos), "%d×%d : bouton dans le flux normal (positions %s)"%(w,h,sorted(set(pos))))
+            vis0=await E("(()=>{const r=document.getElementById('btnStart').getBoundingClientRect();return r.top<innerHeight&&r.bottom>0})()")
+            check(not vis0, "%d×%d : bouton non visible en arrivant sur la page"%(w,h))
+            await E("window.scrollTo(0,document.documentElement.scrollHeight)"); await pg.wait_for_timeout(300)
+            r=await E("(()=>{const r=document.getElementById('btnStart').getBoundingClientRect(),t=document.getElementById('c5xTabs').getBoundingClientRect();return [Math.round(r.top),Math.round(r.bottom),Math.round(t.top)]})()")
+            check(0<=r[0] and r[1]<=r[2]+1, "%d×%d : en fin de défilement le bouton est visible, au-dessus des onglets %s"%(w,h,r))
             if w==360:
-                # fonctionnement réel : la barre lance la séance
-                await E("document.querySelector('#c5xStartBar button').click()"); await pg.wait_for_timeout(2500)
-                check(await E("document.body.classList.contains('c5x-running') || !document.getElementById('scrRun').hidden || !document.getElementById('scrCountdown')?.hidden"), "un toucher sur la barre démarre bien la séance")
-                check(await E("document.getElementById('c5xStartBar').hidden"), "la barre disparaît pendant la séance")
+                await E("document.getElementById('btnStart').click()"); await pg.wait_for_timeout(2500)
+                check(await E("document.body.classList.contains('c5x-running') || !document.getElementById('scrRun').hidden"), "le bouton lance toujours la séance")
             check(not pg.errs, "aucune erreur JS "+str(pg.errs[:2])); await ctx.close()
-        # barre masquée hors écran Chrono
-        ctx,pg=await page(b,{"theme":"neon","uiLang":"fr"},400,800); E=pg.evaluate; await pg.wait_for_timeout(2000)
-        for tab in ["hist","prefs"]:
-            await E("document.querySelector('#c5xTabs [data-tab=%s]').click()"%tab); await pg.wait_for_timeout(500)
-            check(await E("document.getElementById('c5xStartBar').hidden"), "onglet %s : pas de barre Démarrer"%tab)
-        await E("document.querySelector('#c5xTabs [data-tab=chrono]').click()"); await pg.wait_for_timeout(500)
-        check(not await E("document.getElementById('c5xStartBar').hidden"), "retour sur Chrono : la barre revient")
         await ctx.close(); await b.close()
     print("RESULT", "OK" if ok else "FAIL")
 asyncio.run(main())

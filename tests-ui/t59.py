@@ -104,7 +104,8 @@ async def main():
         check("seuils" in tx[6] and "gate calibrée" in tx[6],"réglages : explique les seuils de la gate au lieu de la sensibilité")
         # appuis bloqués : un tap sur Démarrer pendant le tutoriel ne lance rien
         await E("C5Tuto.start(6)"); await pg.wait_for_timeout(500)
-        bx=await E("(()=>{const r=document.getElementById('c5xStartBar').hidden?document.getElementById('btnStart').getBoundingClientRect():document.querySelector('#c5xStartBar button').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
+        await E("document.getElementById('btnStart').scrollIntoView({block:'center'})"); await pg.wait_for_timeout(300)
+        bx=await E("(()=>{const r=document.getElementById('btnStart').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
         await pg.mouse.click(bx[0],bx[1]); await pg.wait_for_timeout(400)
         check(await E("document.getElementById('scrRun').hidden"),"appuis sur l'appli bloqués pendant le tutoriel (Démarrer ne part pas)")
         # une session qui démarre ferme le tutoriel

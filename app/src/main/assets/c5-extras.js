@@ -3554,27 +3554,7 @@
     }
     $("c5xHistBack").onclick = function () { closePanels(); };
 
-    // Barre « Démarrer » fixée en bas de l'écran Chrono (au-dessus des onglets) : elle ne bouge pas quand le contenu défile
-    // et ne fait qu'actionner le vrai bouton (même logique). Le bouton d'origine, en bas de page, est masqué pour éviter le doublon.
-    var startBtn = $("btnStart");
-    if (startBtn) {
-      var sb = document.createElement("div"); sb.id = "c5xStartBar"; sb.className = "c5x-startbar"; sb.hidden = true;
-      sb.innerHTML = '<button class="primary">' + L("Démarrer", "Start") + "</button>";
-      sb.firstChild.onclick = function () { startBtn.click(); };
-      document.body.appendChild(sb);
-      var upd = function () {
-        var scr = $("scrSetup"), B = document.body.classList;
-        var open = scr && !scr.hidden && $("c5xHistory").hidden && $("c5xPrefs").hidden && (!$("c5xCoach") || $("c5xCoach").hidden) && !B.contains("c5x-running") && !B.contains("calib-open");
-        var hide = !(open && !startBtn.disabled);
-        if (sb.hidden !== hide) sb.hidden = hide;   // n'écrire que si ça change : sinon l'observateur se relancerait sans fin
-        if (B.contains("c5x-startfix") === hide) B.toggle("c5x-startfix", !hide);   // le bouton d'origine ne se masque que si la barre est là
-        if (sb.firstChild.textContent !== startBtn.textContent) sb.firstChild.textContent = startBtn.textContent;
-      };
-      upd();
-      var pend = false;
-      new MutationObserver(function () { if (!pend) { pend = true; requestAnimationFrame(function () { pend = false; upd(); }); } })
-        .observe(document.body, { attributes: true, subtree: true, attributeFilter: ["hidden", "class", "disabled"] });
-    }
+    var startBtn = $("btnStart");   // le bouton « Démarrer » reste en bas du contenu de la page Chrono (dans le flux, sans position fixe)
     // Raccourcis : historique sous « Start » et sur l'écran des résultats.
     if (startBtn) {
       var b1 = document.createElement("button");

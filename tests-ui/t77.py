@@ -6,7 +6,7 @@ ok=True
 def check(c,m):
     global ok
     print(("OK  " if c else "FAIL")+" "+m); ok=ok and c
-ORDER="""(()=>{const sel=['#c5xRxCard','#c5xQuick','#setupOptions','#c5xHomeDetect','#signalCard'];
+ORDER="""(()=>{const sel=['#c5xRxCard','#c5xQuick','#setupOptions','#c5xHomeDetect','#signalCard','#btnStart'];
  const els=sel.map(s=>document.querySelector(s)); const y=els.map(e=>e?Math.round(e.getBoundingClientRect().top+scrollY):-1); return JSON.stringify(y)})()"""
 async def main():
     async with async_playwright() as p:
@@ -14,7 +14,7 @@ async def main():
         ctx,pg=await page(b,{"theme":"neon"}); E=pg.evaluate
         await pg.wait_for_timeout(2500)
         # --- ordre et contenu ---
-        y=json.loads(await E(ORDER)); check(all(v>=0 for v in y) and y==sorted(y) and len(set(y))==5 and not (await E("document.getElementById('c5xStartBar').hidden")), "ordre : Récepteur, Paramètres de session, Mode de session, Calibrer/preset, graphique RSSI ; Démarrer fixé en bas (barre) "+str(y))
+        y=json.loads(await E(ORDER)); check(all(v>=0 for v in y) and y==sorted(y) and len(set(y))==6, "ordre : Récepteur, Paramètres de session, Mode de session, Calibrer/preset, graphique RSSI ; Démarrer fixé en bas (barre) "+str(y))
         check(await E("document.querySelector('#c5xQuick > h2').innerText")=="Paramètres de session", "titre « Paramètres de session »")
         inq=await E("['c5xQDrone','c5xQGate','c5xQTrack','c5xHomePilots','c5xHpChips','c5xHpAdd'].every(i=>document.getElementById('c5xQuick').contains(document.getElementById(i)))")
         check(inq, "Drone, Gate, Piste et Pilotes sont dans Paramètres de session")
