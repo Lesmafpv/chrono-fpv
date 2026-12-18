@@ -7,6 +7,10 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
 
+**Corrections (6e lot, version de test)**
+- Mode de session : le bouton sélectionné change de couleur même sur un WebView ancien.
+- Coach FPV : tous les pilotes enregistrés sont proposés ; les conseils utilisent les données du pilote choisi.
+
 **Corrections (5e lot, version de test)**
 - Bluetooth : le bouton sélectionne le mode tout de suite, même sans boîtier (le message « Mode Bluetooth impossible » reste affiché) ; l'aide de branchement est accessible sans connexion. Idem dans Matériel et firmware.
 - Course « Premier à N tours » : le chrono démarre exactement au GO ; le premier passage dans la gate est un passage normal (fin du tour 1). N tours = N passages après le GO.

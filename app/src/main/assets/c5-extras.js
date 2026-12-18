@@ -1487,6 +1487,8 @@
   function coachPilots() {
     var cfg = loadJson("c5mk.timer", {}), ids = [], h = history();
     (cfg.pilots || []).forEach(function (p) { if (p.id && ids.indexOf(p.id) < 0) ids.push(p.id); });
+    // Tous les pilotes enregistrés (fiches du registre c5x.pilots), même sans emplacement actif ni session : même source que partout ailleurs.
+    registry().forEach(function (r) { if (r && r.id && ids.indexOf(r.id) < 0) ids.push(r.id); });
     h.forEach(function (s) { s.pilots.forEach(function (p) { if (p.pid && ids.indexOf(p.pid) < 0) ids.push(p.pid); }); });
     return ids;
   }

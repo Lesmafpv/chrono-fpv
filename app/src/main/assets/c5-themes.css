@@ -98,8 +98,11 @@ html[data-theme=competition] h1, html[data-theme=competition] .lane .name, html[
 html[data-theme=competition] .card, html[data-theme=competition] .lane { border-radius: 16px; border-color: color-mix(in srgb, var(--accent) 16%, var(--line)); }
 html[data-theme=competition] button, html[data-theme=competition] .seg, html[data-theme=competition] select, html[data-theme=competition] input[type=text], html[data-theme=competition] input[type=number] { border-radius: 12px; }
 html[data-theme=competition] .seg button { border-radius: 9px; }
-html[data-theme=competition] .seg button.on { background: linear-gradient(135deg, var(--accent-fill, var(--accent)), color-mix(in srgb, var(--accent) 60%, var(--accent-2))); color: var(--accent-ink);
-  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 35%, transparent); }
+/* Les boutons choisis ont d'abord un fond uni (toujours valide) ; le dégradé n'est ajouté que si le WebView connaît color-mix() :
+   une déclaration avec var() + color-mix() inconnue serait acceptée puis annulée au calcul, et le bouton resterait sans couleur. */
+html[data-theme=competition] .seg button.on { background: var(--accent-fill, var(--accent)); color: var(--accent-ink); }
+@supports (background: color-mix(in srgb, red 50%, blue)) { html[data-theme=competition] .seg button.on { background: linear-gradient(135deg, var(--accent-fill, var(--accent)), color-mix(in srgb, var(--accent) 60%, var(--accent-2)));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 35%, transparent); } }
 html[data-theme=competition] button.primary { font-family: "Chakra Petch", sans-serif; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
   background: linear-gradient(135deg, var(--accent-fill, var(--accent)), color-mix(in srgb, var(--accent) 65%, var(--accent-2))); color: var(--accent-ink); border-color: transparent;
   box-shadow: 0 8px 26px color-mix(in srgb, var(--accent) 32%, transparent); }
@@ -346,9 +349,10 @@ body.c5x-home #setupOptions > div, body.c5x-home #setupOptions > label { margin:
 .c5x-hfmts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .c5x-hfmts button { flex-direction: column; gap: 4px; min-height: 64px; font-size: 12.5px; line-height: 1.2; text-align: center; }
 .c5x-hfmts button svg { width: 20px; height: 20px; }
-.c5x-hseg2 button.on, .c5x-hfmts button.on { color: var(--accent-ink); border-color: transparent;
+.c5x-hseg2 button.on, .c5x-hfmts button.on { color: var(--accent-ink); border-color: transparent; background: var(--accent-fill, var(--accent)); }
+@supports (background: color-mix(in srgb, red 50%, blue)) { .c5x-hseg2 button.on, .c5x-hfmts button.on {
   background: linear-gradient(135deg, var(--accent-fill, var(--accent)), color-mix(in srgb, var(--accent) 62%, var(--accent-2)));
-  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); }
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 32%, transparent); } }
 #c5xHmFmtBox { display: grid; gap: 8px; margin-top: 4px; }
 #c5xHmFmtBox[hidden] { display: none; }
 body.c5x-home #modeHint { margin: 0 !important; font-size: 13px; }
@@ -430,7 +434,8 @@ body.c5x-home #scrSetup .c5x-hcard, body.c5x-home #scrSetup .c5x-hcompact { marg
 .c5x-tbub > .c5x-ttext { flex: 1 1 auto; }
 .c5x-tbub.mid { max-height: 80vh; }
 .c5x-ttext span { border-radius: 4px; transition: background .2s, color .2s; }
-.c5x-ttext span.on { color: var(--text); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.c5x-ttext span.on { color: var(--text); background: var(--panel2); }
+@supports (background: color-mix(in srgb, red 50%, blue)) { .c5x-ttext span.on { background: color-mix(in srgb, var(--accent) 16%, transparent); } }
 .c5x-tnote { margin: 0; font-size: 13px; color: var(--warn); }
 .c5x-tnote[hidden] { display: none; }
 .c5x-tctl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
