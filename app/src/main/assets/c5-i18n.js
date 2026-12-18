@@ -115,7 +115,7 @@
     ["Receiver disconnected", "Récepteur déconnecté"],
     // écrans ajoutés par l'appli (écrits en français)
     ["Timer", "Chrono"], ["History", "Historique"], ["Settings", "Réglages"],
-    ["Theme", "Thème"], ["Competition", "Compétition"], ["Neon", "Néon"], ["Sunlight", "Plein soleil"], ["Classic", "Classique"],
+    ["Theme", "Thème"], ["Custom", "Personnalisé"], ["Neon", "Néon"], ["Sunlight", "Plein soleil"], ["Classic", "Classique"],
     ["Deep black, neon accent, dashboard-style digits.", "Noir profond, accent néon, chiffres façon tableau de bord."],
     ["Inspired by goggle OSDs: monospace type, corner brackets, cyan.", "Inspiré de l'OSD des lunettes : police monospace, crochets d'angle, cyan."],
     ["White background, bold black, huge digits: readable outdoors.", "Fond blanc, noir épais, très gros chiffres : pour lire l'écran dehors."],

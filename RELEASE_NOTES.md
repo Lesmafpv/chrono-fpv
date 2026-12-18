@@ -7,6 +7,10 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
 
+**Nouveau (interface, 4e lot, version de test)**
+- Le thème « Compétition » devient « Personnalisé » : même look, avec la couleur de fond de ton choix (Réglages › Affichage et voix). Le dégradé s'adapte à ta couleur et elle est gardée au redémarrage.
+- Le bouton « Démarrer » reste fixé en bas de l'écran Chrono pendant le défilement.
+
 **Nouveau (interface, 3e lot, version de test)**
 - Pilotes : on peut renommer un emplacement, et ajouter un pilote depuis une fiche déjà enregistrée ou avec un nom générique.
 - « Comment brancher le récepteur ? » suit le mode choisi (USB ou Bluetooth).

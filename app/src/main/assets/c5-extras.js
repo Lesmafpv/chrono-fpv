@@ -21,9 +21,9 @@
     ambre:     { label: "Ambre",     c: "#ffb000" },
     jaune:     { label: "Jaune",     c: "#ffd21f" },
   };
-  var THEMES = { competition: "Compétition", neon: "Néon", oled: "OLED", osd: "OSD", soleil: "Plein soleil", classique: "Classique" };
+  var THEMES = { competition: "Personnalisé", neon: "Néon", oled: "OLED", osd: "OSD", soleil: "Plein soleil", classique: "Classique" };
   var THEME_HINT = {
-    competition: "Bleu nuit, bleu électrique et violet : le look chrono de compétition.",
+    competition: "Le look chrono de compétition (bleu nuit, bleu électrique et violet), avec la couleur de fond de ton choix.",
     neon: "Noir profond, accent néon, chiffres façon tableau de bord.",
     osd: "Inspiré de l'OSD des lunettes : police monospace, crochets d'angle, cyan.",
     soleil: "Fond blanc, noir épais, très gros chiffres : pour lire l'écran dehors.",
@@ -47,6 +47,7 @@
   if (prefs.theme === "sombre") prefs.theme = "classique";
   if (prefs.theme === "clair") prefs.theme = "soleil";
   if (!THEMES[prefs.theme]) prefs.theme = "neon";
+  if (!/^#[0-9a-f]{6}$/i.test(prefs.bgColor || "")) delete prefs.bgColor;   // couleur de fond du thème Personnalisé (facultative)
   if (!ACCENTS[prefs.accent] && !(prefs.accent === "perso" && /^#[0-9a-f]{6}$/i.test(prefs.customAccent || ""))) prefs.accent = "auto";
 
   var $ = function (id) { return document.getElementById(id); };
@@ -232,9 +233,41 @@
     }
     var c2 = accent2Color();
     st.setProperty("--accent-2", c2); st.setProperty("--accent-2-ink", inkFor(c2));
+    var bg = prefs.theme === "competition" && prefs.bgColor ? bgPalette(prefs.bgColor) : null;
+    BG_VARS.forEach(function (k) { if (bg && bg[k]) st.setProperty(k, bg[k]); else st.removeProperty(k); });
+    var bar = bg ? bg["--bg"] : BAR[prefs.theme];
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", BAR[prefs.theme]);
-    if (N && N.setBars) try { N.setBars(BAR[prefs.theme], prefs.theme === "soleil"); } catch (e) {}
+    if (meta) meta.setAttribute("content", bar);
+    if (N && N.setBars) try { N.setBars(bar, prefs.theme === "soleil"); } catch (e) {}
+  }
+  // Thème Personnalisé : la couleur choisie donne la teinte du fond (foncé, pour que le texte clair reste lisible)
+  // et le halo du dégradé. Sans couleur choisie, rien n'est posé : le thème garde son look d'origine.
+  var BG_VARS = ["--bg", "--surface", "--surface-1", "--surface-2", "--surface-inset", "--panel", "--panel2", "--line", "--line2", "--rule", "--rule-strong",
+    "--text", "--ink", "--soft", "--ink-2", "--muted", "--ink-3", "--bg-glow", "--bg-glow2", "--bg-glow-k", "--bg-glow2-k"];
+  function toHsl(hex) {
+    var n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, h = 0, sat = 0;
+    if (d) {
+      sat = d / (1 - Math.abs(2 * l - 1));
+      h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h = (h * 60 + 360) % 360;
+    }
+    return [h, sat, l];
+  }
+  function hslHex(h, sat, l) {
+    l = Math.max(0, Math.min(1, l)); sat = Math.max(0, Math.min(1, sat));
+    var c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    var rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return "#" + rgb.map(function (v) { return ("0" + Math.round((v + m) * 255).toString(16)).slice(-2); }).join("");
+  }
+  function bgPalette(hex) {
+    var c = toHsl(hex), h = c[0], sat = Math.min(c[1], 0.75), lb = Math.max(0.035, Math.min(c[2], 0.16)), f = Math.min(1, sat / 0.5);
+    var H = function (sa, l) { return hslHex(h, sa, l); };
+    var base = H(sat, lb), p1 = H(sat, lb + 0.039), p2 = H(sat, lb + 0.075), l1 = H(sat, lb + 0.125), l2 = H(sat, lb + 0.205);
+    var t1 = H(f, 0.96), t2 = H(0.4 * f, 0.84), t3 = H(0.23 * f, 0.61);
+    return { "--bg": base, "--surface": base, "--surface-1": p1, "--surface-2": p2, "--surface-inset": H(sat, lb * 0.9), "--panel": p1, "--panel2": p2,
+      "--line": l1, "--line2": l2, "--rule": l1, "--rule-strong": l2, "--text": t1, "--ink": t1, "--soft": t2, "--ink-2": t2, "--muted": t3, "--ink-3": t3,
+      "--bg-glow": hex, "--bg-glow2": hueShift(hex, 40), "--bg-glow-k": "28%", "--bg-glow2-k": "18%" };
   }
   // Texte noir sur les couleurs claires, blanc sur les foncées (couleur perso).
   function inkFor(hex) {
@@ -2579,7 +2612,7 @@
     }
     return "";
   }
-  function THEMES_L() { return window.C5LANG === "en" ? { competition: "Competition", neon: "Neon", oled: "OLED", osd: "OSD", soleil: "Sunlight", classique: "Classic" } : THEMES; }
+  function THEMES_L() { return window.C5LANG === "en" ? { competition: "Custom", neon: "Neon", oled: "OLED", osd: "OSD", soleil: "Sunlight", classique: "Classic" } : THEMES; }
   function appVersion() { try { return (N && N.appVersion && N.appVersion()) || ""; } catch (e) { return ""; } }
   // « 1.0-beta2 » s'affiche « 1.0 bêta 2 » (ou « 1.0 beta 2 » en anglais).
   function versionLabel() {
@@ -3068,7 +3101,11 @@
         '<div class="card c5x-opts" style="margin-top:16px">' + dronesHtml() + "</div>" +
         '<div class="card c5x-opts" style="margin-top:16px" id="c5xTracks"><h2>' + L("Pistes", "Tracks") + "</h2>" + tracksHtml() + "</div>" +
         '<div class="card c5x-opts" style="margin-top:16px" id="c5xRegBox">' + regHtml() + "</div>";
-      case "display": return sec("Thème", seg("c5xTheme", THEMES, prefs.theme) + muted(THEME_HINT[prefs.theme])) +
+      case "display": return sec("Thème", seg("c5xTheme", THEMES, prefs.theme) + muted(THEME_HINT[prefs.theme]) + (prefs.theme === "competition" ?
+          '<div class="c5x-bgrow"><div><b>' + L("Couleur du fond", "Background colour") + "</b><small>" + L("Touche la pastille : le dégradé du fond s'adapte à ta couleur.", "Tap the swatch: the background gradient adapts to your colour.") + "</small></div>" +
+          '<label class="c5x-perso' + (prefs.bgColor ? " on" : "") + '" title="' + L("Couleur du fond", "Background colour") + '"' + (prefs.bgColor ? ' style="background:' + prefs.bgColor + '"' : "") + '><input type="color" id="c5xBgPick" value="' + (prefs.bgColor || "#1a3470") +
+          '" aria-label="' + L("Couleur du fond", "Background colour") + '"><span>' + L("Fond", "Back") + "</span></label>" +
+          '<button class="ghost" id="c5xBgReset"' + (prefs.bgColor ? "" : " hidden") + ">" + L("Par défaut", "Default") + "</button></div>" : "")) +
         sec("Couleur d'accent", '<div class="c5x-sw" id="c5xAccent">' +
           '<button data-v="auto" class="' + (prefs.accent === "auto" ? "on" : "") + '" style="background:' + (THEME_ACCENT[prefs.theme] || "#3987e5") + ';color:#0b0b0b;font-weight:700;font-size:12px" aria-label="Couleur du thème">Auto</button>' +
           Object.keys(ACCENTS).map(function (k) {
@@ -3279,6 +3316,13 @@
       place("c5xSlotVoice", "voice");
       $("c5xTheme").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.theme = b.dataset.v; changed(); };
       $("c5xAccent").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.accent = b.dataset.v; changed(); };
+      if ($("c5xBgPick")) {
+        $("c5xBgPick").oninput = function () {   // appliqué tout de suite, enregistré avec les préférences
+          prefs.bgColor = this.value; applyTheme(); savePrefs();
+          var lb = this.closest("label"); lb.classList.add("on"); lb.style.background = this.value; $("c5xBgReset").hidden = false;
+        };
+        $("c5xBgReset").onclick = function () { delete prefs.bgColor; savePrefs(); applyTheme(); renderPrefs(); };
+      }
       $("c5xPick").onchange = function () { prefs.customAccent = this.value; prefs.accent = "perso"; changed(); };
       $("c5xLang").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.voiceLang = b.dataset.v; savePrefs(); renderPrefs(); };
       $("c5xRate").oninput = function () { prefs.voiceRate = Number(this.value); $("c5xRateOut").textContent = nb1(prefs.voiceRate); savePrefs(); };
@@ -3505,22 +3549,23 @@
     }
     $("c5xHistBack").onclick = function () { closePanels(); };
 
-    // Barre « Démarrer » toujours à portée de pouce sur l'écran Chrono : elle n'apparaît que
-    // quand le vrai bouton est hors de l'écran, et ne fait que l'actionner (même logique).
+    // Barre « Démarrer » fixée en bas de l'écran Chrono (au-dessus des onglets) : elle ne bouge pas quand le contenu défile
+    // et ne fait qu'actionner le vrai bouton (même logique). Le bouton d'origine, en bas de page, est masqué pour éviter le doublon.
     var startBtn = $("btnStart");
-    if (startBtn && "IntersectionObserver" in window) {
+    if (startBtn) {
       var sb = document.createElement("div"); sb.id = "c5xStartBar"; sb.className = "c5x-startbar"; sb.hidden = true;
       sb.innerHTML = '<button class="primary">' + L("Démarrer", "Start") + "</button>";
       sb.firstChild.onclick = function () { startBtn.click(); };
       document.body.appendChild(sb);
-      var seen = true;
       var upd = function () {
-        var scr = $("scrSetup"), open = scr && !scr.hidden && $("c5xHistory").hidden && $("c5xPrefs").hidden && (!$("c5xCoach") || $("c5xCoach").hidden) && !document.body.classList.contains("c5x-running");
-        var hide = !(open && !seen && !startBtn.disabled);
+        var scr = $("scrSetup"), B = document.body.classList;
+        var open = scr && !scr.hidden && $("c5xHistory").hidden && $("c5xPrefs").hidden && (!$("c5xCoach") || $("c5xCoach").hidden) && !B.contains("c5x-running") && !B.contains("calib-open");
+        var hide = !(open && !startBtn.disabled);
         if (sb.hidden !== hide) sb.hidden = hide;   // n'écrire que si ça change : sinon l'observateur se relancerait sans fin
+        if (B.contains("c5x-startfix") === hide) B.toggle("c5x-startfix", !hide);   // le bouton d'origine ne se masque que si la barre est là
         if (sb.firstChild.textContent !== startBtn.textContent) sb.firstChild.textContent = startBtn.textContent;
       };
-      new IntersectionObserver(function (en) { seen = en[0].isIntersecting; upd(); }, { rootMargin: "0px 0px -80px 0px" }).observe(startBtn);
+      upd();
       var pend = false;
       new MutationObserver(function () { if (!pend) { pend = true; requestAnimationFrame(function () { pend = false; upd(); }); } })
         .observe(document.body, { attributes: true, subtree: true, attributeFilter: ["hidden", "class", "disabled"] });

@@ -57,3 +57,5 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
 - Série 1.1.2 (interface), 3e lot, 18/12/2026, branche `ui-reorg`, non publiée : renommage et ajout de pilotes depuis les fiches, aide de branchement USB/Bluetooth,
   doublon diagnostic retiré, « Temps de tour minimum », suppression de fiches pilotes, Pistes dans « Pilotes et drones », saisie de la clé API retirée de l'interface
   (clé intégrée inchangée), niveau de réception cliquable vers l'antenne. Tests : t80 ajouté. Essais physiques : aucun.
+- Série 1.1.2 (interface), 4e lot, 18/12/2026, branche `ui-reorg`, non publiée : thème « Compétition » renommé « Personnalisé » avec couleur de fond au choix
+  (dégradé adaptatif, enregistré dans les préférences), barre « Démarrer » fixe en bas de l'écran Chrono. Tests : t81 ajouté. Essais physiques : aucun.

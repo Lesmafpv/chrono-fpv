@@ -89,8 +89,8 @@ html[data-theme=competition] {
   --font-body: Inter, system-ui, sans-serif; --font-mono: "Chakra Petch", ui-monospace, monospace; --mono: "Chakra Petch", ui-monospace, monospace;
 }
 html[data-theme=competition] body {
-  background: radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
-    radial-gradient(80% 40% at 100% 0%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 70%), var(--bg) fixed;
+  background: radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--bg-glow, var(--accent)) var(--bg-glow-k, 16%), transparent), transparent 60%),
+    radial-gradient(80% 40% at 100% 0%, color-mix(in srgb, var(--bg-glow2, var(--accent-2)) var(--bg-glow2-k, 10%), transparent), transparent 70%), var(--bg) fixed;
 }
 html[data-theme=competition] header { background: color-mix(in srgb, var(--bg) 88%, transparent); border-bottom-color: color-mix(in srgb, var(--accent) 22%, var(--line)); }
 html[data-theme=competition] header .title { font-family: "Chakra Petch", sans-serif; font-weight: 700; font-style: italic; letter-spacing: .05em; text-transform: uppercase; }
@@ -271,6 +271,9 @@ section.screen:not([hidden]), #c5xHistory:not([hidden]), #c5xPrefs:not([hidden])
   background: linear-gradient(to top, var(--bg) 55%, transparent); animation: c5xScreenIn .14s var(--c5x-ease); }
 .c5x-startbar button { width: 100%; max-width: 720px; display: block; margin: 0 auto; font-size: 18px; }
 body.c5x-running .c5x-startbar { display: none; }
+/* bouton Démarrer d'origine masqué quand la barre fixe est affichée ; le contenu garde de la place sous la barre */
+body.c5x-startfix #btnStart { display: none !important; }
+body.c5x-startfix #scrSetup { padding-bottom: 20px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
@@ -559,3 +562,11 @@ body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 
 .c5x-hhelp ol[hidden] { display: none !important; }
 .c5x-pill .sig, .c5x-pill .ant { cursor: pointer; }
 .c5x-pill .sig:focus-visible, .c5x-pill .ant:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* thème Personnalisé : réglage de la couleur du fond (même pastille que la couleur d'accent) */
+.c5x-bgrow { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.c5x-bgrow > div { flex: 1; min-width: 0; }
+.c5x-bgrow small { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.c5x-bgrow .ghost { flex: none; min-height: 40px; margin: 0; }
+/* « Personnalisé » est plus long que les autres noms de thème : il doit tenir sur une ligne */
+#c5xTheme [data-v=competition] { font-size: clamp(11px, 3.4vw, 15px); white-space: nowrap; padding-left: 2px !important; padding-right: 2px !important; }
