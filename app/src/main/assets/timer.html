@@ -1850,6 +1850,14 @@ function nowChip() {
 // starting up (box switched on just before the Bluetooth link, a C5 restart) leaves it on its own
 // list (raceband): the channels are sent again, at most every 2 s. Readings are not touched.
 let chanFixAt = 0;
+function levelRecord(entries) {   // lecture seule : n'agit pas sur la détection
+  const mhz = cfg.pilots[0]?.mhz;
+  let m = -Infinity;
+  for (const x of entries) if (x.mhz === mhz && Number.isFinite(x.filt) && x.filt > m) m = x.filt;
+  if (m === -Infinity) return;
+  if (m > lvlBlk.max) lvlBlk.max = m;
+  if (++lvlBlk.n >= 3) { lvlBle[0] += lvlBlk.max; lvlBle[1]++; lvlBlk = { max: -Infinity, n: 0 }; }
+}
 function checkChannels(entries) {
   if (!link.connected || !cfg.pilots.length || !entries.length) return;
   const want = new Set(cfg.pilots.map(p => p.mhz));
@@ -1902,9 +1910,13 @@ function onClockReset(info) {
 }
 
 let lvlAcc = [0, 0];
+// Même niveau « vu comme en Bluetooth » (USB) : le pont garde la plus forte mesure du canal par balayage,
+// puis la plus forte sur environ 3 balayages ; on refait ce calcul pour comparer les deux liaisons.
+let lvlBle = [0, 0], lvlBlk = { max: -Infinity, n: 0 };
 link.addEventListener("record", e => {
   if (scanning) return;
   checkChannels(e.detail.entries);
+  levelRecord(e.detail.entries);
   if (e.detail.clockReset) onClockReset(e.detail.clockReset);
   // Android app: reception analysis, passive (reads what the detector already computed).
   const rxa = running && !calib ? window.C5X?.rxLive : null;
@@ -2457,6 +2469,7 @@ window.C5X?.hooks?.({
   c5Connected: () => !!link.connected,
   // Test de puissance Bluetooth (c5-extras.js) : niveau moyen reçu par la C5 sur le canal du pilote 1 depuis le dernier appel.
   c5Level: () => { const r = lvlAcc[1] ? lvlAcc[0] / lvlAcc[1] : null; lvlAcc = [0, 0]; return r; },
+  c5LevelBle: () => { const r = lvlBle[1] ? lvlBle[0] / lvlBle[1] : null; lvlBle = [0, 0]; return r; },
   // Android app (1.1.1): records received since the link opened (read-only, for "firmware not responding").
   c5Records: () => link.stats.records,
   // Changement de connexion (USB / Bluetooth) : on ferme proprement le lien actuel.

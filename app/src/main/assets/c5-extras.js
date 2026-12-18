@@ -2397,6 +2397,10 @@
     if (!ble) {
       h = linkStateHtml() + '<div class="c5x-kvs" style="margin-top:8px"><div class="c5x-kv"><span>' + L("État", "Status") + "</span><b" + (con ? ' class="ok"' : "") + ">" +
         (con ? L("C5 connectée en USB", "C5 connected over USB") : L("non connecté", "not connected")) + "</b></div></div>" +
+        (con && hooks.c5LevelBle ? '<div class="c5x-kvs" style="margin-top:8px"><div class="c5x-kv"><span>' + L("Niveau C5 (pilote 1, comme en Bluetooth)", "C5 level (pilot 1, as over Bluetooth)") + "</span><b>" +
+          (Number.isFinite(lk.usbLevel) ? lk.usbLevel.toFixed(1) + " dB" : "–") + "</b></div></div>" +
+          muted(L("Calculé comme le fait le boîtier Bluetooth (plus forte mesure par groupe), pour comparer avec le niveau affiché en Bluetooth au même endroit, drone éteint.",
+            "Computed the way the Bluetooth box does (strongest reading per group), to compare with the level shown over Bluetooth in the same spot, drone off."), 6) : "") +
         muted(L("La C5 est branchée au téléphone avec un câble ou un adaptateur USB-C OTG.", "The C5 is plugged into the phone with a USB-C OTG cable or adapter."), 8);
     } else {
       var box = linkBox(), i = lk.info;
@@ -2453,6 +2457,9 @@
     if (con && !lk.wasCon) { lk.txpWant = null; setTimeout(linkAsk, 2500); }   // (le pont redémarre en puissance auto)
     if (con && linkKind() === "ble" && prefsCat === "hw" && Date.now() - lk.asked > 5000) linkAsk();
     if (con !== lk.wasCon && prefsCat === "hw") linkRender();
+    if (con && linkKind() !== "ble" && prefsCat === "hw" && hooks.c5LevelBle && Date.now() - (lk.lvlAt || 0) > 5000) {
+      lk.lvlAt = Date.now(); lk.usbLevel = hooks.c5LevelBle(); linkRender();
+    }
     lk.wasCon = con;
   }, 1000);
 
