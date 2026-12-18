@@ -59,3 +59,4 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
   (clé intégrée inchangée), niveau de réception cliquable vers l'antenne. Tests : t80 ajouté. Essais physiques : aucun.
 - Série 1.1.2 (interface), 4e lot, 18/12/2026, branche `ui-reorg`, non publiée : thème « Compétition » renommé « Personnalisé » avec couleur de fond au choix
   (dégradé adaptatif, enregistré dans les préférences), barre « Démarrer » fixe en bas de l'écran Chrono. Tests : t81 ajouté. Essais physiques : aucun.
+- Série 1.1.2 (corrections), 5e lot, 18/12/2026, branche `ui-reorg`, non publiée : Bluetooth sélectionnable sans boîtier (sélection distincte de la connexion), départ de course chronométré exactement au GO (1er passage = tour 1), onglet « Pilotes / Drones / Pistes ». Tests : t54 adapté, t82 ajouté, test moteur course mis à jour. Essais physiques : aucun.

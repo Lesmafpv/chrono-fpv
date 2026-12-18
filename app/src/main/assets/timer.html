@@ -1235,7 +1235,14 @@ class Session {
     return true;
   }
 
-  go(tChip) { this.goT = tChip; }
+  // « Premier à N tours » : le chrono de chaque pilote démarre exactement au GO, le tour 1 se
+  // compte du GO au premier passage dans la gate (un passage normal, pas un déclencheur).
+  // Un pilote repris après un redémarrage de l'appli (tours déjà comptés) garde le comportement
+  // existant : son prochain passage relance son chrono.
+  go(tChip) {
+    this.goT = tChip;
+    if (this.mode === "race") this.pilots.forEach(p => { if (p.lastT === null && !p.finished && p.laps.length === 0) p.lastT = tChip; });
+  }
 
   get raced() { return this.mode !== "practice"; }
   get timed() { return this.mode === "timed" || this.mode === "bestlap" || this.mode === "consec3"; }
@@ -1315,7 +1322,7 @@ class Session {
 const TIMED = ["timed", "bestlap", "consec3"];
 const MODE_HINT = {
   practice: "Your first pass through the gate starts lap 1. Fly as long as you like.",
-  race: "3-2-1-GO, then your first pass through the gate starts the clock. First to the lap count wins.",
+  race: "3-2-1-GO: the clock starts at GO, your first pass through the gate ends lap 1. First to the lap count wins.",
   timed: "Start lights, then fly as many laps as you can before the time runs out. Most laps wins.",
   bestlap: "Start lights, then the fastest single lap before the time runs out wins.",
   consec3: "Start lights, then the fastest 3 laps in a row before the time runs out wins.",
@@ -1663,7 +1670,7 @@ class AutoTune {
   }
 }
 let tuners = [];
-// Android app: the setup controls can also be shown in Settings (Timing, Pilots and drones).
+// Android app: the setup controls can also be shown in Settings (Timing, Pilots / Drones / Tracks).
 const setupView = () => !$("scrSetup").hidden || !!window.C5X?.setupView?.();
 const fr1 = v => window.C5LANG === "en" ? v.toFixed(1) : v.toFixed(1).replace(".", ",");
 function autoHint() {

@@ -72,16 +72,18 @@ test("3 tours consécutifs", () => {
   assert.equal(s.pilots[0].consec, 13);
 });
 
-test("course : ignorée avant le départ, holeshot, arrivée au nombre de tours", () => {
+test("course : ignorée avant le départ, chrono au GO, arrivée au nombre de tours", () => {
   const s = new Session({ mode: "race", laps: 2, pilots: 2 });
   assert.equal(s.pass(0, 1).kind, "ignored");
   s.go(5);
-  assert.equal(s.pass(0, 6).kind, "holeshot");
+  assert.equal(s.pilots[0].lastT, 5);   // le chrono du pilote démarre exactement au GO
+  const r1 = s.pass(0, 6);              // 1er passage après le GO = passage normal (tour 1)
+  assert.equal(r1.kind, "lap"); assert.equal(r1.lap, 1); assert.ok(Math.abs(r1.lapS - 1) < 1e-9);
   s.pass(1, 6.5);
-  s.pass(0, 10); const f = s.pass(0, 14);
+  const f = s.pass(0, 14);
   assert.equal(f.finished, true); assert.ok(Math.abs(f.totalS - 9) < 1e-9);
   assert.equal(s.pass(0, 18).kind, "ignored");
-  s.pass(1, 11); s.pass(1, 15.5);
+  s.pass(1, 15.5);
   assert.ok(s.finished());
   assert.deepEqual(s.standings(), [0, 1]);
 });

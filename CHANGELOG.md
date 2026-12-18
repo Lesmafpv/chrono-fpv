@@ -14,6 +14,14 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ## 1.0 RC1 — Release Candidate (versionName `1.0-rc1`, versionCode 43) — non publiée
 
+### Corrections de bugs et ajustements, 5e lot (18/12/2026, branche `ui-reorg`, non publiée)
+Aucun changement de détection, de RSSI, de seuils, de protocole, de clé de signature ni d'identifiant d'application. Aucun essai en vol ni sur matériel réel.
+- **Bluetooth** : la cause était que le mode n'était appliqué que si la recherche trouvait la carte XIAO (sélection confondue avec connexion). Maintenant un toucher sélectionne le mode Bluetooth tout de suite et lance la recherche ; sans boîtier, le message « Mode Bluetooth impossible : … » reste affiché (il précise que le mode reste sélectionné), l'aide « Comment brancher le récepteur ? » montre les étapes Bluetooth sans connexion, et le retour en USB reste possible. Même comportement dans Réglages › Matériel et firmware (le message y est désormais aussi affiché en mode Bluetooth). Boutons de connexion inchangés.
+- **Départ de course « Premier à N tours »** : la cause était que le chrono de chaque pilote ne démarrait qu'au premier passage dans la gate (« holeshot » non compté), pas au GO. Maintenant il démarre exactement au GO (compte à rebours 3-2-1 comme feux de départ) : le premier passage après le GO est un passage normal qui termine le tour 1 (temps compté depuis le GO). Les passages avant le GO restent ignorés. Entraînement et modes chronométrés inchangés ; pilote repris après un redémarrage : comportement inchangé. Texte d'aide du mode mis à jour. **Conséquence à connaître : N tours = N passages après le GO (avant : N+1 passages).**
+- **Onglet** « Pilotes et drones » → « Pilotes / Drones / Pistes » (anglais « Pilots / Drones / Tracks »), nom seul.
+- **Barre « Démarrer » fixe** : déjà livrée au 4e lot, revérifiée (t81).
+- Tests : `t54` adapté, `t82` ajouté, test moteur « course » mis à jour (177 tests JS OK).
+
 ### Évolutions interface, 4e lot (18/12/2026, branche `ui-reorg`, non publiée)
 Interface seulement : aucun changement de chronométrage, de pilotes, de sessions, de calculs, ni de la couleur d'accent. Aucun essai sur téléphone réel.
 - **Thème « Compétition » → « Personnalisé »** : nom changé partout (liste des thèmes, description, anglais « Custom »). L'identifiant interne reste `competition` : les préférences déjà enregistrées restent valides. Style, polices et dégradé d'origine conservés.

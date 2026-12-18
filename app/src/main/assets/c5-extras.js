@@ -2347,10 +2347,10 @@
   // 1.1.1 : le mode Bluetooth n'est accepté que si la carte XIAO ESP32-S3 du boîtier répond (courte
   // recherche Bluetooth, ~5 s). Sinon la connexion reste en USB et la raison est affichée.
   function linkProbeMsg(r) {
-    if (r && r.why === "error") return L("Mode Bluetooth impossible : " + (r.msg || "Bluetooth indisponible") + ". La carte XIAO ESP32-S3 ne peut pas être recherchée. La connexion reste en câble USB.",
-      "Bluetooth mode unavailable: " + (r.msg || "Bluetooth unavailable") + ". The XIAO ESP32-S3 board can't be searched for. The connection stays on the USB cable.");
-    return L("Mode Bluetooth impossible : la carte XIAO ESP32-S3 n'est pas disponible. Allume le boîtier 2 cartes (batterie), garde-le près du téléphone et vérifie que la XIAO a le firmware « Pont XIAO S3 (OSD + Bluetooth) ». La connexion reste en câble USB.",
-      "Bluetooth mode unavailable: the XIAO ESP32-S3 board isn't available. Switch on the 2-board box (battery), keep it near the phone and check that the XIAO has the “XIAO S3 bridge (OSD + Bluetooth)” firmware. The connection stays on the USB cable.");
+    if (r && r.why === "error") return L("Mode Bluetooth impossible : " + (r.msg || "Bluetooth indisponible") + ". La carte XIAO ESP32-S3 ne peut pas être recherchée. Le mode Bluetooth reste sélectionné, sans boîtier connecté.",
+      "Bluetooth mode unavailable: " + (r.msg || "Bluetooth unavailable") + ". The XIAO ESP32-S3 board can't be searched for. Bluetooth mode stays selected, with no box connected.");
+    return L("Mode Bluetooth impossible : la carte XIAO ESP32-S3 n'est pas disponible. Allume le boîtier 2 cartes (batterie), garde-le près du téléphone et vérifie que la XIAO a le firmware « Pont XIAO S3 (OSD + Bluetooth) ». Le mode Bluetooth reste sélectionné, sans boîtier connecté.",
+      "Bluetooth mode unavailable: the XIAO ESP32-S3 board isn't available. Switch on the 2-board box (battery), keep it near the phone and check that the XIAO has the “XIAO S3 bridge (OSD + Bluetooth)” firmware. Bluetooth mode stays selected, with no box connected.");
   }
   function linkRefresh() {
     linkConnectUi();
@@ -2358,28 +2358,33 @@
     if (sg) [].forEach.call(sg.children, function (x) { x.classList.toggle("on", x.dataset.v === linkKind()); });
     linkRender();
   }
+  // Le choix du mode (USB / Bluetooth) et l'état réel de la connexion sont deux choses distinctes : le mode est
+  // sélectionné et gardé tout de suite, même sans boîtier. La recherche qui suit (autorisation Bluetooth comprise)
+  // ne fait que vérifier si un boîtier répond ; si non, le message « Mode Bluetooth impossible » s'affiche,
+  // le mode reste sélectionné et rien n'est connecté (les contrôles de connexion restent là).
   function setLink(v) {
     v = v === "ble" ? "ble" : "usb";
+    if (lk.probing && v === "usb" && lk.cancel) lk.cancel();   // retour en USB pendant la recherche : on l'abandonne
     if (v === linkKind() || lk.probing) return;
     lk.msg = null;
+    applyLink(v);
     if (v === "ble" && N && N.bleProbe) {
       lk.probing = true;
       var done = false, guard = null;
+      var stop = function () { done = true; lk.probing = false; lk.cancel = null; clearTimeout(guard); window.__c5bleProbe = null; };
       var finish = function (r) {
         if (done) return;
-        done = true; lk.probing = false; clearTimeout(guard);
-        window.__c5bleProbe = null;
-        if (r && r.ok) applyLink("ble");
-        else lk.msg = linkProbeMsg(r);
+        stop();
+        if (!(r && r.ok)) lk.msg = linkProbeMsg(r);
         linkRefresh();
       };
+      lk.cancel = function () { stop(); lk.msg = null; };
       window.__c5bleProbe = function (j) { var r = null; try { r = JSON.parse(j); } catch (e) {} finish(r); };
       guard = setTimeout(function () { finish({ ok: false, why: "none" }); }, 60000);   // (autorisation Bluetooth laissée sans réponse)
       linkRefresh();
       try { N.bleProbe(); } catch (e) { finish({ ok: false, why: "error", msg: String(e && e.message || e) }); }
-      return;
     }
-    applyLink(v);
+    linkRefresh();
   }
   function applyLink(v) {
     var con = !!(hooks.c5Connected && hooks.c5Connected());
@@ -2388,7 +2393,7 @@
     prefs.link = v; savePrefs();
     lk.info = null;
     linkConnectUi();
-    toast(v === "ble" ? L("Connexion : Bluetooth (boîtier 2 cartes)", "Connection: Bluetooth (2-board box)") : L("Connexion : câble USB", "Connection: USB cable"), 2200);
+    toast(v === "ble" ? L("Mode Bluetooth sélectionné (boîtier 2 cartes)", "Bluetooth mode selected (2-board box)") : L("Mode câble USB sélectionné", "USB cable mode selected"), 2200);
   }
   function linkStateHtml() {   // recherche en cours ou refus du mode Bluetooth
     if (lk.probing) return '<p class="c5x-linkprobe" style="margin:8px 0 0;color:var(--soft)">' + L("Recherche de la carte XIAO ESP32-S3 du boîtier…", "Looking for the box's XIAO ESP32-S3 board…") + "</p>";
@@ -2478,7 +2483,7 @@
             "Computed the way the Bluetooth box does (strongest reading per group), to compare with the level shown over Bluetooth in the same spot, drone off."), 6) : "");
     } else {
       var box = linkBox(), i = lk.info;
-      h = '<div class="c5x-kvs" style="margin-top:8px">' +
+      h = linkStateHtml() + '<div class="c5x-kvs" style="margin-top:8px">' +
         '<div class="c5x-kv"><span>' + L("Boîtier", "Box") + "</span><b>" + (box && box.addr ? esc(box.name || box.addr) : L("aucun (choisis-le avec « Connecter »)", "none (pick it with “Connect”)")) + "</b></div>" +
         '<div class="c5x-kv"><span>' + L("État", "Status") + "</span><b" + (con ? ' class="ok"' : "") + ">" + (con ? L("connecté", "connected") : bleStateWord(bleSt())) + "</b></div>" +
         (con && i ? '<div class="c5x-kv"><span>' + L("Firmware XIAO", "XIAO firmware") + "</span><b>" + L("pont Bluetooth v", "Bluetooth bridge v") + i.v + "</b></div>" : "") +
@@ -2571,7 +2576,7 @@
   function catList() {
     return [
       { id: "timing", t: L("Chronométrage", "Timing"), d: L("Sensibilité, calibration de la gate, seuils d'entrée et de sortie, analyse de la réception.", "Sensitivity, gate calibration, entry and exit thresholds, reception analysis.") },
-      { id: "pilots", t: L("Pilotes et drones", "Pilots and drones"), d: L("Noms, couleurs, canaux vidéo, drone de chaque pilote, fiches pilotes et pistes.", "Names, colours, video channels, each pilot's drone, pilot records and tracks.") },
+      { id: "pilots", t: L("Pilotes / Drones / Pistes", "Pilots / Drones / Tracks"), d: L("Noms, couleurs, canaux vidéo, drone de chaque pilote, fiches pilotes et pistes.", "Names, colours, video channels, each pilot's drone, pilot records and tracks.") },
       { id: "display", t: L("Affichage et voix", "Display and voice"), d: L("Thème, couleurs, langue, annonces vocales et options pendant la course.", "Theme, colours, language, voice announcements and race options.") },
       { id: "osd", t: L("OSD HDZero", "HDZero OSD"), d: L("Le chrono dans les lunettes : bind phrase, position, test et notice de montage.", "The timer in your goggles: bind phrase, position, test and assembly guide.") },
       { id: "hw", t: L("Matériel et firmware", "Hardware and firmware"), d: L("Récepteur, antenne, mise à jour des firmwares et boîtiers à imprimer.", "Receiver, antenna, firmware updates and cases to print.") },
