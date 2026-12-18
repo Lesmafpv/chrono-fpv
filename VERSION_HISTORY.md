@@ -63,3 +63,9 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
 - Série 1.1.2 (corrections), 6e lot, 18/12/2026, branche `ui-reorg`, non publiée : couleur des boutons sélectionnés de « Mode de session » (repli sans color-mix), liste complète des pilotes dans le Coach FPV. Tests : t83 ajouté. Essais physiques : aucun.
 - Série 1.1.2 (modifications), 7e lot, 19/12/2026, branche `ui-reorg`, non publiée : code source du pont XIAO retiré de l'APK (dossier `sources/` du dépôt), calibrage de la gate marqué bêta, conseil IPEX petit circuit remis. Tests : t51 réécrit, t84 ajouté. Essais physiques : aucun.
 - Série 1.1.2 (présentation), 8e lot, 19/12/2026, branche `ui-reorg`, non publiée : intitulés « Paramètres de session », « Mode de session », « Calibrer la gate ou utiliser un preset » harmonisés (flèche, police, accent). Tests : t85 ajouté. Essais physiques : aucun.
+
+## Version web (PWA) — `docs/app/` — non publiée
+- **Réalisé** : copie de la page du chrono (`timer.html` + scripts/CSS/polices) dans `docs/app/`, avec `manifest.webmanifest`, `sw.js` (cache hors ligne), `c5-web.js` (bandeau d'information fermable, inactif dans l'APK) et icônes. `noindex` pour ne pas concurrencer le site. Sources de l'APK inchangées ; firmwares et archives de boîtier non copiés.
+- **Perdu par rapport à l'APK** : mise à jour des firmwares, commandes vocales hors ligne (Vosk), reconnexion Bluetooth automatique, minuteur en arrière-plan. Récepteur : WebUSB / Web Serial / Web Bluetooth, Chrome ou Edge uniquement.
+- **Testé (automatisé, Chromium sans pont natif)** : page chargée sans erreur JavaScript, service worker actif, 47 fichiers en cache, rechargement hors ligne OK, bandeau fermable. **Non testé** : récepteur réel, téléphone, vol.
+- Rien n'est poussé sur GitHub : la mise en ligne attend ta validation.

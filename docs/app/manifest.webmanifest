@@ -1,0 +1,16 @@
+{
+  "name": "Chrono FPV (version web)",
+  "short_name": "Chrono FPV",
+  "description": "Chronomètre FPV pour le récepteur FPVGate C5MK, dans le navigateur.",
+  "start_url": "./timer.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111317",
+  "theme_color": "#111317",
+  "lang": "fr",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}
