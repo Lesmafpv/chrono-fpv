@@ -367,5 +367,13 @@ window.CF_EN = {
  "t365": "15 December 2026",
  "t366": "Replaced by beta 3",
  "t367": "<b>Your music keeps playing.</b> Start your playlist or YouTube: timing and announcements keep running in the background, even with the screen off, with a “Chrono en cours” notification. On each announcement, your music gets quieter for the length of the sentence, or pauses if you prefer, and the voice volume goes up to 300 % so it stays on top.",
+ "t368": "Try the web version",
+ "t369": "Web version: nothing to install, with limits",
+ "t370": "Chrono FPV also opens directly in Chrome or Edge, without downloading the APK. It is handy to try, but the Android app is still recommended to get every feature. What the web version does not do:",
+ "t371": "<b>No Bluetooth</b>: the receiver connects by USB only (Chrome or Edge, OTG cable).",
+ "t372": "No receiver firmware updates.",
+ "t373": "No offline voice commands.",
+ "t374": "No guaranteed background operation: keep the screen on and stay on the page during a session.",
+ "t375": "Your data stays in the browser: it is not shared with the Android app (use the backup to move it).",
  "t363": "<a href=\"#bluetooth\">Bluetooth</a>, experimental"
 };
