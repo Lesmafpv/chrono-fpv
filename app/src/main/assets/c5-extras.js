@@ -3932,6 +3932,7 @@
     yawDemo: { html: yawHtml, start: yawStart, live: yawLive },
     useColors: function (arr) { colors = arr; arr[0] = pilotOneColor(); },
     hooks: function (h) { hooks = h || {}; },
+    algoState: function () { return hooks.algoState ? hooks.algoState() : null; },   // lecture seule (tests)
     sessionEnded: sessionEnded,
     droneOptions: droneOptions, droneName: droneName, openDrones: openDrones,
     gates: gates, saveGate: saveGate, gateName: gateName,

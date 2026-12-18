@@ -15,6 +15,14 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 ## 1.0 RC1 — Release Candidate (versionName `1.0-rc1`, versionCode 43) — non publiée
 
 ### Réorganisation de l'interface (18/12/2026, branche `ui-reorg`, non publiée)
+
+### Détecteur « Pic lissé » en option, bêta (18/12/2026, branche `ui-reorg`, non publiée)
+Le détecteur **classique (`PassDetector`) n'est pas modifié** et reste le réglage par défaut. Aucun changement de protocole ni de matériel.
+- Nouvelle classe `PeakDetector` (timer.html, même interface que `PassDetector`) : lissage du signal sur 0,2 s, passage = bosse d'au moins `promMin` dB au-dessus du point bas précédent, confirmée quand le signal est retombé de 40 % de sa hauteur (2 dB minimum). `promMin` = au moins la moitié de l'entrée de la sensibilité, ramenée dans [3 ; 12] dB, et au moins 40 % de la médiane des 5 derniers passages. Heure du passage = milieu du haut de la bosse moins le retard du lissage. Pas de rejet « trop long » ; un signal haut pendant plus de 8 s (drone garé) repart de zéro. Même règle de tour minimum.
+- Réglage « Algorithme de détection : Classique / Pic lissé (bêta) » dans la sensibilité (page Chrono et Réglages › Chronométrage), enregistré dans la configuration (`algo`).
+- Mode comparaison (`algoCompare`) : l'autre algorithme tourne en parallèle sur les mêmes mesures, sans jamais compter de tour ; la carte du graphique RSSI affiche les passages de chacun et ceux qu'ils ont en commun (heures à 0,8 s près).
+- Tests : `peak.test.mjs` (9 tests sur signaux simulés : signal propre, signal bruité de type relevé réel, entrée à 22 dB, bruit seul, tour minimum, drone garé, interface, sensibilité) ; `t78.py` (réglage, persistance, comparaison, séance simulée, tailles et langues).
+- Résultats sur signaux **simulés** (pas de vol) : entrée à 22 dB, le classique retrouve 15 passages sur 20, le pic lissé 19 à 20 sur 20. Limite connue : sur un signal très bruité (écart type 5 dB), la sensibilité Moyenne peut donner un faux passage de temps en temps et la Haute beaucoup ; la Basse n'en donne pas. **Rien n'a été essayé en vol.**
 Aucun changement de chronométrage, de détection de passage, de RSSI, de seuils ni de protocole. Éléments **déplacés**, pas dupliqués : identifiants, états et données conservés.
 - **Page Chrono** : les cartes « Session » et « Pilotes » sont fusionnées en « Paramètres de session » (Drone, Gate, Piste, Pilotes). « Mode de session » vient ensuite (la case « Voix » est à sa fin). Sous lui, une section « Calibrer la gate ou utiliser un preset » regroupe le calibrage manuel, la sensibilité (presets, seuils) et le tour minimum, puis le graphique RSSI. « Historique des sessions » reste en fin de page.
 - **Record perso** : la carte n'est plus affichée sur la page Chrono. Elle reste dans le document (masquée) pour que le calcul et les données des records continuent de servir au Coach, à l'historique et aux résultats.
