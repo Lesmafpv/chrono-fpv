@@ -583,3 +583,4 @@ body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 
 #c5xMin70 { margin-top: 10px; }
 .c5x-caldet { margin: 6px 0 0; font-size: 13px; }
 .c5x-caldet > summary { cursor: pointer; color: var(--accent); }
+#c5xMinPct { width: auto; display: inline-block; min-height: 34px; padding: 2px 6px; margin: 0 2px; }

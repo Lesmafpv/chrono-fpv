@@ -3878,8 +3878,8 @@
     homeRender();
     setInterval(homeLive, 1000);
   }
-  // Case « Régler à 70 % de votre meilleur tour » (conseil FPVGate, documentation de calibration C5MK) :
-  // le temps de tour minimum suit 70 % du record de la piste choisie (tous les pilotes) ; sans piste choisie,
+  // Case « Régler à N % de votre meilleur tour » (conseil FPVGate, documentation C5MK : 70 % par défaut, réglable) :
+  // le temps de tour minimum suit N % du record de la piste choisie (tous les pilotes) ; sans piste choisie,
   // du record de toutes les séances. Passe par le réglage existant (#minLapIn) : aucun changement de détection.
   var recRaw = null, recKey = null, recBest = null, applying = false;
   function trackRecord() {
@@ -3898,12 +3898,18 @@
     } catch (e) {}
     return recBest;
   }
+  function pctMin() { var n = +prefs.minLapPct; return n >= 50 && n <= 95 && n % 5 === 0 ? n : 70; }
+  function minFrom(best) { return best ? Math.min(60, Math.max(1, Math.round(pctMin() / 100 * best * 10) / 10)) : null; }
   function minTip() {
     var inp = $("minLapIn"), st = inp && inp.closest(".stepper"); if (!st || !st.parentNode) return;
     var lab = $("c5xMin70");
     if (!lab) {
       lab = document.createElement("label"); lab.className = "check"; lab.id = "c5xMin70";
-      lab.innerHTML = '<input type="checkbox" id="chkMin70"><span></span>';
+      var opts = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95].map(function (n) { return '<option value="' + n + '">' + n + (L(" %", "%")) + "</option>"; }).join("");
+      lab.innerHTML = '<input type="checkbox" id="chkMin70"><span><span id="c5xMinPre"></span><select id="c5xMinPct" aria-label="' + L("Pourcentage du meilleur tour", "Percentage of best lap") + '">' + opts + '</select><span id="c5xMinPost"></span></span>';
+      var pc = lab.querySelector("#c5xMinPct");
+      pc.addEventListener("click", function (e) { e.stopPropagation(); });
+      pc.addEventListener("change", function () { prefs.minLapPct = +this.value; savePrefs(); minTip(); });
       st.insertAdjacentElement("afterend", lab);
       $("chkMin70").addEventListener("change", function () { prefs.minLap70 = !!this.checked; savePrefs(); minTip(); });
       // un réglage fait à la main (− / + / saisie) décoche la case : la valeur choisie par l'utilisateur est respectée
@@ -3912,7 +3918,7 @@
       inp.addEventListener("change", off, true);
     }
     $("chkMin70").checked = !!prefs.minLap70;
-    var best = trackRecord(), v = best ? Math.min(60, Math.max(1, Math.round(0.7 * best * 10) / 10)) : null;
+    var best = trackRecord(), v = minFrom(best);
     if (prefs.minLap70 && v !== null) {
       var cur = parseFloat(String(inp.value).replace(",", "."));
       if (!(Math.abs(cur - v) < 0.05)) {
@@ -3924,9 +3930,11 @@
   }
   function refreshMin70Label(best, v) {
     var sp = document.querySelector("#c5xMin70 span"); if (!sp) return;
-    if (best === undefined) { best = trackRecord(); v = best ? Math.min(60, Math.max(1, Math.round(0.7 * best * 10) / 10)) : null; }
+    if (best === undefined) { best = trackRecord(); v = minFrom(best); }
     var f = function (x) { return window.C5LANG === "en" ? x.toFixed(1) : x.toFixed(1).replace(".", ","); };
-    sp.textContent = L("Régler à 70 % de votre meilleur tour", "Set to 70% of your best lap") +
+    $("c5xMinPre").textContent = L("Régler à ", "Set to ");
+    var sel = $("c5xMinPct"); if (sel && document.activeElement !== sel) sel.value = String(pctMin());
+    $("c5xMinPost").textContent = L(" de votre meilleur tour", " of your best lap") +
       (best ? " (" + f(v) + " s · " + L("record ", "best ") + f(best) + " s)" : " (" + L("aucun record pour l'instant", "no record yet") + ")");
   }
   // Assistant « Calibrer la gate » : conseils FPVGate pour la C5 (gate libre, passages de contrôle, canaux voisins). Texte seul.
