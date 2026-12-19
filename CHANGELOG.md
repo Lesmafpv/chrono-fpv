@@ -14,6 +14,13 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ## 1.0 RC1 — Release Candidate (versionName `1.0-rc1`, versionCode 43) — non publiée
 
+### Conseils FPVGate pour la C5, 9e lot (19/12/2026, branche `ui-reorg`, non publiée)
+Texte seul, d'après la section « ESP32-C5 / C5MK gates » de la documentation de calibration FPVGate (lue sous forme de résumé : la page ne donne ni distances ni valeurs de seuil fixes). Aucun changement de chronométrage, de détection, de RSSI, de seuils, de calculs de calibration, de protocole, de clé API ni de clé de signature. Aucun essai sur téléphone réel.
+- **Temps de tour minimum** : sous le réglage, un conseil « environ 70 % de ton tour le plus rapide » avec la valeur calculée d'après le meilleur tour de l'historique (lecture seule, sans modifier l'historique) ; sans historique, l'exemple 10,0 s → 7,0 s. Le réglage n'est jamais changé par le conseil.
+- **Assistant « Calibrer la gate »** : note « gate libre pendant les mesures, au moins 3 passages de contrôle par pilote à puissance de course, puis manche d'essai » et bloc dépliable « Plusieurs pilotes : vérifier les canaux voisins » (un quad à la fois, canaux plus espacés comme IMD6, ou puissance VTX en pit plus basse).
+- Non repris : l'échelle 0–255 de la page et le maintien de sortie de 300 ms (côté firmware) : l'appli règle ses seuils en dB et son calcul de calibration est inchangé.
+- Tests : `t86` ajouté (FR/EN, historique de test, réglage inchangé) ; `t85`, `t84`, `t83`, `t81`, `t77`, `t59`, `t51` repassés ; 177 tests JS OK ; build, signature et lint (0 erreur) vérifiés.
+
 ### Harmonisation visuelle de la page Chrono, 8e lot (19/12/2026, branche `ui-reorg`, non publiée)
 Présentation seulement : menus, boutons, paramètres et interactions inchangés. Aucun essai sur téléphone réel.
 - Les intitulés « Paramètres de session », « Mode de session » et « Calibrer la gate ou utiliser un preset » ont la même présentation : police de « Mode de session » (14 px, graisse 600), même petite flèche devant (icône existante), couleur d'accent comme l'état « Lesma (R1) · 1 drone » des Réglages (suit le thème et l'accent personnalisé). Fichiers : `c5-extras.js` (classe et icône), `c5-themes.css` (règle commune).

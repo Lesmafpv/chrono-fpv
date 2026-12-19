@@ -3872,9 +3872,52 @@
     var ct = $("connText");
     if (ct) new MutationObserver(function () { homeRender(); }).observe(ct, { childList: true, characterData: true, subtree: true });
     calibBeta();
+    try { calibHelp(); minTip(); } catch (e) {}
     park();   // sensibilité, tour minimum et voix : à leur place sur l'accueil
     homeRender();
     setInterval(homeLive, 1000);
+  }
+  // Conseil FPVGate (documentation de calibration C5MK) : temps de tour minimum ≈ 70 % du tour le plus rapide.
+  // Affichage seul : le réglage n'est jamais modifié, ni la détection.
+  var tipRaw = null, tipBest = null;
+  function fastestLap() {
+    var raw = null; try { raw = localStorage.getItem(HIST_KEY); } catch (e) {}
+    if (raw === tipRaw) return tipBest;
+    tipRaw = raw; tipBest = null;
+    try {
+      var list = JSON.parse(raw || "[]");
+      if (Array.isArray(list)) list.forEach(function (x) {
+        ((x && x.pilots) || []).forEach(function (p) {
+          ((p && p.laps) || []).forEach(function (l) { if (typeof l === "number" && isFinite(l) && l > 0 && (tipBest === null || l < tipBest)) tipBest = l; });
+        });
+      });
+    } catch (e) {}
+    return tipBest;
+  }
+  function minTip() {
+    var inp = $("minLapIn"), st = inp && inp.closest(".stepper"); if (!st || !st.parentNode) return;
+    var el = $("c5xMinTip");
+    if (!el) { el = document.createElement("p"); el.id = "c5xMinTip"; el.className = "c5x-mintip"; st.insertAdjacentElement("afterend", el); }
+    var best = fastestLap();
+    el.textContent = best
+      ? L("Conseil FPVGate : environ 70 % de ton tour le plus rapide, soit " + nb1(0.7 * best) + " s (ton meilleur tour enregistré : " + nb1(best) + " s).",
+          "FPVGate tip: about 70% of your fastest lap, i.e. " + nb1(0.7 * best) + " s (your best recorded lap: " + nb1(best) + " s).")
+      : L("Conseil FPVGate : environ 70 % de ton tour le plus rapide (par exemple 10,0 s de tour donne 7,0 s). Vérifie ensuite que ton tour le plus rapide compte encore.",
+          "FPVGate tip: about 70% of your fastest lap (for example a 10.0 s lap gives 7.0 s). Then check that your fastest clean pass still counts.");
+  }
+  // Assistant « Calibrer la gate » : conseils FPVGate pour la C5 (gate libre, passages de contrôle, canaux voisins). Texte seul.
+  function calibHelp() {
+    var top = document.querySelector("#calib .calib-top"); if (!top || $("c5xCalHelp")) return;
+    var d = document.createElement("div"); d.id = "c5xCalHelp";
+    d.innerHTML =
+      '<p class="muted c5x-calnote">' + L("Conseils FPVGate pour la C5 : garde la gate libre (aucun autre quad allumé à proximité) pendant les mesures. Après la calibration, fais au moins 3 passages de contrôle par pilote, à puissance de course, puis une manche d'essai : chaque passage doit compter une seule fois.",
+        "FPVGate tips for the C5: keep the gate clear (no other quad powered on nearby) during the measurements. After calibrating, fly at least 3 check passes per pilot at race power, then a short test heat: each pass must count exactly once.") + "</p>" +
+      '<details class="c5x-caldet"><summary>' + L("Plusieurs pilotes : vérifier les canaux voisins", "Several pilots: check neighbouring channels") + "</summary><p class=\"muted c5x-calnote\">" +
+      L("Allume un seul quad à la fois et vérifie sur le graphique RSSI que seule la ligne de ce pilote monte. Si le canal voisin monte presque aussi haut que le passage d'un pilote plus faible, choisis des canaux plus espacés (par exemple IMD6, un jeu de canaux conçu pour limiter les interférences) ou baisse la puissance du VTX en pit.",
+        "Power one quad at a time and check on the RSSI graph that only that pilot's line rises. If a neighbouring channel rises almost as high as a weaker pilot's pass, pick channels that are further apart (for example IMD6, a channel set designed to limit interference) or lower the VTX pit power.") + "</p></details>";
+    // après la note « bêta » si elle est déjà là
+    var after = top.nextElementSibling && top.nextElementSibling.classList.contains("c5x-calnote") ? top.nextElementSibling : top;
+    after.insertAdjacentElement("afterend", d);
   }
   // Calibrage de la gate : fonction bêta (badge sur la carte de l'accueil et sur l'assistant, courte mention dans l'assistant). Le fonctionnement ne change pas.
   function calibBeta() {
@@ -3976,6 +4019,7 @@
   }
   function homeRenderNow() {
     homeRxRender();
+    try { minTip(); } catch (e) {}
     var s = summary(); if (!s) return;
     // Pilotes
     var cols = colors || ["#3987e5", "#d95926", "#199e70", "#c98500"];

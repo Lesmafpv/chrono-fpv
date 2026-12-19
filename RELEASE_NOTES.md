@@ -7,6 +7,10 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
 
+**Conseils FPVGate pour la C5 (9e lot, version de test)**
+- Temps de tour minimum : conseil d'environ 70 % de ton tour le plus rapide, calculé d'après ton historique (le réglage reste le tien).
+- Assistant « Calibrer la gate » : conseils (gate libre, passages de contrôle) et aide sur les canaux voisins (IMD6, puissance en pit).
+
 **Présentation (8e lot, version de test)**
 - Page Chrono : « Paramètres de session », « Mode de session » et « Calibrer la gate ou utiliser un preset » ont le même style (flèche et couleur d'accent).
 

@@ -578,3 +578,9 @@ body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 
    ont la même présentation : police de « Mode de session », petite flèche devant, couleur d'accent (comme l'état « Lesma (R1) · 1 drone » des Réglages). */
 .c5x-httl, #c5xQuick.c5x-hcompact > h2, #c5xHomeDetect.c5x-hcompact > h2 { display: flex; align-items: center; gap: 7px; font-family: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; line-height: normal; color: var(--accent); }
 .c5x-httl svg, #c5xQuick.c5x-hcompact > h2 svg, #c5xHomeDetect.c5x-hcompact > h2 svg { color: var(--accent); flex: none; }
+
+/* Conseils FPVGate : tour minimum et aide de l'assistant de calibration (texte seul). */
+.c5x-mintip { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+#c5xHomeMinLap > div > p.c5x-mintip { display: block; }
+.c5x-caldet { margin: 6px 0 0; font-size: 13px; }
+.c5x-caldet > summary { cursor: pointer; color: var(--accent); }
