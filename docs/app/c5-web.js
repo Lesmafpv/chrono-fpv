@@ -6,7 +6,20 @@
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
   }
-  var fr = /^fr/i.test(navigator.language || "fr");
+  // Langue de l'appli : ?lang=en|fr dans le lien (page anglaise du site), sinon le choix déjà fait
+  // dans l'appli, sinon la langue choisie sur le site de présentation. Ce script est chargé avant c5-i18n.js.
+  var wantLang = null;
+  try {
+    var q = (new URLSearchParams(location.search).get("lang") || "").toLowerCase();
+    var pr = {}; try { pr = JSON.parse(localStorage.getItem("c5x.prefs")) || {}; } catch (e) {}
+    if (q === "en" || q === "fr") { wantLang = q; pr.uiLang = q; pr.voiceLang = q; localStorage.setItem("c5x.prefs", JSON.stringify(pr)); }
+    else if (pr.uiLang === "en" || pr.uiLang === "fr") wantLang = pr.uiLang;
+    else {
+      var site = localStorage.getItem("chrono-fpv-lang");
+      if (site === "en") { wantLang = "en"; pr.uiLang = "en"; pr.voiceLang = "en"; localStorage.setItem("c5x.prefs", JSON.stringify(pr)); }
+    }
+  } catch (e) {}
+  var fr = wantLang ? wantLang === "fr" : /^fr/i.test(navigator.language || "fr");
   // Le Bluetooth n'est pas pris en charge dans la version web : le choix reste visible mais grisé,
   // et un appui explique pourquoi (le mode USB n'est pas modifié).
   var st = document.createElement("style");
