@@ -3610,6 +3610,7 @@
         this.blur();
         if (v === "__manage") { syncQuick(); openCat("pilots", "c5xTracks"); setTimeout(function () { var i = $("c5xTrackName"); if (i) i.focus(); }, 120); return; }
         prefs.track = v || ""; savePrefs(); renderRecord();
+        try { minTip(); } catch (e) {}   // la case « 70 % du meilleur tour » suit le record de la nouvelle piste
       };
       $("c5xQGate").onchange = function () {
         var v = this.value;
@@ -3877,33 +3878,56 @@
     homeRender();
     setInterval(homeLive, 1000);
   }
-  // Conseil FPVGate (documentation de calibration C5MK) : temps de tour minimum ≈ 70 % du tour le plus rapide.
-  // Affichage seul : le réglage n'est jamais modifié, ni la détection.
-  var tipRaw = null, tipBest = null;
-  function fastestLap() {
+  // Case « Régler à 70 % de votre meilleur tour » (conseil FPVGate, documentation de calibration C5MK) :
+  // le temps de tour minimum suit 70 % du record de la piste choisie (tous les pilotes) ; sans piste choisie,
+  // du record de toutes les séances. Passe par le réglage existant (#minLapIn) : aucun changement de détection.
+  var recRaw = null, recKey = null, recBest = null, applying = false;
+  function trackRecord() {
     var raw = null; try { raw = localStorage.getItem(HIST_KEY); } catch (e) {}
-    if (raw === tipRaw) return tipBest;
-    tipRaw = raw; tipBest = null;
+    var key = raw + "|" + (prefs.track || "");
+    if (key === recKey) return recBest;
+    recKey = key; recBest = null;
     try {
       var list = JSON.parse(raw || "[]");
       if (Array.isArray(list)) list.forEach(function (x) {
-        ((x && x.pilots) || []).forEach(function (p) {
-          ((p && p.laps) || []).forEach(function (l) { if (typeof l === "number" && isFinite(l) && l > 0 && (tipBest === null || l < tipBest)) tipBest = l; });
+        if (!x || (prefs.track && x.track !== prefs.track)) return;
+        (x.pilots || []).forEach(function (p) {
+          (p.laps || []).forEach(function (l) { if (typeof l === "number" && isFinite(l) && l > 0 && (recBest === null || l < recBest)) recBest = l; });
         });
       });
     } catch (e) {}
-    return tipBest;
+    return recBest;
   }
   function minTip() {
     var inp = $("minLapIn"), st = inp && inp.closest(".stepper"); if (!st || !st.parentNode) return;
-    var el = $("c5xMinTip");
-    if (!el) { el = document.createElement("p"); el.id = "c5xMinTip"; el.className = "c5x-mintip"; st.insertAdjacentElement("afterend", el); }
-    var best = fastestLap();
-    el.textContent = best
-      ? L("Conseil FPVGate : environ 70 % de ton tour le plus rapide, soit " + nb1(0.7 * best) + " s (ton meilleur tour enregistré : " + nb1(best) + " s).",
-          "FPVGate tip: about 70% of your fastest lap, i.e. " + nb1(0.7 * best) + " s (your best recorded lap: " + nb1(best) + " s).")
-      : L("Conseil FPVGate : environ 70 % de ton tour le plus rapide (par exemple 10,0 s de tour donne 7,0 s). Vérifie ensuite que ton tour le plus rapide compte encore.",
-          "FPVGate tip: about 70% of your fastest lap (for example a 10.0 s lap gives 7.0 s). Then check that your fastest clean pass still counts.");
+    var lab = $("c5xMin70");
+    if (!lab) {
+      lab = document.createElement("label"); lab.className = "check"; lab.id = "c5xMin70";
+      lab.innerHTML = '<input type="checkbox" id="chkMin70"><span></span>';
+      st.insertAdjacentElement("afterend", lab);
+      $("chkMin70").addEventListener("change", function () { prefs.minLap70 = !!this.checked; savePrefs(); minTip(); });
+      // un réglage fait à la main (− / + / saisie) décoche la case : la valeur choisie par l'utilisateur est respectée
+      var off = function () { if (applying) return; if (prefs.minLap70) { prefs.minLap70 = false; savePrefs(); $("chkMin70").checked = false; refreshMin70Label(); } };
+      ["minLapMinus", "minLapPlus"].forEach(function (id) { $(id).addEventListener("click", off, true); });
+      inp.addEventListener("change", off, true);
+    }
+    $("chkMin70").checked = !!prefs.minLap70;
+    var best = trackRecord(), v = best ? Math.min(60, Math.max(1, Math.round(0.7 * best * 10) / 10)) : null;
+    if (prefs.minLap70 && v !== null) {
+      var cur = parseFloat(String(inp.value).replace(",", "."));
+      if (!(Math.abs(cur - v) < 0.05)) {
+        applying = true;
+        try { inp.value = window.C5LANG === "en" ? v.toFixed(1) : v.toFixed(1).replace(".", ","); inp.dispatchEvent(new Event("change")); } finally { applying = false; }
+      }
+    }
+    refreshMin70Label(best, v);
+  }
+  function refreshMin70Label(best, v) {
+    var sp = document.querySelector("#c5xMin70 span"); if (!sp) return;
+    if (best === undefined) { best = trackRecord(); v = best ? Math.min(60, Math.max(1, Math.round(0.7 * best * 10) / 10)) : null; }
+    var f = function (x) { return window.C5LANG === "en" ? x.toFixed(1) : x.toFixed(1).replace(".", ","); };
+    sp.textContent = L("Régler à 70 % de votre meilleur tour", "Set to 70% of your best lap") +
+      (best ? " (" + f(v) + " s · " + L("record ", "best ") + f(best) + " s)" : " (" + L("aucun record pour l'instant", "no record yet") + ")");
   }
   // Assistant « Calibrer la gate » : conseils FPVGate pour la C5 (gate libre, passages de contrôle, canaux voisins). Texte seul.
   function calibHelp() {
