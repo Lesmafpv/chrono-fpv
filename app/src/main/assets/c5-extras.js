@@ -2268,7 +2268,18 @@
     // au moment de la connexion) : on redemande toutes les 3 s, 6 fois au plus.
     if (con && !rx.fw && Date.now() - (rx.conAt || 0) > 2500 && Date.now() - (rx.fwAskAt || 0) > 3000 && (rx.fwTries || 0) < 6) {
       rx.fwAskAt = Date.now(); rx.fwTries = (rx.fwTries || 0) + 1;
-      try { hooks.c5Send && hooks.c5Send("status"); } catch (e) {}
+      var busy = false; try { busy = !!(hooks.isRunning && hooks.isRunning()); } catch (e) {}
+      if (rx.fwTries >= 3 && linkKind() === "ble" && !busy) {
+        // Réponse longue (≈ 1 Ko) : avec le flux de mesures la C5 n'a plus de place pour l'envoyer par le fil et la jette.
+        // Hors séance, on suspend le balayage une seconde le temps de la recevoir, puis on le relance (mêmes commandes que la page).
+        try {
+          hooks.c5Send("scan off");
+          setTimeout(function () { try { hooks.c5Send("status"); } catch (e) {} }, 350);
+          setTimeout(function () { try { hooks.c5Send("scan on"); } catch (e) {} }, 1500);
+        } catch (e) {}
+      } else {
+        try { hooks.c5Send && hooks.c5Send("status"); } catch (e) {}
+      }
     }
     fwWatch(con);
     if (!con) ant.state = "unknown";
