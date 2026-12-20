@@ -66,6 +66,7 @@ class BleBridge(
         private const val CONNECT_MS = 12000L
         private const val RX_CAP = 1 shl 20
         const val OTA_ASSET = "firmwares/xiao-s3-pont-ble-v9-app.bin"
+        const val OTA_ASSET_C5 = "firmwares/fpvgate-c5mk-1.3.1-bp4-c5zero/firmware.bin"
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -491,11 +492,16 @@ class BleBridge(
     private var otaParser = OtaLogic.Parser()
     private var otaTok = 0
     @Volatile private var otaOn = false
+    private var otaTarget = "xiao"
 
     fun otaInfo(): String {
         val size = try { act.assets.openFd(OTA_ASSET).use { it.length } } catch (e: Exception) {
             try { act.assets.open(OTA_ASSET).use { it.available().toLong() } } catch (e2: Exception) { -1L } }
+        val c5 = try { act.assets.open(OTA_ASSET_C5).use { it.readBytes() } } catch (e: Exception) { null }
+        val c5v = c5?.let { OtaLogic.imageVersion(it) }
         return JSONObject().put("available", size > 0).put("sizeKb", (size / 1024).toInt())
+            .put("c5", JSONObject().put("available", c5 != null && c5v != null && OtaLogic.check(c5, OtaLogic.MAX_SIZE_C5) == null)
+                .put("sizeKb", (c5?.size ?: 0) / 1024).put("version", c5v?.first ?: "").put("board", c5v?.second ?: ""))
             .put("connected", isOpen).put("busy", otaOn).put("mtu", mtu).toString()
     }
 
@@ -507,23 +513,27 @@ class BleBridge(
         main.postDelayed({ if (t == otaTok && otaOn) otaFail(why) }, ms)
     }
 
-    fun otaStart() = main.post {
+    fun otaStart(target: String = "xiao") = main.post {
         if (otaOn) return@post
+        val c5 = target == "c5"
         if (!isOpen || gatt == null) { otaEmit("error", 0.0, "Le téléphone n'est pas connecté au boîtier en Bluetooth."); return@post }
         if (mtu < 100) { otaEmit("error", 0.0, "Liaison trop lente (MTU $mtu) : coupe puis rétablis la connexion Bluetooth et recommence."); return@post }
-        val data = try { act.assets.open(OTA_ASSET).use { it.readBytes() } } catch (e: Exception) { null }
-        if (data == null) { otaEmit("error", 0.0, "Le firmware du pont est absent de cette version de l'appli."); return@post }
-        OtaLogic.check(data)?.let { otaEmit("error", 0.0, "Firmware du pont refusé : $it"); return@post }
+        val data = try { act.assets.open(if (c5) OTA_ASSET_C5 else OTA_ASSET).use { it.readBytes() } } catch (e: Exception) { null }
+        if (data == null) { otaEmit("error", 0.0, "Le firmware est absent de cette version de l'appli."); return@post }
+        OtaLogic.check(data, if (c5) OtaLogic.MAX_SIZE_C5 else OtaLogic.MAX_SIZE)?.let { otaEmit("error", 0.0, "Firmware refusé : $it"); return@post }
+        val iv = if (c5) OtaLogic.imageVersion(data) else null
+        if (c5 && iv == null) { otaEmit("error", 0.0, "Firmware C5 refusé : version illisible."); return@post }
+        otaTarget = target
         txQueue.clear()
         synchronized(rxLock) { rx.reset() }
         otaParser = OtaLogic.Parser()
-        val s = OtaLogic.Session(data, BleLogic.chunkSize(mtu))
+        val s = OtaLogic.Session(data, BleLogic.chunkSize(mtu), if (c5) "c5" else "xiao", iv?.second ?: "")
         otaS = s; otaOn = true
-        Diag.log("Bluetooth : mise à jour du pont, ${data.size} octets, MTU $mtu")
+        Diag.log("Bluetooth : mise à jour ${if (c5) "de la C5 (${iv?.first} pour ${iv?.second})" else "du pont"}, ${data.size} octets, MTU $mtu")
         BleLogic.split(s.beginLine(), mtu).forEach { txQueue.add(it) }
         pump()
         otaEmit("begin", 0.0, "")
-        otaArm(OtaLogic.READY_TIMEOUT_MS, "Le boîtier ne répond pas à la mise à jour Bluetooth : il a sans doute un firmware plus ancien que la v9. Mets-le d'abord à jour par USB (une seule fois).")
+        otaArm(if (c5) OtaLogic.READY_TIMEOUT_C5_MS else OtaLogic.READY_TIMEOUT_MS, if (c5) "Pas de réponse de la C5 : vérifie les fils TX/RX entre la XIAO et la C5, et que le pont est à jour (bloc « Pont XIAO »)." else "Le boîtier ne répond pas à la mise à jour Bluetooth : il a sans doute un firmware plus ancien que la v9. Mets-le d'abord à jour par USB (une seule fois).")
     }
 
     fun otaCancel() = main.post { if (otaOn) otaFail("Annulé : le boîtier garde son firmware actuel.", remote = false) }
@@ -536,15 +546,31 @@ class BleBridge(
         for (e in otaParser.feed(v)) {
             when (e) {
                 is OtaLogic.Ev.Ready -> { s.onReady(); otaEmit("send", 0.0, ""); otaFill(); otaArm(OtaLogic.STALL_TIMEOUT_MS, "Plus de réponse du boîtier pendant l'envoi : le boîtier garde son firmware actuel.") }
-                is OtaLogic.Ev.Ack -> { s.onAck(e.written); otaEmit("send", s.progress(), ""); otaFill(); otaArm(OtaLogic.STALL_TIMEOUT_MS, "Plus de réponse du boîtier pendant l'envoi : le boîtier garde son firmware actuel.") }
+                is OtaLogic.Ev.Ack -> {
+                    s.onAck(e.written); otaEmit("send", s.progress(), ""); otaFill()
+                    // Tout est parti : la C5 vérifie, bascule, redémarre et se valide (jusqu'à ~1 min) avant « OTA done ».
+                    if (s.acked >= s.size) otaArm(OtaLogic.FINISH_TIMEOUT_MS, "La C5 n'a pas confirmé la fin de la mise à jour (délai). Elle revient seule à l'ancienne image si la nouvelle n'est pas validée.")
+                    else otaArm(OtaLogic.STALL_TIMEOUT_MS, "Plus de réponse du boîtier pendant l'envoi : le boîtier garde son firmware actuel.")
+                }
                 is OtaLogic.Ev.Done -> {
                     otaOn = false; otaTok++; otaS = null
                     Diag.log("Bluetooth : mise à jour du pont terminée, le boîtier redémarre")
-                    otaEmit("done", 1.0, ""); return
+                    otaEmit("done", 1.0, "")
+                    if (otaTarget == "c5") {   // la C5 a redémarré : la page rouvre la liaison et redonne sa configuration
+                        closeInternal(); event("disconnect", null)
+                        if (!userClosed) { reconnecting = true; lost = 0; reconnectSince = System.currentTimeMillis(); retry(1500) }
+                    }
+                    return
                 }
-                is OtaLogic.Ev.Err -> { otaFail("Le boîtier a refusé la mise à jour : " + e.why + ". Il garde son firmware actuel.", remote = true); return }
+                is OtaLogic.Ev.Err -> { otaFail(otaErrText(e.why), remote = true); return }
             }
         }
+    }
+
+    private fun otaErrText(why: String): String = when {
+        otaTarget == "c5" && why == "commande" -> "Le pont du boîtier ne gère pas encore la mise à jour de la C5 : mets-le à jour d'abord (bloc « Pont XIAO »)."
+        otaTarget == "c5" -> "Mise à jour de la C5 arrêtée : $why. La C5 garde son firmware actuel ; si elle ne réagit plus, débranche puis rebranche son alimentation."
+        else -> "Le boîtier a refusé la mise à jour : $why. Il garde son firmware actuel."
     }
 
     private fun otaFail(why: String, remote: Boolean = false) {

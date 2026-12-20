@@ -520,7 +520,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun bleState(): String = ble.stateJson()
         @JavascriptInterface fun bleRetryNow() { ble.retryNow() }
         @JavascriptInterface fun bleOtaInfo(): String = ble.otaInfo()
-        @JavascriptInterface fun bleOtaStart() { if (useBle) ble.otaStart() }
+        @JavascriptInterface fun bleOtaStart(target: String) { if (useBle) ble.otaStart(if (target == "c5") "c5" else "xiao") }
         @JavascriptInterface fun bleOtaCancel() { ble.otaCancel() }
 
         @JavascriptInterface fun speak(text: String, rate: Float, pitch: Float, lang: String) {

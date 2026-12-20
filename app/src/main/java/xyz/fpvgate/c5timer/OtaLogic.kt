@@ -15,8 +15,11 @@ object OtaLogic {
     const val WINDOW = 12288
     const val READY_TIMEOUT_MS = 4000L
     const val STALL_TIMEOUT_MS = 20000L
+    const val FINISH_TIMEOUT_MS = 100000L
     const val MIN_SIZE = 100_000
-    const val MAX_SIZE = 0x330000
+    const val MAX_SIZE = 0x330000          // zone d'application du pont (XIAO)
+    const val MAX_SIZE_C5 = 0x1E0000       // zone d'application de la C5
+    const val READY_TIMEOUT_C5_MS = 30000L // le pont interroge la C5 puis elle efface sa zone (quelques secondes)
 
     fun sha256Hex(data: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
@@ -54,14 +57,14 @@ object OtaLogic {
     }
 
     /** Un envoi : découpe en morceaux de la taille de l'écriture GATT, limité par les accusés du pont. */
-    class Session(val data: ByteArray, private val chunk: Int) {
+    class Session(val data: ByteArray, private val chunk: Int, val target: String = "xiao", val board: String = "") {
         val sha = sha256Hex(data)
         val size get() = data.size
         var sent = 0; private set
         var acked = 0L; private set
         var ready = false; private set
         var finished = false; private set
-        fun beginLine(): ByteArray = "!ota begin ${data.size} $sha\n".toByteArray(Charsets.US_ASCII)
+        fun beginLine(): ByteArray = (if (target == "c5") "!ota c5 ${data.size} $sha $board\n" else "!ota begin ${data.size} $sha\n").toByteArray(Charsets.US_ASCII)
         fun onReady() { ready = true }
         fun onAck(w: Long) { if (w > acked) acked = minOf(w, data.size.toLong()) }
         fun onDone() { finished = true; acked = data.size.toLong() }
@@ -79,9 +82,17 @@ object OtaLogic {
     }
 
     /** Fichier acceptable avant tout envoi : taille raisonnable et en-tête d'image ESP32 (octet 0xE9). */
-    fun check(data: ByteArray): String? = when {
+    /** « 1.3.1-bp4+c5zero » (descripteur d'application ESP-IDF, octet 48) : version et carte de l'image. */
+    fun imageVersion(data: ByteArray): Pair<String, String>? {
+        if (data.size < 80) return null
+        val raw = String(data, 48, 32, Charsets.ISO_8859_1).substringBefore('\u0000')
+        val i = raw.lastIndexOf('+')
+        return if (i > 0 && i < raw.length - 1 && raw.all { it.code in 33..126 }) raw.substring(0, i) to raw.substring(i + 1) else null
+    }
+
+    fun check(data: ByteArray, max: Int = MAX_SIZE): String? = when {
         data.size < MIN_SIZE -> "fichier trop petit"
-        data.size > MAX_SIZE -> "fichier trop gros pour la zone du pont"
+        data.size > max -> "fichier trop gros pour la zone d'application"
         (data[0].toInt() and 0xFF) != 0xE9 -> "ce n'est pas un firmware ESP32"
         else -> null
     }

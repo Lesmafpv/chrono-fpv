@@ -10,6 +10,7 @@ Le détail technique est dans `CHANGELOG.md`.
 **Mise à jour du pont XIAO par Bluetooth (10e lot, version de test, non essayée sur matériel)**
 - Nouveau bloc « Pont XIAO en Bluetooth » dans « Mettre à jour un firmware » : envoi du firmware du pont sans câble, avec vérification d'intégrité ; en cas d'échec le boîtier garde son firmware.
 - Une écriture par USB du pont v9 est nécessaire une première fois ; le flash USB reste inchangé.
+- Bouton « Mettre à jour la C5 » : envoi du firmware de la C5 par la XIAO, sans fils BOOT/RESET, avec retour automatique à l'ancienne image si la nouvelle n'est pas validée. Si l'envoi échoue, la C5 garde son firmware mais il peut falloir couper puis remettre son alimentation.
 
 **Conseils FPVGate pour la C5 (9e lot, version de test)**
 - Temps de tour minimum : case « Régler à N % de votre meilleur tour » (50 à 95 %, 70 % par défaut), basée sur le record de la piste choisie (décochée par défaut ; un réglage à la main la décoche).

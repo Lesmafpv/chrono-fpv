@@ -55,10 +55,21 @@ class OtaLogicTest {
         assertEquals(1.0, s.progress(), 0.0)
     }
 
+    @Test fun miseAJourDeLaC5() {
+        val d = img(857_248)
+        val v = "1.3.1-bp4+c5zero".toByteArray(); System.arraycopy(v, 0, d, 48, v.size); for (i in v.size until 32) d[48 + i] = 0
+        assertEquals("1.3.1-bp4" to "c5zero", OtaLogic.imageVersion(d))
+        assertEquals(null, OtaLogic.imageVersion(img(1000).also { it[48] = 1 }))
+        val s = OtaLogic.Session(d, 244, "c5", "c5zero")
+        assertEquals("!ota c5 857248 ${s.sha} c5zero\n", String(s.beginLine()))
+    }
+
     @Test fun controlesDuFichier() {
         assertNull(OtaLogic.check(img(1_150_000)))
         assertEquals("fichier trop petit", OtaLogic.check(img(5000)))
-        assertEquals("fichier trop gros pour la zone du pont", OtaLogic.check(img(OtaLogic.MAX_SIZE + 1)))
+        assertEquals("fichier trop gros pour la zone d'application", OtaLogic.check(img(OtaLogic.MAX_SIZE + 1)))
+        assertEquals("fichier trop gros pour la zone d'application", OtaLogic.check(img(OtaLogic.MAX_SIZE_C5 + 1), OtaLogic.MAX_SIZE_C5))
+        assertNull(OtaLogic.check(img(857_248), OtaLogic.MAX_SIZE_C5))
         assertEquals("ce n'est pas un firmware ESP32", OtaLogic.check(ByteArray(200_000)))
     }
 }
