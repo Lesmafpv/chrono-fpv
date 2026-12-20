@@ -54,7 +54,7 @@
     '.c5x-prog{position:relative;height:10px !important;border-radius:5px !important;overflow:visible !important}',
     '.c5x-prog i{border-radius:5px;background:var(--ok) !important;transition:background .2s}',
     '.c5x-prog.over i{background:var(--slow) !important}',
-    '.c5x-prog b{position:absolute;left:80%;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--gold);display:none}',
+    '.c5x-prog b{position:absolute;left:80%;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--gold,var(--warn));display:none}',
     '.c5x-prog.ref b{display:block}',
     // cartes de tours
     '.lane .recent{flex-wrap:nowrap !important;overflow-x:auto;gap:8px !important;padding-bottom:2px;scrollbar-width:none;min-height:0 !important}',
@@ -63,8 +63,8 @@
     '.c5x-lc span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}',
     '.c5x-lc b{font:700 18px/1.15 var(--mono);color:var(--text);font-variant-numeric:tabular-nums}',
     '.c5x-lc i{font:600 12px var(--mono);font-style:normal;color:var(--slow)}',
-    '.c5x-lc.best{background:color-mix(in srgb,var(--gold) 16%,var(--panel2));border-color:var(--gold)}',
-    '.c5x-lc.best b,.c5x-lc.best i{color:var(--gold)}',
+    '.c5x-lc.best{background:color-mix(in srgb,var(--gold,var(--warn)) 16%,var(--panel2));border-color:var(--gold,var(--warn))}',
+    '.c5x-lc.best b,.c5x-lc.best i{color:var(--gold,var(--warn))}',
     '.c5x-lc.slow{opacity:.45}',
     '.c5x-lc.new{animation:c5x-pop .45s ease-out}',
     '@keyframes c5x-pop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}',
@@ -82,7 +82,7 @@
     '@keyframes c5x-fx{from{opacity:.55}to{opacity:0}}',
     '#c5xBanner{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));z-index:61;transform:translate(-50%,-160%);pointer-events:none;' +
       'min-width:min(86vw,360px);padding:12px 18px;border-radius:16px;text-align:center;color:var(--gold-ink);' +
-      'background:linear-gradient(135deg,#fff1b0 0%,var(--gold) 45%,#d99a00 100%);box-shadow:0 12px 40px rgba(255,190,40,.45);transition:transform .35s cubic-bezier(.2,1.3,.4,1)}',
+      'background:linear-gradient(135deg,#fff1b0 0%,var(--gold,var(--warn)) 45%,#d99a00 100%);box-shadow:0 12px 40px rgba(255,190,40,.45);transition:transform .35s cubic-bezier(.2,1.3,.4,1)}',
     '#c5xBanner.on{transform:translate(-50%,0)}',
     '#c5xBanner .k{font:800 13px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase}',
     '#c5xBanner .t{font:800 40px/1.05 var(--mono);font-variant-numeric:tabular-nums;margin-top:4px}',
@@ -102,20 +102,24 @@
     '.c5x-pill .sig{display:inline-flex;align-items:flex-end;gap:2px;height:14px}',
     '.c5x-pill .sig i{display:block;width:4px;border-radius:1px;background:color-mix(in srgb,var(--muted) 35%,transparent)}',
     '.c5x-pill .sig i:nth-child(1){height:5px}.c5x-pill .sig i:nth-child(2){height:8px}.c5x-pill .sig i:nth-child(3){height:11px}.c5x-pill .sig i:nth-child(4){height:14px}',
-    '.c5x-pill .sig i.on{background:var(--ok)}.c5x-pill .sig.hot i.on{background:var(--gold)}',
+    '.c5x-pill .sig i.on{background:var(--ok)}.c5x-pill .sig.hot i.on{background:var(--gold,var(--warn))}',
+    '.c5x-pill .bq{width:11px;height:11px;border-radius:50%;flex:none;cursor:pointer;background:color-mix(in srgb,var(--muted) 45%,transparent)}',
+    '.c5x-pill .bq.q4{background:var(--ok);box-shadow:0 0 6px var(--ok)}.c5x-pill .bq.q3{background:#a3e635;box-shadow:0 0 6px #a3e635}',
+    '.c5x-pill .bq.q2{background:var(--gold,var(--warn));box-shadow:0 0 6px var(--gold,var(--warn))}.c5x-pill .bq.q1{background:#fb923c;box-shadow:0 0 6px #fb923c}',
+    '.c5x-pill .bq.q0{background:var(--bad);box-shadow:0 0 6px var(--bad)}',
     '.c5x-pill .ant{font:700 11px/1 var(--mono);letter-spacing:.06em;padding:3px 6px;border-radius:6px;background:var(--panel2);color:var(--soft)}',
     '.c5x-pill .ant.ext{color:var(--accent-ink,#000);background:var(--accent)}',
     '.c5x-pill .sep{width:1px;height:14px;background:var(--line2)}',
     '@media (max-width:420px){.c5x-pill.live #connText{display:none}}',
     // résumé de fin de session
     '.c5x-res{display:grid;gap:12px;padding:14px 0;border-top:1px solid var(--line)}.c5x-res:first-of-type{border-top:0;padding-top:4px}',
-    '.c5x-res-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.c5x-res-h b{font-size:20px}.c5x-res-h .place{font:800 22px var(--mono);color:var(--gold)}',
+    '.c5x-res-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.c5x-res-h b{font-size:20px}.c5x-res-h .place{font:800 22px var(--mono);color:var(--gold,var(--warn))}',
     '.c5x-rt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
     '.c5x-rt div{background:var(--panel2);border-radius:12px;padding:10px 12px;border:1px solid var(--line)}',
     '.c5x-rt span{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}',
     '.c5x-rt b{display:block;font:700 28px/1.15 var(--mono);color:var(--text);font-variant-numeric:tabular-nums}',
     '.c5x-rt b small{font-size:14px;color:var(--muted);margin-left:3px}',
-    '.c5x-rt .gold{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--panel2))}.c5x-rt .gold b{color:var(--gold)}',
+    '.c5x-rt .gold{border-color:var(--gold,var(--warn));background:color-mix(in srgb,var(--gold,var(--warn)) 12%,var(--panel2))}.c5x-rt .gold b{color:var(--gold,var(--warn))}',
     '.c5x-rchart svg{display:block;width:100%;height:auto}',
     '.c5x-rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}',
     '.c5x-rgrid .c5x-lc{min-width:0}',
@@ -256,7 +260,7 @@
     var ya = H - (s.avg - lo) / span * (H - 4);
     list.forEach(function (t, k) {
       var h = Math.max(3, (t - lo) / span * (H - 4));
-      var fill = t === s.best ? "var(--gold)" : "var(--accent)";
+      var fill = t === s.best ? "var(--gold,var(--warn))" : "var(--accent)";
       var op = t === s.best ? 1 : t === s.worst && n >= 3 ? 0.35 : 0.7;
       out += '<rect x="' + (k * (bw + gap)).toFixed(1) + '" y="' + (H - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2" fill="' + fill + '" opacity="' + op + '"/>';
     });
@@ -275,7 +279,7 @@
     (marks[o.i] = marks[o.i] || []).push(performance.now());
     if (marks[o.i].length > 20) marks[o.i].shift();
     var gold = o.newBest;
-    var col = gold ? "var(--gold)" : o.color || "var(--accent)";
+    var col = gold ? "var(--gold,var(--warn))" : o.color || "var(--accent)";
     var el = fx();
     el.style.background = "radial-gradient(circle at 50% 40%, color-mix(in srgb," + col + " 70%,transparent) 0%, color-mix(in srgb," + col + " 35%,transparent) 60%, transparent 100%)";
     el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
@@ -454,8 +458,12 @@
     p.className = "c5x-pill"; p.id = "c5xPill";
     dot.parentNode.insertBefore(p, dot);
     p.appendChild(dot); p.appendChild(txt);
-    p.insertAdjacentHTML("beforeend", '<span class="sep" hidden></span><span class="sig" hidden aria-label="Signal"><i></i><i></i><i></i><i></i></span><span class="ant" hidden></span>');
-    var sig = p.querySelector(".sig"), ant = p.querySelector(".ant"), sep = p.querySelector(".sep");
+    p.insertAdjacentHTML("beforeend", '<span class="sep" hidden></span><span class="sig" hidden aria-label="Signal"><i></i><i></i><i></i><i></i></span><span class="bq" hidden role="button" tabindex="0"></span><span class="ant" hidden></span>');
+    var sig = p.querySelector(".sig"), ant = p.querySelector(".ant"), sep = p.querySelector(".sep"), bq = p.querySelector(".bq");
+    // Voyant de la liaison Bluetooth (Bluetooth seulement) : vert excellente, vert clair bonne, jaune moyenne, orange faible, rouge mauvaise.
+    var bqGo = function () { if (window.C5X && C5X.linkToast) C5X.linkToast(); };
+    bq.addEventListener("click", bqGo);
+    bq.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); bqGo(); } });
     // Niveau de réception et antenne : une zone cliquable qui mène directement au choix de l'antenne.
     var goAnt = function () { if (p.classList.contains("live") && window.C5X && C5X.goAntenna) C5X.goAntenna(); };
     [sig, ant].forEach(function (el) {
@@ -477,6 +485,9 @@
         });
       }
       sig.hidden = sep.hidden = !con;
+      var q = con && window.C5X && C5X.linkQuality ? C5X.linkQuality() : null;
+      bq.hidden = !q;
+      if (q) { bq.className = "bq " + (q.lvl === null ? "" : "q" + q.lvl); bq.title = q.text; bq.setAttribute("aria-label", q.text); }
       sig.classList.toggle("hot", hot);
       [].forEach.call(sig.children, function (b, k) { b.classList.toggle("on", k < lv); });
       var a = con && window.C5X && C5X.antState ? C5X.antState() : null;

@@ -2259,7 +2259,11 @@
     if (!con) rx.fw = null;
     if (con !== ant.wasCon) setTimeout(fwRefresh, 0);
     if (con !== ant.wasCon && prefsCat === "hw") setTimeout(rxRender, 1800);
-    if (con && !ant.wasCon) { ant.state = "unknown"; setTimeout(antAsk, 1500); rx.resp = false; rx.nofw = false; rx.asked2 = false; rx.conAt = Date.now(); rx.fwTries = 0; rx.fwAskAt = 0; }
+    if (con && !ant.wasCon) { ant.state = "unknown"; setTimeout(antAsk, 1500); rx.resp = false; rx.nofw = false; rx.asked2 = false; rx.conAt = Date.now(); rx.fwTries = 0; rx.fwAskAt = 0; ant.tries = 0; }
+    // Choix d'antenne encore inconnu : la réponse à « ant » a pu se perdre : on redemande toutes les 3 s, 6 fois au plus.
+    if (con && ant.state === "unknown" && Date.now() - (rx.conAt || 0) > 2500 && Date.now() - (ant.asked || 0) > 3000 && (ant.tries || 0) < 6) {
+      ant.tries = (ant.tries || 0) + 1; antAsk();
+    }
     // Version du firmware encore inconnue : la réponse à « status » a pu se perdre (Bluetooth chargé, file de la C5 pleine
     // au moment de la connexion) : on redemande toutes les 3 s, 6 fois au plus.
     if (con && !rx.fw && Date.now() - (rx.conAt || 0) > 2500 && Date.now() - (rx.fwAskAt || 0) > 3000 && (rx.fwTries || 0) < 6) {
@@ -2421,9 +2425,40 @@
       if (t) { lk.info.txp = +t[1]; lk.info.txpAuto = !!t[2]; lk.info.rssi = t[3] !== undefined ? +t[3] : null; }
       if (n) lk.info.nerr = +n[1];
       var w = /wifi (\d)/.exec(s); if (w) lk.info.wifi = +w[1];
+      var bg = /budget (\d+)/.exec(s); if (bg) lk.info.budget = +bg[1];
       lk.info.level = hooks.c5Level ? hooks.c5Level() : null;
+      try { qualityUpdate(lk.info); } catch (e) {}
       if (linkPage()) linkRender();
     });
+  }
+  // ── Qualité de la liaison Bluetooth (voyant de l'en-tête) ─────────────────────────────────────────
+  // Signal du téléphone vu par le boîtier (dBm) ; on retire des niveaux si, depuis la dernière mesure (≈ 6 s), des envois
+  // ont été perdus ou refaits, des notifications ont échoué, des mesures abandonnées ou si le débit est saturé.
+  var QNAME = [["mauvaise", "poor"], ["faible", "weak"], ["moyenne", "fair"], ["bonne", "good"], ["excellente", "excellent"]];
+  function qualityUpdate(i) {
+    var b = bleSt() || {}, p = lk.qPrev, why = [], lvl = null;
+    var r = i.rssi;
+    if (r !== null && r !== undefined && r < 0) lvl = r >= -60 ? 4 : r >= -70 ? 3 : r >= -80 ? 2 : r >= -90 ? 1 : 0;
+    var pen = 0;
+    if (p) {
+      var dt = (b.txFailed || 0) - p.txFailed, dr = (b.txRetried || 0) - p.txRetried, dn = (i.nerr || 0) - p.nerr, dd = (i.drops || 0) - p.drops;
+      if (dt > 0) { pen += 2; why.push(L("envois perdus", "lost sends")); }
+      else if (dr > 0 || dn > 0) { pen += 1; why.push(L("retransmissions", "retransmissions")); }
+      if (dd > 0) { pen += 1; why.push(L("mesures abandonnées", "readings dropped")); }
+    }
+    if (i.budget !== undefined && i.budget < 8000) { pen += 1; why.push(L("débit saturé", "link saturated")); }
+    lk.qPrev = { txFailed: b.txFailed || 0, txRetried: b.txRetried || 0, nerr: i.nerr || 0, drops: i.drops || 0 };
+    if (lvl !== null) lvl = Math.max(0, lvl - pen);
+    else if (pen) lvl = Math.max(0, 3 - pen);
+    var name = lvl === null ? L("mesure en cours…", "measuring…") : QNAME[lvl][window.C5LANG === "en" ? 1 : 0];
+    lk.q = { lvl: lvl, at: Date.now(), rssi: r, text: L("Liaison Bluetooth : ", "Bluetooth link: ") + name + (r !== null && r !== undefined && r < 0 ? " · " + r + " dBm" : "") + (why.length ? " · " + why.join(", ") : "") };
+  }
+  function linkQuality() {   // null hors Bluetooth ; lvl 0 (mauvaise) à 4 (excellente), null = pas encore mesuré
+    if (linkKind() !== "ble") return null;
+    var b = bleSt() || {};
+    if (/^(reconnecting|btoff|lost|error|connecting|scan)$/.test(b.state || "")) return { lvl: 0, text: L("Liaison Bluetooth : ", "Bluetooth link: ") + bleStateWord(b) };
+    if (!lk.q || Date.now() - lk.q.at > 25000) return { lvl: null, text: L("Liaison Bluetooth : mesure en cours…", "Bluetooth link: measuring…") };
+    return lk.q;
   }
   function linkAsk() {
     linkHook();
@@ -2553,7 +2588,7 @@
   setInterval(function () {   // à chaque connexion en Bluetooth : état du pont
     var con = !!(hooks.c5Connected && hooks.c5Connected());
     if (con && !lk.wasCon) { lk.txpWant = null; setTimeout(linkAsk, 2500); }   // (le pont redémarre en puissance auto)
-    if (con && linkKind() === "ble" && linkPage() && Date.now() - lk.asked > 5000) linkAsk();
+    if (con && linkKind() === "ble" && Date.now() - lk.asked > (linkPage() ? 5000 : 6000)) linkAsk();   // aussi hors de la page Matériel : voyant de qualité
     if (con !== lk.wasCon && linkPage()) linkRender();
     if (con && linkKind() !== "ble" && linkPage() && hooks.c5LevelBle && Date.now() - (lk.lvlAt || 0) > 5000) {
       lk.lvlAt = Date.now(); lk.usbLevel = hooks.c5LevelBle(); linkRender();
@@ -4223,6 +4258,8 @@
     useColors: function (arr) { colors = arr; arr[0] = pilotOneColor(); },
     hooks: function (h) { hooks = h || {}; },
     say: function (t, ms) { toast(t, ms || 3000); },
+    linkQuality: linkQuality,
+    linkToast: function () { var q = linkQuality(); if (q) toast(q.text, 3500); },
     goAntenna: function () {   // niveau de réception de l'en-tête : mène au choix de l'antenne (Réglages › Matériel et firmware)
       if (hooks.isRunning && hooks.isRunning()) { toast(L("Arrête la séance pour changer d'antenne.", "Stop the session to change the antenna."), 2800); return; }
       openCat("hw", "c5xAntSec");
