@@ -103,10 +103,14 @@
     '.c5x-pill .sig i{display:block;width:4px;border-radius:1px;background:color-mix(in srgb,var(--muted) 35%,transparent)}',
     '.c5x-pill .sig i:nth-child(1){height:5px}.c5x-pill .sig i:nth-child(2){height:8px}.c5x-pill .sig i:nth-child(3){height:11px}.c5x-pill .sig i:nth-child(4){height:14px}',
     '.c5x-pill .sig i.on{background:var(--ok)}.c5x-pill .sig.hot i.on{background:var(--gold,var(--warn))}',
-    '.c5x-pill .bq{width:11px;height:11px;border-radius:50%;flex:none;cursor:pointer;background:color-mix(in srgb,var(--muted) 45%,transparent)}',
-    '.c5x-pill .bq.q4{background:var(--ok);box-shadow:0 0 6px var(--ok)}.c5x-pill .bq.q3{background:#a3e635;box-shadow:0 0 6px #a3e635}',
-    '.c5x-pill .bq.q2{background:var(--gold,var(--warn));box-shadow:0 0 6px var(--gold,var(--warn))}.c5x-pill .bq.q1{background:#fb923c;box-shadow:0 0 6px #fb923c}',
-    '.c5x-pill .bq.q0{background:var(--bad);box-shadow:0 0 6px var(--bad)}',
+    '.c5x-pill .grp{display:inline-flex;align-items:center;gap:4px}',
+    '.c5x-pill .bq{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font:700 11px/1 var(--mono);letter-spacing:.06em;padding:3px 6px 3px 5px;border-radius:6px;background:var(--panel2);color:var(--soft)}',
+    '.c5x-pill .bq[hidden],.c5x-pill .sep2[hidden]{display:none}',
+    '.c5x-pill .sep2{width:1px;height:16px;background:var(--line2)}',
+    '.c5x-pill .bq i{display:block;width:8px;height:8px;border-radius:50%;flex:none;background:color-mix(in srgb,var(--muted) 45%,transparent)}',
+    '.c5x-pill .bq.q4 i{background:var(--ok);box-shadow:0 0 6px var(--ok)}.c5x-pill .bq.q3 i{background:#a3e635;box-shadow:0 0 6px #a3e635}',
+    '.c5x-pill .bq.q2 i{background:var(--gold,var(--warn));box-shadow:0 0 6px var(--gold,var(--warn))}.c5x-pill .bq.q1 i{background:#fb923c;box-shadow:0 0 6px #fb923c}',
+    '.c5x-pill .bq.q0 i{background:var(--bad);box-shadow:0 0 6px var(--bad)}',
     '.c5x-pill .ant{font:700 11px/1 var(--mono);letter-spacing:.06em;padding:3px 6px;border-radius:6px;background:var(--panel2);color:var(--soft)}',
     '.c5x-pill .ant.ext{color:var(--accent-ink,#000);background:var(--accent)}',
     '.c5x-pill .sep{width:1px;height:14px;background:var(--line2)}',
@@ -458,8 +462,8 @@
     p.className = "c5x-pill"; p.id = "c5xPill";
     dot.parentNode.insertBefore(p, dot);
     p.appendChild(dot); p.appendChild(txt);
-    p.insertAdjacentHTML("beforeend", '<span class="sep" hidden></span><span class="sig" hidden aria-label="Signal"><i></i><i></i><i></i><i></i></span><span class="bq" hidden role="button" tabindex="0"></span><span class="ant" hidden></span>');
-    var sig = p.querySelector(".sig"), ant = p.querySelector(".ant"), sep = p.querySelector(".sep"), bq = p.querySelector(".bq");
+    p.insertAdjacentHTML("beforeend", '<span class="sep" hidden></span><span class="grp"><span class="sig" hidden aria-label="Signal"><i></i><i></i><i></i><i></i></span><span class="ant" hidden></span></span><span class="sep2" hidden></span><span class="bq" hidden role="button" tabindex="0"><i></i>BT</span>');
+    var sig = p.querySelector(".sig"), ant = p.querySelector(".ant"), sep = p.querySelector(".sep"), bq = p.querySelector(".bq"), sep2 = p.querySelector(".sep2");
     // Voyant de la liaison Bluetooth (Bluetooth seulement) : vert excellente, vert clair bonne, jaune moyenne, orange faible, rouge mauvaise.
     var bqGo = function () { if (window.C5X && C5X.linkToast) C5X.linkToast(); };
     bq.addEventListener("click", bqGo);
@@ -486,7 +490,7 @@
       }
       sig.hidden = sep.hidden = !con;
       var q = con && window.C5X && C5X.linkQuality ? C5X.linkQuality() : null;
-      bq.hidden = !q;
+      bq.hidden = sep2.hidden = !q;
       if (q) { bq.className = "bq " + (q.lvl === null ? "" : "q" + q.lvl); bq.title = q.text; bq.setAttribute("aria-label", q.text); }
       sig.classList.toggle("hot", hot);
       [].forEach.call(sig.children, function (b, k) { b.classList.toggle("on", k < lv); });

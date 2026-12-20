@@ -24,6 +24,9 @@ async def main():
         check(await vis(), "voyant visible en Bluetooth, à côté des barres")
         check("q4" in await cls(), f"−50 dBm sans perte : excellente (verte) [{await cls()}]")
         check("excellente" in await E("document.querySelector('#c5xPill .bq').title"), "info-bulle : excellente")
+        check((await E("document.querySelector('#c5xPill .bq').textContent")).strip()=="BT", "encart libellé BT")
+        check(await E("(()=>{const g=document.querySelector('#c5xPill .grp');return !!g&&!!g.querySelector('.sig')&&!!g.querySelector('.ant')&&g.nextElementSibling.classList.contains('sep2')&&g.nextElementSibling.nextElementSibling.classList.contains('bq')})()"), "barres collées à l'antenne, encart BT séparé après")
+        await pg.screenshot(path="/tmp/t88-pill.png", clip={"x":0,"y":0,"width":400,"height":120})
         for rssi,q,name in ((-65,"q3","bonne"),(-75,"q2","moyenne"),(-85,"q1","faible"),(-95,"q0","mauvaise")):
             await E("window.__info=%s" % json.dumps(INFO % (0,40000,0,rssi))); await pg.wait_for_timeout(6800)
             check(q in await cls() and name in await E("document.querySelector('#c5xPill .bq').title"), f"{rssi} dBm : {name} ({q}) [{await cls()}]")
