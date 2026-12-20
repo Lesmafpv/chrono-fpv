@@ -164,6 +164,55 @@
     }).join("") + "</div>";
   }
 
+  // ── Mise à jour du pont XIAO (v9) par Bluetooth : bloc à part, rafraîchi seul ──
+  var ota = { state: "", p: 0, msg: "", armed: false };
+  function otaInfo() {
+    try { if (N && N.bleOtaInfo && N.getTransport && N.getTransport() === "ble") return JSON.parse(N.bleOtaInfo()); } catch (e) {}
+    return null;
+  }
+  function otaBusy() { return ota.state === "begin" || ota.state === "send"; }
+  function otaHtml() {
+    var oi = otaInfo(); if (!oi || !oi.available) return "";
+    var pct = Math.round(ota.p * 100), h = "<h2>" + L("Pont XIAO en Bluetooth", "XIAO bridge over Bluetooth") + "</h2>";
+    h += '<p class="muted" style="margin:0 0 8px">' + L(
+      "Met à jour le firmware du pont XIAO sans câble (environ 2 minutes). Réservé à un boîtier déjà en pont v9 (à installer une fois par USB, plus haut). La carte C5 n'est pas concernée. Si l'envoi échoue ou si la liaison coupe, le boîtier garde son firmware actuel.",
+      "Updates the XIAO bridge firmware without a cable (about 2 minutes). Only for a box already running bridge v9 (install it once over USB, above). The C5 board is not affected. If the transfer fails or the link drops, the box keeps its current firmware.") + "</p>";
+    if (otaBusy()) {
+      h += '<div class="bar"><i id="c5fOtaBar" style="width:' + pct + '%"></i></div><p class="row" style="margin-top:6px"><span id="c5fOtaPct" style="flex:1">' +
+        (ota.state === "begin" ? L("Contact avec le boîtier…", "Contacting the box…") : pct + " %") + "</span></p>" +
+        '<button id="c5fOtaCancel" style="width:100%">' + L("Annuler", "Cancel") + "</button>" +
+        '<p class="muted" style="margin-top:8px">' + L("Garde l'appli ouverte et le téléphone près du boîtier.", "Keep the app open and the phone close to the box.") + "</p>";
+    } else {
+      if (!oi.connected) h += '<p class="muted">' + L("Connecte d'abord le boîtier en Bluetooth (écran Chrono).", "Connect the box over Bluetooth first (Timer screen).") + "</p>";
+      else if (ota.armed) h += '<p style="color:var(--soft);margin:0 0 8px">' + L("Envoyer le firmware du pont (" + oi.sizeKb + " Ko) au boîtier par Bluetooth ?", "Send the bridge firmware (" + oi.sizeKb + " KB) to the box over Bluetooth?") + "</p>";
+      h += '<button class="primary big" id="c5fOtaGo" style="width:100%"' + (oi.connected ? "" : " disabled") + ">" +
+        (ota.armed && oi.connected ? L("Confirmer et envoyer", "Confirm and send") : L("Mettre à jour le pont (Bluetooth)", "Update the bridge (Bluetooth)")) + "</button>";
+    }
+    if (ota.state === "done") h += '<div class="msg ok" style="margin-top:10px">' + L("Firmware envoyé et vérifié. Le boîtier redémarre et se reconnecte tout seul dans quelques secondes.", "Firmware sent and verified. The box restarts and reconnects by itself in a few seconds.") + "</div>";
+    if (ota.state === "error") h += '<div class="msg bad" style="margin-top:10px">' + esc(ota.msg) + "</div>";
+    return h;
+  }
+  function otaBind() {
+    var g = $("c5fOtaGo"), c = $("c5fOtaCancel");
+    if (g) g.onclick = function () {
+      if (!ota.armed) { ota.armed = true; ota.state = ""; refreshOta(); return; }
+      ota.armed = false; ota.state = "begin"; ota.p = 0; ota.msg = "";
+      try { N.keepScreenOn(true); } catch (e) {}
+      refreshOta(); N.bleOtaStart();
+    };
+    if (c) c.onclick = function () { if (N && N.bleOtaCancel) N.bleOtaCancel(); };
+  }
+  function refreshOta() { var el = $("c5fOta"); if (!el) return; el.innerHTML = otaHtml(); otaBind(); }
+  function onOta(json) {
+    var e; try { e = JSON.parse(json); } catch (x) { return; }
+    ota.state = e.state; ota.p = e.p || 0; ota.msg = e.msg || "";
+    if (e.state === "done" || e.state === "error") { ota.armed = false; try { N.keepScreenOn(false); } catch (x) {} }
+    if (e.state === "send" && $("c5fOtaBar")) {   // progression : sans tout redessiner
+      $("c5fOtaBar").style.width = Math.round(ota.p * 100) + "%"; $("c5fOtaPct").textContent = Math.round(ota.p * 100) + " %"; return;
+    }
+    refreshOta();
+  }
+
   function render() {
     if (!root) return;
     var off = parseOffset();
@@ -195,9 +244,11 @@
       (res ? '<div class="msg ' + (res.ok ? "ok" : "bad") + '" style="margin-top:12px">' + esc(res.text) + "</div>" : "") +
       (st.logs.length ? '<div class="log" id="c5fLog" style="margin-top:12px">' + esc(st.logs.join("\n")) + "</div>" : "") +
       "</div></div>" +
+      (otaInfo() && otaInfo().available ? '<div class="card c5x-opts" id="c5fOta">' + otaHtml() + "</div>" : "") +
       '<p class="muted">' + L("Même méthode qu'esptool (chargeur intégré à la puce, sans stub), avec vérification MD5 à la fin. Si ça échoue, la carte reste en mode téléchargement : rebranche-la et recommence.", "Same method as esptool (the chip's built-in loader, no stub), with an MD5 check at the end. If it fails, the board stays in download mode: replug it and try again.") + "</p>" +
       "</div>";
     $("c5fBack").onclick = close;
+    otaBind();
     $("c5fPick").onclick = function () { if (N && N.flashPickFile) N.flashPickFile(); };
     $("c5fFws").onclick = function (e) {
       if (st.busy) return;
@@ -336,6 +387,7 @@
   }
 
   function close() {
+    if (otaBusy()) return;   // envoi Bluetooth en cours : « Annuler » d'abord
     if (st.busy) { st.result = { ok: false, text: L("Écriture en cours : attends la fin ou appuie sur « Annuler ».", "Writing in progress: wait for it to finish or tap “Cancel”.") }; render(); return; }
     st.armed = false;
     if (root) root.hidden = true;
@@ -363,5 +415,6 @@
     onIndex: function (f) { idxListeners.push(f); if (api.index) f(api.index, api.offline); },
     vcmp: vcmp,
     _ev: onEvent,
+    _ota: onOta,
   };
 })();

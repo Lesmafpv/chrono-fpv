@@ -65,6 +65,7 @@ class BleBridge(
         private const val PROBE_MS = 5000L
         private const val CONNECT_MS = 12000L
         private const val RX_CAP = 1 shl 20
+        const val OTA_ASSET = "firmwares/xiao-s3-pont-ble-v9-app.bin"
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -471,6 +472,7 @@ class BleBridge(
 
     private fun onData(v: ByteArray?) {
         if (v == null || v.isEmpty()) return
+        if (otaOn) { val c = v.copyOf(); main.post { otaOnData(c) }; return }   // pont v9 : lignes « OTA … » seulement
         Diag.bytesRx += v.size; Diag.reads++; Diag.lastRxAt = System.currentTimeMillis()
         try { Diag.feed(v, v.size) } catch (_: Exception) {}
         synchronized(rxLock) {
@@ -479,7 +481,88 @@ class BleBridge(
         }
     }
 
+
+    // ---- mise à jour du firmware du pont (XIAO) par Bluetooth, pont v9 ------------------------------
+    // Le firmware est dans l'appli (assets/firmwares). Le pont l'écrit dans sa zone inactive et ne la
+    // rend active que si l'empreinte SHA-256 est la bonne : sinon (ou liaison coupée) il abandonne et
+    // son firmware actuel n'a jamais été touché. Pas de retour arrière automatique après une mise à
+    // jour réussie (en cas de souci : USB, l'écriture USB reste inchangée).
+    private var otaS: OtaLogic.Session? = null
+    private var otaParser = OtaLogic.Parser()
+    private var otaTok = 0
+    @Volatile private var otaOn = false
+
+    fun otaInfo(): String {
+        val size = try { act.assets.openFd(OTA_ASSET).use { it.length } } catch (e: Exception) {
+            try { act.assets.open(OTA_ASSET).use { it.available().toLong() } } catch (e2: Exception) { -1L } }
+        return JSONObject().put("available", size > 0).put("sizeKb", (size / 1024).toInt())
+            .put("connected", isOpen).put("busy", otaOn).put("mtu", mtu).toString()
+    }
+
+    private fun otaEmit(state: String, p: Double, msg: String) =
+        js("window.C5Flash&&C5Flash._ota&&C5Flash._ota(" + JSONObject.quote(JSONObject().put("state", state).put("p", p).put("msg", msg).toString()) + ")")
+
+    private fun otaArm(ms: Long, why: String) {
+        val t = ++otaTok
+        main.postDelayed({ if (t == otaTok && otaOn) otaFail(why) }, ms)
+    }
+
+    fun otaStart() = main.post {
+        if (otaOn) return@post
+        if (!isOpen || gatt == null) { otaEmit("error", 0.0, "Le téléphone n'est pas connecté au boîtier en Bluetooth."); return@post }
+        if (mtu < 100) { otaEmit("error", 0.0, "Liaison trop lente (MTU $mtu) : coupe puis rétablis la connexion Bluetooth et recommence."); return@post }
+        val data = try { act.assets.open(OTA_ASSET).use { it.readBytes() } } catch (e: Exception) { null }
+        if (data == null) { otaEmit("error", 0.0, "Le firmware du pont est absent de cette version de l'appli."); return@post }
+        OtaLogic.check(data)?.let { otaEmit("error", 0.0, "Firmware du pont refusé : $it"); return@post }
+        txQueue.clear()
+        synchronized(rxLock) { rx.reset() }
+        otaParser = OtaLogic.Parser()
+        val s = OtaLogic.Session(data, BleLogic.chunkSize(mtu))
+        otaS = s; otaOn = true
+        Diag.log("Bluetooth : mise à jour du pont, ${data.size} octets, MTU $mtu")
+        BleLogic.split(s.beginLine(), mtu).forEach { txQueue.add(it) }
+        pump()
+        otaEmit("begin", 0.0, "")
+        otaArm(OtaLogic.READY_TIMEOUT_MS, "Le boîtier ne répond pas à la mise à jour Bluetooth : il a sans doute un firmware plus ancien que la v9. Mets-le d'abord à jour par USB (une seule fois).")
+    }
+
+    fun otaCancel() = main.post { if (otaOn) otaFail("Annulé : le boîtier garde son firmware actuel.", remote = false) }
+
+    private fun otaFill() { otaS?.next()?.forEach { txQueue.add(it) }; pump() }
+
+    private fun otaOnData(v: ByteArray) {
+        val s = otaS ?: return
+        if (!otaOn) return
+        for (e in otaParser.feed(v)) {
+            when (e) {
+                is OtaLogic.Ev.Ready -> { s.onReady(); otaEmit("send", 0.0, ""); otaFill(); otaArm(OtaLogic.STALL_TIMEOUT_MS, "Plus de réponse du boîtier pendant l'envoi : le boîtier garde son firmware actuel.") }
+                is OtaLogic.Ev.Ack -> { s.onAck(e.written); otaEmit("send", s.progress(), ""); otaFill(); otaArm(OtaLogic.STALL_TIMEOUT_MS, "Plus de réponse du boîtier pendant l'envoi : le boîtier garde son firmware actuel.") }
+                is OtaLogic.Ev.Done -> {
+                    otaOn = false; otaTok++; otaS = null
+                    Diag.log("Bluetooth : mise à jour du pont terminée, le boîtier redémarre")
+                    otaEmit("done", 1.0, ""); return
+                }
+                is OtaLogic.Ev.Err -> { otaFail("Le boîtier a refusé la mise à jour : " + e.why + ". Il garde son firmware actuel.", remote = true); return }
+            }
+        }
+    }
+
+    private fun otaFail(why: String, remote: Boolean = false) {
+        if (!otaOn) return
+        val pr = otaS?.progress() ?: 0.0
+        otaOn = false; otaTok++; otaS = null
+        txQueue.clear()
+        Diag.log("Bluetooth : mise à jour du pont abandonnée : $why")
+        otaEmit("error", pr, why)
+        if (remote) return      // le pont a déjà abandonné de lui-même
+        // Liaison coupée puis rouverte : le pont abandonne tout de suite l'écriture commencée.
+        closeInternal()
+        event("disconnect", null)
+        if (!userClosed) { reconnecting = true; lost = 0; reconnectSince = System.currentTimeMillis(); retry(1500) }
+    }
+
     fun read(): String {
+        if (otaOn) return ""            // pendant la mise à jour du pont, le lien paraît calme à la page
         synchronized(rxLock) {
             if (rx.size() > 0) {
                 val bytes = rx.toByteArray(); rx.reset()
@@ -492,6 +575,7 @@ class BleBridge(
     fun write(b64: String): Int {
         if (!isOpen) return -1
         val bytes = Base64.decode(b64, Base64.DEFAULT)
+        if (otaOn) return bytes.size    // pendant la mise à jour du pont : rien ne part vers le boîtier hors firmware
         Diag.bytesTx += bytes.size
         val line = String(bytes, Charsets.UTF_8).trim()
         if (line.length < 80) Diag.log("Envoyé (Bluetooth) : \"$line\"")
@@ -541,6 +625,7 @@ class BleBridge(
             return
         }
         cur = null
+        if (otaOn) { otaFail("écriture Bluetooth refusée ($why)"); return }
         txFailed++
         Diag.log("Bluetooth : envoi perdu après ${BleLogic.WRITE_TRIES} essais ($why)")
         val now = System.currentTimeMillis()
@@ -556,6 +641,7 @@ class BleBridge(
     }
 
     private fun closeInternal() {
+        if (otaOn) { otaOn = false; otaTok++; val pr = otaS?.progress() ?: 0.0; otaS = null; Diag.log("Bluetooth : mise à jour du pont interrompue (liaison perdue)"); otaEmit("error", pr, "Liaison Bluetooth perdue : le pont garde son firmware actuel. Recommence.") }
         isOpen = false
         writing = false
         writeToken++

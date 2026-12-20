@@ -519,6 +519,9 @@ class MainActivity : Activity() {
         @JavascriptInterface fun introSet(on: Boolean) { IntroView.setEnabled(this@MainActivity, on); Diag.log("Animation d'ouverture : " + if (on) "activée" else "désactivée") }
         @JavascriptInterface fun bleState(): String = ble.stateJson()
         @JavascriptInterface fun bleRetryNow() { ble.retryNow() }
+        @JavascriptInterface fun bleOtaInfo(): String = ble.otaInfo()
+        @JavascriptInterface fun bleOtaStart() { if (useBle) ble.otaStart() }
+        @JavascriptInterface fun bleOtaCancel() { ble.otaCancel() }
 
         @JavascriptInterface fun speak(text: String, rate: Float, pitch: Float, lang: String) {
             val t = tts
