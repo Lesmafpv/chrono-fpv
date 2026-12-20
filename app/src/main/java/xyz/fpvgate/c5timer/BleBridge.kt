@@ -132,7 +132,7 @@ class BleBridge(
                         val was = isOpen; val id = openId; openId = -1
                         closeInternal()
                         if (id >= 0) reject(id, "NetworkError", "Bluetooth du téléphone désactivé")
-                        if (was) event("disconnect", null)
+                        if (was) emitDisc()
                         if (!userClosed && remembered() != null) { reconnecting = true; retryToken++; if (reconnectSince == 0L) reconnectSince = System.currentTimeMillis() }
                     }
                     if (st != "idle" || reconnecting) setState("btoff", "Bluetooth du téléphone désactivé")
@@ -376,7 +376,7 @@ class BleBridge(
                 closeInternal()
                 if (was) {
                     Diag.log("Bluetooth : boîtier perdu ($status)")
-                    event("disconnect", null)
+                    emitDisc()
                     if (!userClosed) { reconnecting = true; lost = 0; reconnectSince = System.currentTimeMillis(); retry() }
                 }
             }
@@ -554,13 +554,13 @@ class BleBridge(
                 }
                 is OtaLogic.Ev.Done -> {
                     otaOn = false; otaTok++; otaS = null
-                    Diag.log("Bluetooth : mise à jour du pont terminée, le boîtier redémarre")
+                    Diag.log(if (otaTarget == "c5") "Bluetooth : mise à jour de la C5 terminée" else "Bluetooth : mise à jour du pont terminée, le boîtier redémarre")
                     otaEmit("done", 1.0, "")
                     if (otaTarget == "c5") {   // la C5 a redémarré : la page rouvre la liaison et redonne sa configuration
                         // Attente plus longue qu'après une perte ordinaire : la C5 vient de redémarrer et Android a besoin
                         // d'un moment après une déconnexion locale avant de pouvoir se reconnecter au même boîtier.
                         Diag.log("Bluetooth : liaison rouverte dans 5 s (C5 redémarrée)")
-                        closeInternal(); event("disconnect", null)
+                        closeInternal(); emitDisc()
                         if (!userClosed) { reconnecting = true; lost = 0; reconnectSince = System.currentTimeMillis(); retry(5000) }
                     }
                     return
@@ -569,6 +569,11 @@ class BleBridge(
             }
         }
     }
+
+    // La page réagit à « disconnect » en refermant son port (_lost → close) : cette fermeture automatique ne doit pas
+    // annuler la reconnexion qui vient d'être programmée (sinon il faut se reconnecter à la main).
+    private var discAt = 0L
+    private fun emitDisc() { discAt = System.currentTimeMillis(); event("disconnect", null) }
 
     private fun otaErrText(why: String): String = when {
         otaTarget == "c5" && why == "commande" -> "Le pont du boîtier ne gère pas encore la mise à jour de la C5 : mets-le à jour d'abord (bloc « Pont XIAO »)."
@@ -586,7 +591,7 @@ class BleBridge(
         if (remote) return      // le pont a déjà abandonné de lui-même
         // Liaison coupée puis rouverte : le pont abandonne tout de suite l'écriture commencée.
         closeInternal()
-        event("disconnect", null)
+        emitDisc()
         if (!userClosed) { reconnecting = true; lost = 0; reconnectSince = System.currentTimeMillis(); retry(3000) }
     }
 
@@ -664,6 +669,10 @@ class BleBridge(
     }
 
     fun close() = main.post {
+        if (!isOpen && reconnecting && System.currentTimeMillis() - discAt < 4000L) {
+            Diag.log("Bluetooth : fermeture automatique de la page ignorée (reconnexion en cours)")
+            return@post
+        }
         userClosed = true; reconnecting = false; retryToken++
         closeInternal()
         setState("idle")
