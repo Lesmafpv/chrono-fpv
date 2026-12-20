@@ -557,8 +557,11 @@ class BleBridge(
                     Diag.log("Bluetooth : mise à jour du pont terminée, le boîtier redémarre")
                     otaEmit("done", 1.0, "")
                     if (otaTarget == "c5") {   // la C5 a redémarré : la page rouvre la liaison et redonne sa configuration
+                        // Attente plus longue qu'après une perte ordinaire : la C5 vient de redémarrer et Android a besoin
+                        // d'un moment après une déconnexion locale avant de pouvoir se reconnecter au même boîtier.
+                        Diag.log("Bluetooth : liaison rouverte dans 5 s (C5 redémarrée)")
                         closeInternal(); event("disconnect", null)
-                        if (!userClosed) { reconnecting = true; lost = 0; reconnectSince = System.currentTimeMillis(); retry(1500) }
+                        if (!userClosed) { reconnecting = true; lost = 0; reconnectSince = System.currentTimeMillis(); retry(5000) }
                     }
                     return
                 }
@@ -584,7 +587,7 @@ class BleBridge(
         // Liaison coupée puis rouverte : le pont abandonne tout de suite l'écriture commencée.
         closeInternal()
         event("disconnect", null)
-        if (!userClosed) { reconnecting = true; lost = 0; reconnectSince = System.currentTimeMillis(); retry(1500) }
+        if (!userClosed) { reconnecting = true; lost = 0; reconnectSince = System.currentTimeMillis(); retry(3000) }
     }
 
     fun read(): String {
