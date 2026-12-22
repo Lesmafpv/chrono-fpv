@@ -36,7 +36,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Commandes vocales plus fiables : micro occupé par une autre appli, écran éteint, démarrages rapprochés.
 - Version anglaise complétée ; au premier lancement, l'appli suit la langue du téléphone.
 
-**Mise à jour du pont XIAO par Bluetooth (10e lot, version de test, non essayée sur matériel)**
+**Mise à jour du pont XIAO par Bluetooth (10e lot, essayée sur le matériel)**
 - Nouveau bloc « Pont XIAO en Bluetooth » dans « Mettre à jour un firmware » : envoi du firmware du pont sans câble, avec vérification d'intégrité ; en cas d'échec le boîtier garde son firmware.
 - Une écriture par USB du pont v9 est nécessaire une première fois ; le flash USB reste inchangé.
 - Nouveau voyant de qualité de la liaison Bluetooth dans l'en-tête (vert excellente, vert clair bonne, jaune moyenne, orange faible, rouge mauvaise).
@@ -114,7 +114,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Bluetooth (pont XIAO v8, à reflasher sur la XIAO) : le pont jetait une grande partie des mesures quand la liaison saturait, d'où des passages manqués et du retard. Il lit maintenant la C5 bien plus vite, ne transmet plus en double les mesures d'un même pilote (jusqu'à 4 fois moins de données, la mesure de la C5 ne change pas), adapte son débit à ce que le Bluetooth fait passer en gardant chaque pic de passage, n'allume son Wi-Fi (OSD des lunettes) que quand l'OSD est utilisé, et règle sa puissance Bluetooth selon la distance du téléphone (elle émettait toujours au plus fort, juste à côté de la C5).
 
 **À savoir**
-- Le mode Bluetooth **n'a toujours pas été essayé sur le matériel : il reste expérimental** jusqu'aux essais.
+- Le mode Bluetooth du boîtier 2 cartes a été essayé sur le matériel et fonctionne, mise à jour des firmwares comprise : il n'est plus expérimental.
 - Si tu as la 1.0 bêta 4, tes pilotes, ton historique et tes réglages sont conservés.
 
 ---
@@ -149,7 +149,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - Bluetooth (XIAO bridge v8, reflash the XIAO): the bridge threw away a large share of the readings when the link was saturated, so passes were missed and readings lagged. It now reads the C5 much faster, no longer sends duplicate readings of the same pilot (up to 4 times less data, the C5's measurement is unchanged), follows what Bluetooth can carry while keeping every pass peak, only turns its Wi-Fi (goggles OSD) on when the OSD is in use, and sets its Bluetooth power from the phone's distance (it always transmitted at full power, right next to the C5).
 
 **Good to know**
-- Bluetooth mode **has still not been tried on hardware: it stays experimental** until then.
+- Bluetooth mode for the 2-board box has been tried on hardware and works, firmware updates included: it is no longer experimental.
 - Coming from 1.0 beta 4, your pilots, history and settings are kept.
 
 ## Chrono FPV – Version 1.0 bêta 4

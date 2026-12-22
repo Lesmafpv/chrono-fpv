@@ -14,6 +14,9 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ## 1.0 RC1 — Release Candidate (versionName `1.0-rc1`, versionCode 43) — non publiée
 
+### Essai physique du Bluetooth (22/12/2026, déclaré par l'utilisateur)
+- Mode Bluetooth du boîtier 2 cartes (C5-Zero + XIAO ESP32-S3) essayé sur son matériel : fonctionne. Mise à jour des firmwares par Bluetooth : validée. Le mode n'est plus présenté comme expérimental dans les notes de version. Aucun changement de code.
+
 ### Corrections de l'audit, lots 1 et 2 (22/12/2026, branche `ui-reorg`, non publiée)
 Suite à l'audit du 21/12 (verdict B, numéros AN-xx du rapport). Protocoles, détection, seuils, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone ni en vol** : tests automatisés avec récepteur simulé, et émulateur Android 11 pour AN-01.
 **Lot 1, données**
