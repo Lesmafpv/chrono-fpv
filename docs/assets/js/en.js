@@ -347,7 +347,7 @@ window.CF_EN = {
  "t344": "Vosk © Alpha Cephei and its French and English models, <a href=\"https://www.apache.org/licenses/LICENSE-2.0\">Apache 2.0</a> licence.",
  "t345": "Fonts",
  "t346": "Ready to fly?",
- "t347": "16 MB",
+ "t347": "16.0 MB",
  "t348": "If something doesn’t work as expected, please report it on GitHub: your feedback moves the app forward.",
  "t349": "All versions on GitHub",
  "t350": "You are downloading the available version, 1.0 beta 2. The screenshots on this page show the next one, 1.0 beta 3: the interface looks a little different.",
