@@ -61,6 +61,16 @@
     if (!isObj(v.pilots)) return "état du coach sans pilotes";
     return null;
   }
+  // Identifiants (AN-08) : un vrai identifiant ne contient jamais de caractère HTML. Un fichier qui en porte
+  // un a été fabriqué ou modifié : il est refusé en entier.
+  var ID_FIELDS = { id: 1, pid: 1, track: 1, drone: 1, gate: 1 };
+  function badId(v) {
+    if (Array.isArray(v)) return v.some(badId);
+    if (!isObj(v)) return false;
+    return Object.keys(v).some(function (k) {
+      return ID_FIELDS[k] && typeof v[k] === "string" ? /[<>"'&`\u0000-\u001f]/.test(v[k]) : badId(v[k]);
+    });
+  }
   function checkIdList(v) {
     var seen = {};
     for (var i = 0; i < v.length; i++) {
@@ -213,6 +223,7 @@
       var val = f.data[k];
       if (!typeOk(KEYS[k], val)) { bad.push(k + " : type inattendu"); return; }
       var why = KEYS[k].check ? KEYS[k].check(val) : null;
+      if (!why && k !== "c5x.history.quarantine" && badId(val)) why = "identifiant non valide";
       if (why) bad.push(k + " : " + why);
     });
     if (bad.length) return fail("Données abîmées dans la sauvegarde : " + bad.join(" ; ") + ". Rien n'a été restauré.");

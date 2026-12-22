@@ -364,7 +364,7 @@
   function droneOptions(sel) {
     var en = window.C5LANG === "en";
     return '<option value="">' + (en ? "Drone: not set" : "Drone : non précisé") + "</option>" +
-      drones().map(function (d) { return '<option value="' + d.id + '"' + (d.id === sel ? " selected" : "") + ">" + esc(d.name) + "</option>"; }).join("") +
+      drones().map(function (d) { return '<option value="' + esc(d.id) + '"' + (d.id === sel ? " selected" : "") + ">" + esc(d.name) + "</option>"; }).join("") +
       '<option value="__manage">' + (en ? "+ Add / manage drones…" : "+ Ajouter / gérer les drones…") + "</option>";
   }
   function saveGate(name, enter, exit) {
@@ -388,7 +388,7 @@
       var ts = tracks();
       if (prefs.track && !trackName(prefs.track)) { prefs.track = ""; savePrefs(); }
       tSel.innerHTML = '<option value="">' + L("Aucune piste précisée", "No track set") + "</option>" +
-        ts.map(function (t) { return '<option value="' + t.id + '"' + (t.id === prefs.track ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") +
+        ts.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === prefs.track ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") +
         '<option value="__manage">' + L("+ Ajouter / gérer les pistes…", "+ Add / manage tracks…") + "</option>";
     }
     if (selPilot > (summary() || { pilots: [0] }).pilots.length - 1) selPilot = 0;
@@ -402,7 +402,7 @@
         : (en ? "— current setting —" : "— réglage actuel —");
       gSel.innerHTML = (gs.length
         ? '<option value="">' + curLbl + "</option>" +
-          gs.map(function (g) { return '<option value="' + g.id + '"' + (g.id === st.gate ? " selected" : "") + ">" + esc(g.name) + " (" + nb1(g.enter) + " / " + nb1(g.exit) + " dB)</option>"; }).join("")
+          gs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === st.gate ? " selected" : "") + ">" + esc(g.name) + " (" + nb1(g.enter) + " / " + nb1(g.exit) + " dB)</option>"; }).join("")
         : '<option value="">' + (sm && sm.custom && sm.sens !== "auto" && th0 && !st.gate ? curLbl + (en ? " · no saved gate" : " · aucune gate enregistrée") : (en ? "No saved gate" : "Aucune gate enregistrée")) + "</option>") +
         '<option value="__calib">' + (en ? "+ Calibrate a gate…" : "+ Calibrer une gate…") + "</option>";
     }
@@ -418,7 +418,15 @@
   // 1.1.1 : sessions invalides, réparées ou en double : rien n'est effacé. Les invalides partent en
   // quarantaine (QUAR_KEY, comprise dans la sauvegarde complète) avec leurs données brutes, après
   // une copie de sécurité native de tout l'historique d'origine ; les notes s'affichent dans l'Historique.
-  var QUAR_KEY = "c5x.history.quarantine", histNotes = [];
+  var QUAR_KEY = "c5x.history.quarantine", histNotes = [], MIRROR_STALE = "c5x.mirrorStale";
+  var NO_COPY = function () { return L("Copie de sécurité impossible (téléphone plein ?) : rien n'a été modifié.", "Safety copy failed (phone full?): nothing was changed."); };
+  // 1.0 RC (audit, AN-02) : quand le stockage de la page refuse l'historique (plein), la liste à jour reste
+  // ici et dans la copie native ; history() la rend à la place du texte périmé gardé par la page.
+  var histMem = null, histRetry = null, histRepairTried = null;
+  function histRaw() {
+    if (histMem !== null) return histMem;
+    try { return localStorage.getItem(HIST_KEY); } catch (e) { return null; }
+  }
   function stamp() { return new Date().toISOString().replace(/[:.]/g, "-"); }
   function quarantine(items) {
     var q = [];
@@ -430,8 +438,7 @@
     return q.length;
   }
   function history() {
-    var raw = null;
-    try { raw = localStorage.getItem(HIST_KEY); } catch (e) {}
+    var raw = histRaw();
     var r = window.C5Data ? C5Data.parseHistory(raw) : { ok: true, list: loadJson(HIST_KEY, []) };
     if (!r.ok && raw) {
       var tag = "history-unreadable-" + stamp() + ".json";
@@ -439,10 +446,11 @@
       try { localStorage.setItem("c5x.history.unreadable", raw); localStorage.removeItem(HIST_KEY); } catch (e) {}
       histIssue = tag;
     }
-    if (r.ok && raw && r.clean === false) {
+    if (r.ok && raw && r.clean === false && raw !== histRepairTried) {   // un seul essai par lancement : pas une copie à chaque écran
+      histRepairTried = raw;
       var copy = "history-before-repair-" + stamp() + ".json", now = Date.now();
-      backup(copy, raw);
       try {
+        if (backup(copy, raw) === false) throw new Error("copie de sécurité impossible");   // sans copie, rien n'est réécrit
         var items = (r.invalid || []).map(function (x) { return { at: now, why: "invalid", label: x.label, problems: x.problems, raw: x.raw }; })
           .concat((r.duplicates || []).filter(function (d) { return d.identical; }).map(function (d) { return { at: now, why: "duplicate", label: d.label, problems: ["copie identique d'une autre session"], raw: d.raw }; }));
         if (items.length) quarantine(items);
@@ -467,15 +475,32 @@
     var gone = h.filter(function (x) { return x.id !== s.id && !kept[typeof x.id + ":" + x.id]; });
     if (gone.length) {
       var name = "history-archive-" + stamp() + ".json";
-      backup(name, JSON.stringify(gone));
+      if (!backup(name, JSON.stringify(gone))) return C5Data.upsert(h, s, 0);   // archive non écrite : toutes les sessions restent
       histNotes.push(gone.length + L(" session(s) ancienne(s) archivée(s) dans « ", " old session(s) archived in “") + name + L(" » (limite de ", "” (limit of ") + HIST_MAX + L(" sessions).", " sessions)."));
     }
     return out;
   }
-  function saveHistory(list) {
-    var text = JSON.stringify(list);
-    try { localStorage.setItem(HIST_KEY, text); } catch (e) {}
-    try { if (N && N.historyWrite) N.historyWrite(text); } catch (e) {}   // copie durable (écriture atomique)
+  // Rend vrai si la liste est écrite à au moins un endroit durable (page ou copie native). Sinon elle
+  // reste en mémoire, l'utilisateur est prévenu et un nouvel essai a lieu toutes les 30 s.
+  function saveHistory(list, quiet) {
+    var text = JSON.stringify(list), page = false, copy;
+    try { localStorage.setItem(HIST_KEY, text); page = true; histMem = null; } catch (e) { histMem = text; }
+    copy = mirrorWrite(text);
+    clearTimeout(histRetry); histRetry = null;
+    if (page || copy) {
+      if (!page && !quiet) toast(L("Stockage de l'appli plein. Tes sessions sont gardées dans la copie de sécurité. Fais une sauvegarde (Réglages › Sauvegarde et restauration), puis supprime d'anciennes sessions.",
+        "App storage is full. Your sessions are kept in the safety copy. Make a backup (Settings › Backup and restore), then delete old sessions."), 9000);
+      return true;
+    }
+    if (!quiet) toast(L("Session NON enregistrée : le téléphone n'a plus de place. Libère de l'espace sans fermer l'appli, elle réessaiera toute seule.",
+      "Session NOT saved: the phone is out of space. Free up space without closing the app, it will try again by itself."), 12000);
+    histRetry = setTimeout(function () {
+      if (saveHistory(history(), true)) toast(L("Sessions enregistrées.", "Sessions saved."), 4000);
+    }, 30000);
+    return false;
+  }
+  function mirrorWrite(text) {   // copie durable (écriture atomique)
+    try { return !!(N && N.historyWrite && N.historyWrite(text)); } catch (e) { return false; }
   }
   // Au démarrage : sessions présentes dans la copie durable mais absentes de la page (fermeture
   // brutale juste après une écriture, stockage de la page vidé) : elles sont remises, jamais perdues.
@@ -483,10 +508,15 @@
     if (!N || !N.historyRead || !window.C5Data) return;
     var m = "";
     try { m = N.historyRead() || ""; } catch (e) { return; }
-    var local = history();
+    var local = history(), stale = false;
+    try { stale = localStorage.getItem(MIRROR_STALE) === "1"; } catch (e) {}
+    if (stale) {   // restauration dont la copie native n'avait pas pu être écrite : la page fait foi
+      if (mirrorWrite(JSON.stringify(local))) { try { localStorage.removeItem(MIRROR_STALE); } catch (e) {} }
+      return;
+    }
     if (!m) { if (local.length) saveHistory(local); return; }   // première fois : la copie est créée
     var mr = C5Data.parseHistory(m);
-    if (!mr.ok) return;
+    if (!mr.ok) { backup("history-copy-unreadable-" + stamp() + ".json", m); return; }   // gardée à part avant d'être réécrite
     var have = {};
     local.forEach(function (x) { have[typeof x.id + ":" + x.id] = 1; });
     var missing = mr.list.filter(function (x) { return !have[typeof x.id + ":" + x.id]; });
@@ -494,10 +524,13 @@
     var merged = local.slice();
     missing.forEach(function (x) { merged = C5Data.upsert(merged, x, 0); });
     saveHistory(merged);
+    if (histMem !== null) return;   // stockage plein : normal que la page soit en retard sur la copie, déjà signalé
     histNotes.push(missing.length + L(" session(s) récupérée(s) depuis la copie de sécurité de l'historique.", " session(s) recovered from the history's backup copy."));
   }
+  // Copie de sécurité native. true : écrite ; false : échec ; undefined : pas de copie possible ici (version web).
   function backup(name, text) {
-    try { if (N && N.backupWrite) N.backupWrite(name, text); } catch (e) {}
+    if (!N || !N.backupWrite) return undefined;
+    try { return !!N.backupWrite(name, text); } catch (e) { return false; }
   }
   // Piste et gate de la session en cours (session en direct et historique).
   function sessionContext() {
@@ -506,8 +539,9 @@
     try { var q = hooks.quick ? hooks.quick() : null; if (q && q.gate) { o.gate = q.gate; o.gateName = gateName(q.gate); } } catch (e) {}
     return o;
   }
+  // Rend faux si la session n'a pu être écrite nulle part : la page garde alors sa sauvegarde en direct (AN-41).
   function sessionEnded(s) {
-    if (!s || !s.pilots || !s.pilots.some(function (p) { return p.laps.length; })) { liveClear(); return; }
+    if (!s || !s.pilots || !s.pilots.some(function (p) { return p.laps.length; })) { liveClear(); return true; }
     var h = history();
     if (!s.id) s.id = Date.now();
     s.schema = window.C5Data ? C5Data.SCHEMA : 2;
@@ -515,12 +549,13 @@
     Object.keys(ctx).forEach(function (k) { if (s[k] === undefined) s[k] = ctx[k]; });
     h = addSession(h, s);   // même id : remplacée, jamais en double
     // bilans de réception : le détail seconde par seconde n'est gardé que pour les 40 dernières sessions
-    if (window.C5Rx) { var withSeries = 0; for (var hi = h.length - 1; hi >= 0; hi--) { if (h[hi].rx && h[hi].rx.pilots && !h[hi].rx.thinned) { if (++withSeries > 40) h[hi].rx = C5Rx.thin(h[hi].rx); } } }
+    if (window.C5Rx) { var withSeries = 0; for (var hi = h.length - 1; hi >= 0; hi--) { if (h[hi].rx && h[hi].rx.pilots && !h[hi].rx.thinned) { if (++withSeries > 40) { try { h[hi].rx = C5Rx.thin(h[hi].rx); } catch (e) { console.error(e); } } } } }   // un vieux bilan abîmé n'empêche pas d'enregistrer
     lastRx = s; setTimeout(rxResultsButton, 0);
     setTimeout(function () { coachOnSession(s); }, 0);
-    saveHistory(h);
-    syncRegistry();
+    var saved = saveHistory(h);
+    try { syncRegistry(); } catch (e) { console.error(e); }
     setTimeout(renderRecord, 0);
+    return saved;
   }
   // Libellé d'un mode de course (historique, résumé).
   function modeLabel(s) {
@@ -860,12 +895,12 @@
   function sessionsHtml(h) {
     var html = '<div class="card"><h2>' + L("Sessions", "Sessions") + "</h2>";
     h.slice().reverse().forEach(function (s) {
-      html += '<div class="c5x-sess" data-id="' + s.id + '"><div class="h"><b>' + esc(dateFmt.format(new Date(s.date))) +
+      html += '<div class="c5x-sess" data-id="' + esc(s.id) + '"><div class="h"><b>' + esc(dateFmt.format(new Date(s.date))) +
         '</b><span class="muted">' + esc(modeLabel(s)) + (s.trackName ? " · " + esc(s.trackName) : "") + "</span>" +
         (s.status === "interrupted" ? '<span class="c5x-tag warn">' + L("interrompue", "interrupted") + "</span>" : "") +
-        (s.rx && s.rx.pilots ? '<button class="ghost c5x-rxb" data-rxopen="' + s.id + '" aria-label="' + L("Bilan de réception", "Reception report") + '">' + L("Réception", "Reception") +
+        (s.rx && s.rx.pilots ? '<button class="ghost c5x-rxb" data-rxopen="' + esc(s.id) + '" aria-label="' + L("Bilan de réception", "Reception report") + '">' + L("Réception", "Reception") +
           ((s.rx.checks || []).some(function (c) { return c.level === "warn"; }) ? " ⚠" : "") + "</button>" : "") +
-        '<button class="ghost del" data-del="' + s.id + '" aria-label="' + L("Supprimer cette session", "Delete this session") + '">✕</button></div>';
+        '<button class="ghost del" data-del="' + esc(s.id) + '" aria-label="' + L("Supprimer cette session", "Delete this session") + '">✕</button></div>';
       s.pilots.forEach(function (p) {
         var st = C5Data.stats(p.laps || []);
         var dn = p.drone || p.droneName ? droneLabel(p.drone || ("n:" + (p.droneName || "")), p.droneName) : "";
@@ -904,7 +939,11 @@
     });
     $("c5xExport").onclick = exportAll;
     $("c5xClear").onclick = function () {
-      if (confirmClear) { backup("history-before-clear-" + Date.now() + ".json", JSON.stringify(history())); saveHistory([]); confirmClear = false; renderHistory(); return; }
+      if (confirmClear) {
+        confirmClear = false;
+        if (backup("history-before-clear-" + Date.now() + ".json", JSON.stringify(history())) === false) toast(NO_COPY(), 5000); else saveHistory([]);
+        renderHistory(); return;
+      }
       confirmClear = true; renderHistory();
       setTimeout(function () { if (confirmClear) { confirmClear = false; if (!$("c5xHistory").hidden) renderHistory(); } }, 4000);
     };
@@ -966,7 +1005,7 @@
     }
     var cfg = loadJson("c5mk.timer", {});
     var m = C5Data.migrate(h, registry(), cfg.pilots || [], drones());
-    saveHistory(m.history);
+    if (!saveHistory(m.history)) return null;   // rien d'écrit : la migration sera refaite au prochain lancement
     saveJson(PILOTS_KEY, m.registry);
     saveJson(SCHEMA_KEY, C5Data.SCHEMA);
     return m.report;
@@ -1024,7 +1063,10 @@
     var box = $("c5xRegBox"); if (!box) return;
     var redraw = function () { box.innerHTML = regHtml(); bindReg(); };
     var arm = function (k) { regArmed = k; redraw(); setTimeout(function () { if (regArmed === k) { regArmed = null; if (box.isConnected) redraw(); } }, 4000); };
-    var snapshot = function (why) { backup("history-before-" + why + "-" + Date.now() + ".json", JSON.stringify({ history: history(), pilots: registry() })); };
+    var snapshot = function (why) {   // faux : copie impossible, la correction n'est pas faite
+      if (backup("history-before-" + why + "-" + Date.now() + ".json", JSON.stringify({ history: history(), pilots: registry() })) !== false) return true;
+      regArmed = null; toast(NO_COPY(), 5000); redraw(); return false;
+    };
     box.querySelectorAll("[data-regdel]").forEach(function (b) {
       b.onclick = function () {
         regDel = b.dataset.regdel; regArmed = null; clearTimeout(regDelTimer);
@@ -1039,7 +1081,7 @@
         var onTimer = (loadJson("c5mk.timer", {}).pilots || []).some(function (q) { return q.id === id; });
         var reg = registry(), f = reg.filter(function (q) { return q.id === id; })[0];
         if (!f || onTimer) { redraw(); return; }   // protection : une fiche utilisée au chrono ne disparaît jamais
-        snapshot("delete-record");                 // copie de l'historique et des fiches avant toute suppression
+        if (!snapshot("delete-record")) return;    // copie de l'historique et des fiches avant toute suppression
         saveJson(PILOTS_KEY, reg.filter(function (q) { return q.id !== id; }));   // l'historique n'est pas touché
         redraw(); renderPrefs();
         toast(L("Fiche « " + f.name + " » supprimée. Les sessions sont conservées.", "Record “" + f.name + "” deleted. Sessions are kept."), 3200);
@@ -1049,7 +1091,7 @@
       b.onclick = function () {
         var id = b.dataset.detach;
         if (regArmed !== "d" + id) { arm("d" + id); return; }
-        snapshot("split");
+        if (!snapshot("split")) return;
         var r = C5Data.detachByName(history(), registry(), id);
         saveHistory(r.history); saveJson(PILOTS_KEY, r.registry);
         regArmed = null; redraw();
@@ -1063,7 +1105,7 @@
       if (regArmed !== "m") { arm("m"); return; }
       // une fiche encore utilisée au chrono ne disparaît pas du registre
       var inCfg = (loadJson("c5mk.timer", {}).pilots || []).some(function (p) { return p.id === regSel.from; });
-      snapshot("merge");
+      if (!snapshot("merge")) return;
       var r = C5Data.mergePilots(history(), registry(), regSel.from, regSel.into);
       var reg = r.registry;
       if (inCfg && !reg.some(function (p) { return p.id === regSel.from; })) reg = registry();
@@ -1076,7 +1118,7 @@
   // c5-backup.js fait le format, l'empreinte et les contrôles ; ici l'écran et le stockage.
   var bk = { step: "idle", checked: null, source: "", msg: "", armed: false, busy: false };
   var lsStore = {
-    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    get: function (k) { if (k === HIST_KEY) return histRaw(); try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { localStorage.setItem(k, v); },   // une erreur (stockage plein) remonte : restauration annulée
     remove: function (k) { localStorage.removeItem(k); },
   };
@@ -1170,6 +1212,9 @@
     // 2. remplacement tout-ou-rien
     var r = C5Backup.restore(lsStore, bk.checked);
     if (!r.ok) { bk = { step: "restfail", msg: r.error }; bkRender(); return; }
+    // La copie native suit la restauration (AN-04) : sinon les anciennes sessions revenaient au démarrage.
+    histMem = null;
+    if (N && N.historyWrite && !mirrorWrite(histRaw() || "[]")) { try { localStorage.setItem(MIRROR_STALE, "1"); } catch (e) {} }
     liveClear();
     try { sessionStorage.setItem("c5x.restored", JSON.stringify({ from: bk.source, safety: name, at: Date.now() })); } catch (e) {}
     location.reload();   // la page relit tout (pilotes, réglages, thème) ; une migration éventuelle se fait au démarrage
@@ -1288,8 +1333,16 @@
     return '<div class="c5x-qbar">' + C5Rx.LEVELS.map(function (k) { var v = time[k] || 0; return v > 0.001 ? '<i style="width:' + (v * 100).toFixed(1) + "%;background:" + RXC[k] + '" title="' + lv[k] + " " + Math.round(v * 100) + ' %"></i>' : ""; }).join("") + "</div>" +
       '<div class="c5x-qleg">' + C5Rx.LEVELS.map(function (k) { return '<span><i style="background:' + RXC[k] + '"></i>' + lv[k] + " " + Math.round((time[k] || 0) * 100) + " %</span>"; }).join("") + "</div>";
   }
+  // Un bilan peut venir d'un fichier importé (AN-08) : aucun de ses textes ne peut porter de balise.
+  // Les noms (name) gardent leurs caractères, ils passent par esc() à l'affichage.
+  function rxSafe(v, key) {
+    if (typeof v === "string") return key === "name" ? v : v.replace(/[<>"'&`]/g, "");
+    if (Array.isArray(v)) return v.map(function (x) { return rxSafe(x, key); });
+    if (v && typeof v === "object") { var o = {}; Object.keys(v).forEach(function (k) { o[k] = rxSafe(v[k], k); }); return o; }
+    return v;
+  }
   function rxReportHtml(sess) {
-    var r = sess.rx;
+    var r = rxSafe(sess.rx);
     if (!r || !r.pilots || !r.pilots.length) return '<p class="muted">' + L("Pas de bilan de réception pour cette session (enregistrée avant l'arrivée de l'analyse de réception, ou sans mesures).", "No reception report for this session (saved before reception analysis existed, or no readings).") + "</p>";
     var names = r.pilots.map(function (p, i) { return pilotName(p.pid, p.name || (sess.pilots[i] && sess.pilots[i].name)); });
     var rec = r.receiver || {};
@@ -1374,12 +1427,13 @@
       if (hf.track !== "*" && (s.track || "") !== hf.track) return;
       if (hf.mode && hf.mode !== "*" && (hf.mode === "racing" ? s.mode === "practice" : s.mode !== hf.mode)) return;
       if (hf.period !== "all" && s.date < periodFrom(hf.period)) return;
-      s.rx.pilots.forEach(function (p, pi) {
+      var srx = rxSafe(s.rx);
+      srx.pilots.forEach(function (p, pi) {
         var sp = s.pilots[pi] || {};
         if (hf.pid && (p.pid || sp.pid) !== hf.pid) return;
         var dk = sp.drone || ("n:" + (sp.droneName || ""));
         if (hf.drone && dk !== hf.drone) return;
-        rows.push({ s: s, rx: s.rx, pi: pi, pid: p.pid || sp.pid, drone: dk, track: s.track || "" });
+        rows.push({ s: s, rx: srx, pi: pi, pid: p.pid || sp.pid, drone: dk, track: s.track || "" });
       });
     });
     var html = '<p class="muted c5x-small" style="margin:0 0 8px">' + L("Compare la réception, pas les pilotes : la marge et les pertes dépendent aussi de la place de la gate, de l'antenne, du canal et des autres émetteurs. Les niveaux bruts ne se comparent qu'avec le même récepteur et le même gain.",
@@ -1410,7 +1464,7 @@
         "<div><span>" + L("Pertes / min", "Losses / min") + "</span><b>" + (g.lossPerMin == null ? "–" : g.lossPerMin) + "</b></div></div>" +
         rxTimeBar(g.time) +
         (c.levelComparable && g.floorMed != null ? '<p class="muted c5x-small">' + L("Fond de bruit médian : ", "Median noise floor: ") + g.floorMed.toFixed(1) + " dB</p>" : "") +
-        (rxCmp.by === "session" ? '<button class="ghost c5x-small" data-rxsess="' + gg.sess.id + '" style="margin-top:6px">' + L("Voir le bilan", "View report") + "</button>" : "") + "</div>";
+        (rxCmp.by === "session" ? '<button class="ghost c5x-small" data-rxsess="' + esc(gg.sess.id) + '" style="margin-top:6px">' + L("Voir le bilan", "View report") + "</button>" : "") + "</div>";
     }).join("");
     return html;
   }
@@ -1482,7 +1536,7 @@
     } catch (e) { console.error(e); }
   }
   var CONF = function () { return { low: L("confiance faible", "low confidence"), medium: L("confiance moyenne", "medium confidence"), high: L("confiance élevée", "high confidence") }; };
-  function confChip(c) { return '<span class="c5x-conf ' + c + '">' + CONF()[c] + "</span>"; }
+  function confChip(c) { return '<span class="c5x-conf ' + esc(c) + '">' + (CONF()[c] || "") + "</span>"; }
   function ctxLabel(c) { return (c.trackName || (c.track ? trackName(c.track) : "") || L("Sans piste", "No track")) + " · " + (c.droneName || droneLabel(c.dk)); }
   function coachPilots() {
     var cfg = loadJson("c5mk.timer", {}), ids = [], h = history();
@@ -1626,7 +1680,7 @@
     var html = '<div class="card"><h2>' + L("Objectifs en cours", "Active goals") + "</h2>" + (act.length ? act.map(function (g) {
       return '<div class="c5x-goalrow"><p class="c5x-goal"><b>' + C5Coach.GOAL_NAME[g.type] + " · " + C5Coach.LEVEL_NAME[g.level] + (g.program ? L(" · programme", " · programme") : "") + "</b>" + esc(goalTxt(g)) + "</p>" +
         '<p class="muted c5x-small">' + (g.attempts ? g.attempts + L(" tentative(s) comptée(s)", " attempt(s) counted") : L("pas encore tenté", "not tried yet")) + "</p>" +
-        (g.program ? "" : '<button class="ghost" data-gdel="' + g.id + '">' + L("Retirer", "Remove") + "</button>") + "</div>";
+        (g.program ? "" : '<button class="ghost" data-gdel="' + esc(g.id) + '">' + L("Retirer", "Remove") + "</button>") + "</div>";
     }).join("") : '<p class="muted">' + L("Aucun.", "None.") + "</p>") + "</div>";
     html += '<div class="card"><h2>' + L("Nouvel objectif", "New goal") + "</h2>" +
       '<label class="c5x-flt"><span>' + L("Type", "Type") + '</span><select id="coGType">' + C5Coach.GOAL_TYPES.map(function (t) { return '<option value="' + t + '"' + (t === co.gType ? " selected" : "") + ">" + C5Coach.GOAL_NAME[t] + (t === rec ? L(" (conseillé)", " (suggested)") : "") + "</option>"; }).join("") + "</select></label>" +
@@ -1777,7 +1831,7 @@
     if (C5Data.liveLapCount(recov)) {
       var ih = C5Data.liveToHistory(recov, "interrupted");
       var h = addSession(history(), ih);
-      saveHistory(h);
+      if (!saveHistory(h)) return;   // pas écrite : la proposition reste affichée
       coachOnSession(ih);
     }
     liveClear(); recov = null; closeRecovery(); renderRecord();
@@ -3272,7 +3326,7 @@
     var ds = drones();
     var h = '<div id="c5xDrones"><h2>Mes drones</h2>';
     h += ds.length ? '<div class="c5x-list">' + ds.map(function (d) {
-      return '<div class="c5x-item"><span>' + esc(d.name) + '</span><button class="ghost" data-deldrone="' + d.id + '">Supprimer</button></div>';
+      return '<div class="c5x-item"><span>' + esc(d.name) + '</span><button class="ghost" data-deldrone="' + esc(d.id) + '">Supprimer</button></div>';
     }).join("") + "</div>" : '<p class="muted">Aucun drone enregistré.</p>';
     return h + '<div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="c5xDroneName" maxlength="24" autocomplete="off" placeholder="Nom du drone" aria-label="Nom du drone">' +
       '<button id="c5xDroneAdd" style="flex:none">Ajouter</button></div>' +
@@ -3284,7 +3338,7 @@
     return '<p class="muted" style="margin:0 0 8px">' + L("Gère ici les pistes disponibles pour tes sessions (salon, garage, terrain…) et choisis celle qui est utilisée : records et progression se comparent alors à piste égale. La piste utilisée se change aussi dans « Paramètres de session », sur l'écran Chrono.",
         "Manage the tracks available for your sessions (living room, garage, field…) and pick the one in use: best laps and progress are then compared on the same track. The track in use can also be changed in “Session settings” on the Chrono screen.") + "</p>" +
       (ts.length ? '<div class="c5x-list">' + ts.map(function (t) {
-        return '<div class="c5x-item"><span>' + esc(t.name) + (t.id === prefs.track ? ' <b class="c5x-on">' + L("actuelle", "current") + "</b>" : "") + '</span><span class="c5x-ib">' + (t.id === prefs.track ? "" : '<button class="ghost" data-usetrack="' + t.id + '">' + L("Utiliser", "Use") + "</button>") + '<button class="ghost" data-deltrack="' + t.id + '">' + L("Supprimer", "Delete") + "</button></span></div>";
+        return '<div class="c5x-item"><span>' + esc(t.name) + (t.id === prefs.track ? ' <b class="c5x-on">' + L("actuelle", "current") + "</b>" : "") + '</span><span class="c5x-ib">' + (t.id === prefs.track ? "" : '<button class="ghost" data-usetrack="' + esc(t.id) + '">' + L("Utiliser", "Use") + "</button>") + '<button class="ghost" data-deltrack="' + esc(t.id) + '">' + L("Supprimer", "Delete") + "</button></span></div>";
       }).join("") + "</div>" : '<p class="muted">' + L("Aucune piste enregistrée.", "No saved track.") + "</p>") +
       '<div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="c5xTrackName" maxlength="24" autocomplete="off" placeholder="' + L("Nom de la piste", "Track name") + '">' +
       '<button id="c5xTrackAdd" style="flex:none">' + L("Ajouter", "Add") + "</button></div>";
@@ -3321,8 +3375,8 @@
     var gs = gates(), cur = hooks.quick ? hooks.quick().gate : "";
     return gs.length ? '<div class="c5x-list">' + gs.map(function (g) {
       return '<div class="c5x-item"><span>' + esc(g.name) + ' <span class="muted">' + nb1(g.enter) + " / " + nb1(g.exit) + " dB</span>" + (g.id === cur ? ' <b class="c5x-on">' + L("actif", "active") + "</b>" : "") + "</span>" +
-        (g.id === cur ? "" : '<button data-applygate="' + g.id + '">' + L("Appliquer", "Apply") + "</button>") +
-        '<button class="ghost" data-delgate="' + g.id + '">Supprimer</button></div>';
+        (g.id === cur ? "" : '<button data-applygate="' + esc(g.id) + '">' + L("Appliquer", "Apply") + "</button>") +
+        '<button class="ghost" data-delgate="' + esc(g.id) + '">Supprimer</button></div>';
     }).join("") + "</div>" : '<p class="muted">Aucun modèle de gate. À la fin d\'une calibration, donne-lui un nom pour l\'enregistrer.</p>';
   }
   function thrRender() {
@@ -3600,8 +3654,10 @@
     setTimeout(fwInit, 600);   // dernière version officielle (API FPVGate) pour le bandeau firmware
     setTimeout(updStartup, 2500);
     linkConnectUi(); linkHook();   // nouvelle version de l'appli sur GitHub ? (au plus 1 fois par jour)
-    try { migrateOnce(); } catch (e) { console.error(e); }
-    try { historyMirrorSync(); } catch (e) { console.error(e); }   // 1.1.1   // une seule fois, copie de l'historique avant
+    // Copie de secours relue AVANT la migration (AN-01) : si le stockage de la page a été vidé, la migration
+    // écrivait une liste vide par-dessus la copie, et l'historique était perdu.
+    try { historyMirrorSync(); } catch (e) { console.error(e); }   // 1.1.1
+    try { migrateOnce(); } catch (e) { console.error(e); }         // une seule fois, copie de l'historique avant
     syncRegistry();
     setTimeout(checkRecovery, 300);   // session interrompue ?
     setTimeout(restoredNotice, 400);

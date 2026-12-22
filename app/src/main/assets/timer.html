@@ -2461,8 +2461,9 @@ function stop() {
   wakeLock = null;
   try { window.C5Native?.sessionActive?.(false, ""); } catch (e) {}
   // Android app: keep the session for the history screen.
+  let saved = false;
   try {
-    window.C5X?.sessionEnded?.({
+    saved = window.C5X?.sessionEnded?.({
       id: liveMeta ? liveMeta.id : Date.now(), status: "completed",
       date: liveMeta ? liveMeta.startedAt : Date.now(), mode: cfg.mode, lapsToWin: cfg.laps, timeMin: session.timed ? cfg.timeMin ?? 3 : undefined,
       order: session.raced ? session.standings() : undefined,
@@ -2475,9 +2476,10 @@ function stop() {
                  drone: p.drone || null, droneName: window.C5X?.droneName?.(p.drone) || null,
                  total: s.finished && session.goT !== null ? s.finishT - session.goT : null };
       }),
-    });
-  } catch (e) {}
-  try { window.C5X?.live?.clear?.(liveMeta && liveMeta.id); } catch (e) {}
+    }) !== false;
+  } catch (e) { console.error(e); }
+  // Android app (1.0 RC): the live copy is only dropped once the session is really stored; otherwise it is offered at the next launch.
+  if (saved) try { window.C5X?.live?.clear?.(liveMeta && liveMeta.id); } catch (e) {}
   liveMeta = null;
   renderResults();
   show("scrResults");
