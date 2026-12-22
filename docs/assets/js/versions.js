@@ -98,6 +98,10 @@
       var place = [].filter.call(log.querySelectorAll("[data-tag]"), function (e) { return comparer(r.tag, e.dataset.tag) > 0; })[0];
       log.insertBefore(c, place || null);
     });
+    log.querySelectorAll("time[data-publie]").forEach(function (e) {   // date exacte de la release
+      var r = tri.filter(function (x) { return x.tag === e.closest("[data-tag]").dataset.tag; })[0]; if (!r || !r.date) return;
+      e.dateTime = String(r.date).slice(0, 10); e.textContent = new Date(r.date).toLocaleDateString(en ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" });
+    });
     document.querySelectorAll("[data-cur]").forEach(function (e) { e.hidden = !!der && e.closest("[data-tag]").dataset.tag !== der.tag; });
     // « Remplacée par la bêta 4 » sur une version plus ancienne que la dernière, si elle n'a pas déjà son étiquette
     if (der) [].forEach.call(log.querySelectorAll("details"), function (c) {

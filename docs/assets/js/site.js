@@ -8,7 +8,7 @@
   /* ---- langue : le français est lu dans la page, l'anglais dans en.js, chargé seulement au besoin ---- */
   var ATTR = ["alt", "aria-label"], FR = {}, lang = "fr";
   var T = { titre: { fr: document.title, en: "Chrono FPV: the Android FPV lap timer for FPVGate C5MK" },
-    desc: { fr: "", en: "Free FPV lap timer for Android and the FPVGate C5MK receiver: laps, races, coach, statistics and reception analysis, offline. Beta version." } };
+    desc: { fr: "", en: "Free FPV lap timer for Android and the FPVGate C5MK receiver: laps, races, coach, statistics and reception analysis, offline. Over USB or Bluetooth." } };
   var desc = document.querySelector('meta[name="description"]');
   T.desc.fr = desc.content;
   all("[data-i]").forEach(function (e) { FR[e.dataset.i] = e.innerHTML; });
@@ -17,7 +17,7 @@
   function finir() { document.documentElement.classList.remove("attend"); }
   function langue(l) {
     if (l === "en" && !window.CF_EN) {
-      var sc = document.createElement("script"); sc.src = (document.documentElement.dataset.base || "") + "assets/js/en.js?v=20261217b";
+      var sc = document.createElement("script"); sc.src = (document.documentElement.dataset.base || "") + "assets/js/en.js?v=20261222a";
       sc.onload = function () { if (window.CF_EN) langue("en"); else finir(); }; sc.onerror = finir;
       document.head.appendChild(sc); return;
     }
@@ -285,6 +285,16 @@
     if (axe === "y" && dy > 110) return lb.close();
     img.style.transform = ""; img.style.opacity = "";
   });
+
+  /* ---- vue 3D du boîtier : chargée quand on approche de la section ---- */
+  var b3 = $("boitier");
+  if (b3 && "IntersectionObserver" in window) {
+    var io3 = new IntersectionObserver(function (e) {
+      if (!e[0].isIntersecting) return; io3.disconnect();
+      var s = document.createElement("script"); s.src = (document.documentElement.dataset.base || "") + "assets/js/boitier3d.js?v=20261222a"; document.head.appendChild(s);
+    }, { rootMargin: "600px 0px" });
+    io3.observe(b3);
+  }
 
   /* ---- mise en route ---- */
   langue(document.documentElement.dataset.l);   // choisie dans <head>, avant l'affichage

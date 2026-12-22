@@ -1,0 +1,112 @@
+/* Vue 3D du boîtier autonome (WebGL, sans dépendance). Chargée seulement quand on approche de la section.
+ * Le doigt fait tourner le boîtier de côté ; un glissement vertical continue de faire défiler la page. */
+(function () {
+  "use strict";
+  var boite = document.getElementById("boitier"); if (!boite) return;
+  var base = document.documentElement.dataset.base || "", vue = boite.querySelector(".b3d-vue"), cv = document.createElement("canvas"), etiq = boite.querySelector(".b3d-etiq");
+  var gl = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true });
+  if (!gl) return;   // pas de WebGL : l'image fixe reste affichée
+  var calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var MODES = {   // déplacements (mm) par groupe, transparence des pièces imprimées, angle de vue
+    ferme: { a: [-.72, .42] }, ouvert: { cache: ["lid"], a: [-.55, .85], d: .92 },
+    eclate: { dec: { lid: [0, 0, 48], deck: [0, 0, 24], capL: [-16, 0, 0], capR: [16, 0, 0], door: [0, 0, -22] }, a: [-.62, .3], d: 1.22 },
+    dedans: { op: .16, a: [-.25, .3] }, pile: { dec: { door: [0, 0, -26], cell: [0, 0, -52] }, a: [-.7, -.42], d: 1.25 }
+  };
+  var ETIQ = { ouvert: ["C5-Zero", "XIAO S3"], eclate: ["C5-Zero", "XIAO S3", "couvercle"], dedans: ["C5-Zero", "XIAO S3", "pile 18650"], pile: ["pile 18650", "trappe pile"], ferme: ["antenne RP-SMA", "antenne C5 (bout)"] };
+
+  function prog(vs, fs) { var p = gl.createProgram(); [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function (x) { var s = gl.createShader(x[0]); gl.shaderSource(s, x[1]); gl.compileShader(s); gl.attachShader(p, s); }); gl.bindAttribLocation(p, 0, "P"); gl.bindAttribLocation(p, 1, "N"); gl.linkProgram(p); return p; }
+  var VS = "attribute vec3 P;attribute vec3 N;uniform mat4 M;uniform vec3 D;uniform float S;varying vec3 n,w;void main(){vec3 q=P*S+D;w=vec3(q.x,q.z,-q.y);n=vec3(N.x,N.z,-N.y);gl_Position=M*vec4(w,1.);}";
+  var FS = "precision mediump float;varying vec3 n,w;uniform vec3 C,E;uniform float A,B;void main(){vec3 k=normalize(n),v=normalize(E-w);if(dot(k,v)<0.)k=-k;" +
+    "vec3 a=normalize(vec3(-.45,.8,.55)),b=normalize(vec3(.8,.25,-.5));float d=max(dot(k,a),0.),e=max(dot(k,b),0.);" +
+    "vec3 c=C*(.3+.17*k.y+.92*d)+C*vec3(.55,.8,1.)*.28*e;c+=B*vec3(1.)*pow(max(dot(reflect(-a,k),v),0.),28.)*.35;float f=pow(1.-max(dot(k,v),0.),3.);c+=vec3(.25,.83,1.)*f*.16;gl_FragColor=vec4(c*A,A);}";
+  var LS = "attribute vec3 P;uniform mat4 M;uniform vec3 D;uniform float S;void main(){vec3 q=P*S+D;gl_Position=M*vec4(q.x,q.z,-q.y,1.);gl_Position.z-=.0004*gl_Position.w;}", LF = "precision mediump float;uniform vec4 C;void main(){gl_FragColor=vec4(C.rgb*C.a,C.a);}";
+  var p1 = prog(VS, FS), p2 = prog(LS, LF), U = {}, V = {};
+  ["M", "D", "S", "C", "E", "A", "B"].forEach(function (u) { U[u] = gl.getUniformLocation(p1, u); V[u] = gl.getUniformLocation(p2, u); });
+
+  function octets(s, T) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); }
+  function tampon(c, d) { var b = gl.createBuffer(); gl.bindBuffer(c, b); gl.bufferData(c, d, gl.STATIC_DRAW); return b; }
+  var objs = [], pas = 1, dims = null, mode = "ferme", az = -.72, el = .42, dist = 1, azC = az, elC = el, dC = 1, vit = 0, tourne = !calme, visible = false, demande = 0, zoom = 1, avant = 0;
+
+  function charger(d) {
+    pas = d.pas; dims = d.dims;
+    d.objs.forEach(function (o) {
+      var v = octets(o.v, Int16Array), m = octets(o.m, Int8Array), i = octets(o.i, Uint16Array), l = octets(o.l, Int16Array), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], k;
+      for (k = 0; k < v.length; k++) { lo[k % 3] = Math.min(lo[k % 3], v[k]); hi[k % 3] = Math.max(hi[k % 3], v[k]); }
+      var c = parseInt(o.c.slice(1), 16), lin = function (x) { return Math.pow(x / 255, 1.25); };
+      var m4 = new Int8Array(m.length / 3 * 4); for (k = 0; k < m.length / 3; k++) { m4[k * 4] = m[k * 3]; m4[k * 4 + 1] = m[k * 3 + 1]; m4[k * 4 + 2] = m[k * 3 + 2]; }
+      var v4 = new Int16Array(v.length / 3 * 4); for (k = 0; k < v.length / 3; k++) { v4[k * 4] = v[k * 3]; v4[k * 4 + 1] = v[k * 3 + 1]; v4[k * 4 + 2] = v[k * 3 + 2]; }
+      var l4 = new Int16Array(l.length / 3 * 4); for (k = 0; k < l.length / 3; k++) { l4[k * 4] = l[k * 3]; l4[k * 4 + 1] = l[k * 3 + 1]; l4[k * 4 + 2] = l[k * 3 + 2]; }
+      objs.push({ n: o.n, g: o.g, imp: !!o.p, c: [lin(c >> 16), lin(c >> 8 & 255), lin(c & 255)], brille: /USB|blindage|module|SMA|écrou/.test(o.n) ? 1 : .35, bv: tampon(gl.ARRAY_BUFFER, v4), bm: tampon(gl.ARRAY_BUFFER, m4), bi: tampon(gl.ELEMENT_ARRAY_BUFFER, i), nb: i.length, bl: tampon(gl.ARRAY_BUFFER, l4), nl: l.length / 3,
+        mi: [0, 1, 2].map(function (x) { return (lo[x] + hi[x]) / 2 * pas; }), haut: hi[2] * pas, d: [0, 0, 0], op: 1 });
+    });
+  }
+  // matrice de vue-projection (caméra en orbite autour du centre du boîtier)
+  function camera() {
+    var W = cv.width, H = cv.height, asp = W / H, f = 1 / Math.tan(.28), r = 226 * dC * zoom * Math.max(1, 1.2 / asp), c = [dims.L / 2, 20, -dims.W / 2];
+    var ce = Math.cos(elC), e = [c[0] + r * ce * Math.sin(azC), c[1] + r * Math.sin(elC), c[2] + r * ce * Math.cos(azC)];
+    var z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]], n = Math.hypot(z[0], z[1], z[2]); z = z.map(function (x) { return x / n; });
+    var x = [z[2], 0, -z[0]]; n = Math.hypot(x[0], x[2]); x = [x[0] / n, 0, x[2] / n];
+    var y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]], dot = function (a) { return -(a[0] * e[0] + a[1] * e[1] + a[2] * e[2]); };
+    var a = 10, b = 900, q = (b + a) / (a - b), s = 2 * b * a / (a - b), X = f / asp;
+    return { e: e, m: [x[0] * X, y[0] * f, z[0] * q, -z[0], x[1] * X, y[1] * f, z[1] * q, -z[1], x[2] * X, y[2] * f, z[2] * q, -z[2], dot(x) * X, dot(y) * f, dot(z) * q + s, -dot(z)] };
+  }
+  function dessiner(t) {
+    demande = 0; if (!objs.length || !visible) return;
+    var dt = Math.min(.05, (t - avant) / 1000 || .016); avant = t;
+    var M = MODES[mode], k = calme ? 1 : 1 - Math.exp(-dt * 7), bouge = false;
+    if (tourne) { az += dt * .22; bouge = true; } else if (Math.abs(vit) > .0004) { az += vit; vit *= Math.exp(-dt * 4); bouge = true; }
+    azC += (az - azC) * k; elC += (el - elC) * k; dC += (dist - dC) * k;
+    if (Math.abs(az - azC) + Math.abs(el - elC) + Math.abs(dist - dC) > .001) bouge = true;
+    objs.forEach(function (o) {
+      var c = M.dec && M.dec[o.g] || [0, 0, 0], q = M.cache && M.cache.indexOf(o.g) >= 0 ? 0 : M.op && o.imp ? M.op : 1;
+      for (var i = 0; i < 3; i++) { o.d[i] += (c[i] - o.d[i]) * k; if (Math.abs(c[i] - o.d[i]) > .02) bouge = true; }
+      o.op += (q - o.op) * k; if (Math.abs(q - o.op) > .004) bouge = true; else o.op = q;
+    });
+    var cam = camera(); gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    [false, true].forEach(function (translucide) {   // les pièces transparentes après les autres
+      objs.forEach(function (o) {
+        if (o.op < .015 || (o.op < .97) !== translucide) return;
+        gl.depthMask(!translucide); gl.useProgram(p1); gl.uniformMatrix4fv(U.M, false, cam.m); gl.uniform3fv(U.D, o.d); gl.uniform1f(U.S, pas); gl.uniform3fv(U.C, o.c); gl.uniform3fv(U.E, cam.e); gl.uniform1f(U.A, o.op); gl.uniform1f(U.B, o.brille);
+        gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.bindBuffer(gl.ARRAY_BUFFER, o.bv); gl.vertexAttribPointer(0, 3, gl.SHORT, false, 8, 0); gl.bindBuffer(gl.ARRAY_BUFFER, o.bm); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 4, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, o.bi); gl.drawElements(gl.TRIANGLES, o.nb, gl.UNSIGNED_SHORT, 0);
+        if (o.nl) { gl.useProgram(p2); gl.uniformMatrix4fv(V.M, false, cam.m); gl.uniform3fv(V.D, o.d); gl.uniform1f(V.S, pas); var cl = o.imp && o.op < .97 ? [1, .35, .43, .55] : [0, 0, 0, .28 * o.op]; gl.uniform4fv(V.C, cl); gl.disableVertexAttribArray(1); gl.bindBuffer(gl.ARRAY_BUFFER, o.bl); gl.vertexAttribPointer(0, 3, gl.SHORT, false, 8, 0); gl.drawArrays(gl.LINES, 0, o.nl); }
+      });
+    });
+    gl.depthMask(true); placer(cam.m);
+    if (bouge) suite();
+  }
+  function placer(m) {   // étiquettes accrochées aux pièces
+    var W = vue.clientWidth, H = vue.clientHeight, noms = ETIQ[mode] || [];
+    [].forEach.call(etiq.children, function (e) {
+      var o = objs.filter(function (x) { return x.n === e.dataset.p; })[0], oui = o && noms.indexOf(e.dataset.p) >= 0; e.classList.toggle("on", !!oui); if (!oui) return;
+      var a = /antenne/.test(o.n) ? [o.mi[0], o.mi[1], o.n === "antenne RP-SMA" ? o.haut - 12 : o.mi[2]] : o.mi, x = a[0] + o.d[0], y = a[2] + o.d[2], z = -(a[1] + o.d[1]), w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      var X = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w * .5 + .5, Y = .5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * .5, l = e.offsetWidth / 2 + 6;
+      e.style.transform = "translate(" + Math.round(Math.max(l, Math.min(W - l, X * W))) + "px," + Math.round(Math.max(34, Math.min(H - 8, Y * H))) + "px)";
+    });
+  }
+  function suite() { if (!demande && visible) demande = requestAnimationFrame(dessiner); }
+  function taille() { var r = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(vue.clientWidth * r); cv.height = Math.round(vue.clientHeight * r); suite(); }
+  function choisir(m) {
+    mode = m; var M = MODES[m], tour = Math.PI * 2; az = M.a[0] + Math.round((azC - M.a[0]) / tour) * tour; el = M.a[1]; dist = M.d || 1; vit = 0; tourne = false; suite();
+    [].forEach.call(boite.querySelectorAll("[data-b3d]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.b3d === m)); });
+    [].forEach.call(boite.querySelectorAll("[data-b3d-t]"), function (p) { p.hidden = p.dataset.b3dT !== m; });
+  }
+  boite.addEventListener("click", function (e) { var b = e.target.closest("[data-b3d]"), z = e.target.closest("[data-b3d-z]"); if (b) choisir(b.dataset.b3d); if (z) { zoom = Math.max(.55, Math.min(1.35, zoom * (z.dataset.b3dZ === "+" ? .84 : 1.19))); suite(); } });
+  var x0 = 0, y0 = 0, tenu = null;
+  cv.addEventListener("pointerdown", function (e) { if (tenu !== null) return; tenu = e.pointerId; x0 = e.clientX; y0 = e.clientY; tourne = false; vit = 0; try { cv.setPointerCapture(e.pointerId); } catch (x) {} cv.classList.add("tenu"); });
+  cv.addEventListener("pointermove", function (e) { if (e.pointerId !== tenu) return; var dx = e.clientX - x0, dy = e.clientY - y0; x0 = e.clientX; y0 = e.clientY; vit = -dx * .009; az += vit; azC = az; el = Math.max(-1.35, Math.min(1.45, el + dy * .008)); suite(); });
+  function lacher(e) { if (e.pointerId === tenu) { tenu = null; if (calme) vit = 0; cv.classList.remove("tenu"); suite(); } }
+  cv.addEventListener("pointerup", lacher); cv.addEventListener("pointercancel", lacher);
+  cv.addEventListener("keydown", function (e) { var k = { ArrowLeft: [-.2, 0], ArrowRight: [.2, 0], ArrowUp: [0, .15], ArrowDown: [0, -.15] }[e.key]; if (!k) return; e.preventDefault(); tourne = false; az += k[0]; el = Math.max(-1.35, Math.min(1.45, el + k[1])); suite(); });
+  cv.addEventListener("webglcontextlost", function (e) { e.preventDefault(); boite.classList.remove("pret"); });
+
+  function pret(d) {
+    charger(d); var img = vue.querySelector("img"); cv.tabIndex = 0; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", img.alt); vue.insertBefore(cv, vue.firstChild);
+    boite.classList.add("pret"); addEventListener("resize", taille);
+    new IntersectionObserver(function (e) { visible = e[0].isIntersecting; avant = performance.now(); suite(); }).observe(vue);
+    var q = new URLSearchParams(location.search).get("b3d"); if (q && MODES[q]) { choisir(q); azC = az; elC = el; dC = dist; }
+    taille();
+  }
+  if (window.CF_BOITIER) pret(window.CF_BOITIER);
+  else fetch(base + "assets/3d/boitier.json").then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(pret).catch(function () {});
+})();
