@@ -115,3 +115,29 @@ test("sensibilité : une entrée haute relève la hauteur minimale d'un passage"
   assert.equal(run(new PeakDetector({ enterDb: 24, exitDb: 12, minLapS: 3 }), sig).length, 0);
   assert.equal(run(new PeakDetector({ enterDb: 6, exitDb: 3, minLapS: 3 }), sig).length, 3);
 });
+
+// ---- audit AN-06 (22/12/2026) : passages perdus ----
+test("cadence USB d'un pilote seul (8240 mesures/s), tours lents : tous les passages, aucune erreur", () => {
+  const d = new PeakDetector({ enterDb: 10, exitDb: 5, minLapS: 3 }), r = rng(7), pk = [6, 15, 25, 36], got = [];
+  for (let i = 0; i < 40 * 8240; i++) {
+    const t = i / 8240; let v = 20;
+    for (const p of pk) v += 26 * Math.exp(-0.5 * ((t - p) / 0.9) ** 2);
+    const x = d.push(t, v + gauss(r)); if (x && !x.rejected) got.push(x.t);
+  }
+  assert.equal(got.length, 4); got.forEach((t, i) => assert.ok(Math.abs(t - pk[i]) < 0.15, `${t} / ${pk[i]}`));
+  assert.ok(d.samples.length <= 20000);
+});
+
+test("la sécurité « garé » ne coupe plus un passage qui commence 8 s après le creux", () => {   // creux juste après le passage, puis remontée lente
+  for (let gap = 8; gap <= 12; gap += 0.1) {   // le sommet tombe à tous les instants autour des 8 s
+    const d = new PeakDetector({ enterDb: 10, exitDb: 5, minLapS: 3 }), pk = [3, 3 + gap, 3 + 2 * gap], got = [];
+    for (let i = 0; i < (5 + 2 * gap) * 200; i++) { const t = i / 200, last = pk.filter(p => p + 2 <= t).pop(); let v = 20 + (last ? 0.15 * (t - last - 2) : 0); for (const p of pk) v += 25 * Math.exp(-0.5 * ((t - p) / 0.8) ** 2); const x = d.push(t, v); if (x && !x.rejected) got.push(x.t); }
+    assert.equal(got.length, 3, `écart ${gap.toFixed(1)} s : ${got.map(t => t.toFixed(1))}`);
+  }
+});
+
+test("bosses très fortes avant Démarrer : les passages plus faibles sont quand même comptés", () => {
+  const d = new PeakDetector({ enterDb: 10, exitDb: 5, minLapS: 3 }), pk = [[4, 38], [9, 34], ...Array.from({ length: 10 }, (_, k) => [20 + 7 * k, 13])]; let n = 0, go = false;
+  for (let i = 0; i < 92 * 200; i++) { const t = i / 200; if (!go && t > 14) { go = true; d.newSession(); } let v = 20; for (const [p, h] of pk) v += h * Math.exp(-0.5 * ((t - p) / 0.4) ** 2); const x = d.push(t, v); if (go && x && !x.rejected) n++; }
+  assert.equal(n, 10);
+});

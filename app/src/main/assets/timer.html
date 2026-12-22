@@ -1065,15 +1065,21 @@ class PassDetector {
 //     pass, confirmed once the signal has fallen back by 40 % of that height (at least 2 dB);
 //   - `promMin` follows the pilot's real passes: never below the sensitivity-based base, and at least
 //     40 % of the median of the last 5 accepted bumps. A strong and a weak pass can both count;
-//     there is no fixed Entry level to miss by 1 dB;
+//     there is no fixed Entry level to miss by 1 dB. Those heights are forgotten at Start and when
+//     no pass has been accepted for a while, so one very strong bump can't hide the weaker ones;
 //   - a bump narrower than 0.1 s (at half height) is a spike and ignored;
 //   - the pass is timed at the middle of the top of the bump (within plateauDb of the peak),
 //     minus the smoothing delay, so it is timed when the quad was closest to the receiver;
-//   - no "too long" rejection: a bump longer than PARK_RESET_S is a parked quad, start again;
+//   - no "too long" rejection: a bump open for longer than PARK_RESET_S is a parked quad, start again.
+//     Without an open bump the valley is only moved to the lowest point of the last 2 s: starting again
+//     there could fall in the middle of a rising pass;
+//   - the readings kept are one per millisecond at most (its highest), whatever the C5's rate: over USB
+//     with one pilot there are ~8000 a second and the buffer was full before the top of the pass;
 //   - same minLapS rule as the classic detector.
 // enterDb / exitDb are only for display (graph lines): the level a rising signal needs to be
 // counted, and the level it falls back to.
 const PEAK_RISE_MIN_DB = 2;
+const PEAK_FORGET_S = 60;    // no pass accepted for this long (or 3 laps): back to the base height
 class PeakDetector {
   constructor(opts = {}) { this.configure(opts); this.reset(); }
 
@@ -1091,18 +1097,27 @@ class PeakDetector {
     this.cand = null;          // [t, v] highest point of the current bump
     this.samples = [];         // [t, v] since the valley
     this.proms = [];           // heights of the last accepted bumps
+    this.openT = null;         // since when the bump is high enough to be a pass
+    this.okT = null; this.gap = 0;   // last accepted bump, and time between the last two
     this.lastLapT = null;
     this.promMin = this.baseProm;
     this.enterDb = this.preEnter; this.exitDb = Math.max(0.5, this.preEnter - 3);
   }
 
-  newSession() { this.lastLapT = null; }
+  newSession() { this.lastLapT = null; this.proms = []; this.okT = null; this.gap = 0; }
   above() { return this.v === null ? 0 : this.v - this.floor; }
 
   _promMin() {
     if (this.proms.length < 2) return this.baseProm;
     const s = [...this.proms].sort((a, b) => a - b);
-    return Math.max(this.baseProm, 0.4 * s[Math.floor(s.length / 2)]);
+    return Math.max(this.baseProm, 0.4 * s[s.length === 2 ? 0 : Math.floor(s.length / 2)]);
+  }
+
+  // Keep a reading: one per millisecond, the highest.
+  _keep(t, v) {
+    const n = this.samples.length, last = n ? this.samples[n - 1] : null;
+    if (last && Math.floor(t * 1000) === Math.floor(last[0] * 1000)) { if (v > last[1]) this.samples[n - 1] = [t, v]; }
+    else if (n < MAX_SAMPLES) this.samples.push([t, v]);
   }
 
   push(t, db) {
@@ -1116,6 +1131,7 @@ class PeakDetector {
     this.lastT = t;
     this.v += (1 - Math.exp(-dt / this.smoothS)) * (db - this.v);
     const v = this.v;
+    if (this.okT !== null && t - this.okT > Math.max(PEAK_FORGET_S, 3 * this.gap)) { this.proms = []; this.okT = null; this.gap = 0; }
     this.promMin = this._promMin();
 
     // Display baseline: same behaviour as the classic detector's floor (down fast, up slowly, still in a bump).
@@ -1134,21 +1150,34 @@ class PeakDetector {
       return null;
     }
 
-    if (this.samples.length < MAX_SAMPLES) this.samples.push([t, v]);
+    this._keep(t, v);
     if (v < this.valley) {
       // A lower point than anything so far: the bump so far (if any) starts from here.
       this.valley = v; this.valleyT = t; this.cand = [t, v]; this.samples = [[t, v]];
-      this.inPass = false;
+      this.inPass = false; this.openT = null;
       this._display();
       return null;
     }
     if (v > this.cand[1]) this.cand = [t, v];
     const prom = this.cand[1] - this.valley;
     this.inPass = prom >= this.promMin;
-    if (t - this.valleyT > PARK_RESET_S) {
+    if (!this.inPass) this.openT = null;
+    else if (this.openT === null) this.openT = t;
+    if (!this.inPass && t - this.valleyT > PARK_RESET_S) {
+      // Nothing yet, for a long time: follow the slow changes of the signal, keep the rise under way.
+      const keep = this.samples.filter(s => s[0] >= t - 2);
+      let m = 0;
+      for (let k = 1; k < keep.length; k++) if (keep[k][1] <= keep[m][1]) m = k;
+      this.samples = keep.length ? keep.slice(m) : [[t, v]];
+      [this.valleyT, this.valley] = this.samples[0];
+      this.cand = this.samples.reduce((a, s) => s[1] > a[1] ? s : a);
+      this._display();
+      return null;
+    }
+    if (this.inPass && t - this.openT > PARK_RESET_S) {
       // Parked at the gate (or the receiver was moved): this is the room now.
       this.valley = v; this.valleyT = t; this.cand = [t, v]; this.samples = [[t, v]];
-      this.floor = v; this.inPass = false;
+      this.floor = v; this.inPass = false; this.openT = null;
       this._display();
       return null;
     }
@@ -1161,12 +1190,13 @@ class PeakDetector {
     let w1 = null, w2 = null;
     for (const [ts, vs] of this.samples) if (vs >= half) { if (w1 === null) w1 = ts; w2 = ts; }
     if (w1 === null || w2 - w1 < this.minWidthS) {
-      this.valley = v; this.valleyT = t; this.cand = [t, v]; this.samples = [[t, v]]; this.inPass = false;
+      this.valley = v; this.valleyT = t; this.cand = [t, v]; this.samples = [[t, v]]; this.inPass = false; this.openT = null;
       this._display();
       return null;
     }
     const peak = this.cand[1], top = peak - this.plateauDb;
-    const ip = this.samples.findIndex(s => s[0] === this.cand[0]);
+    let ip = 0;   // the top of the bump, among the readings kept
+    for (let k = 1; k < this.samples.length; k++) if (this.samples[k][1] > this.samples[ip][1]) ip = k;
     let i1 = ip, i2 = ip;
     while (i1 > 0 && this.samples[i1 - 1][1] >= top) i1--;
     while (i2 < this.samples.length - 1 && this.samples[i2 + 1][1] >= top) i2++;
@@ -1174,12 +1204,16 @@ class PeakDetector {
       t: (this.samples[i1][0] + this.samples[i2][0]) / 2 - this.smoothS,
       peakDb: peak - this.floor, durationS: t - this.valleyT, prom,
     };
-    this.inPass = false;
+    this.inPass = false; this.openT = null;
     this.proms.push(prom); if (this.proms.length > 5) this.proms.shift();
     if (this.lastLapT !== null && pass.t - this.lastLapT < this.minLapS) {
       pass.rejected = "too-soon";
       this.proms.pop();
-    } else this.lastLapT = pass.t;
+    } else {
+      this.lastLapT = pass.t;
+      if (this.okT !== null) this.gap = pass.t - this.okT;
+      this.okT = pass.t;
+    }
     // Next bump starts from the lowest point reached after this peak.
     this.seekPeak = false; this.valley = v; this.valleyT = t; this.samples = [];
     this._display();

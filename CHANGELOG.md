@@ -31,6 +31,14 @@ Suite à l'audit du 21/12 (verdict B, numéros AN-xx du rapport). Protocoles, d�
 - **AN-14** (1re partie) : « 3 consécutifs » de la Vue générale et du Comparateur jamais à cheval sur deux sessions. Reste à faire : les pauses et reprises.
 - Tests : 185 JS (dont 8 nouveaux), `t90` (données) et `t91` (chronométrage, `simmock.js`), scénarios de l'audit rejoués ; précision inchangée (1 357 passages sur 1 357 en 2 h simulées, σ 3,9 ms).
 
+### « Pic lissé (bêta) » corrigé, AN-06 (22/12/2026, branche `ui-reorg`, non publiée)
+Le détecteur Classique (par défaut) n'est pas modifié. **Aucun essai en vol.**
+- Mesures gardées : une par milliseconde au plus (la plus haute). Avant, un pilote seul en USB (≈ 8 240 mesures/s) remplissait la mémoire en 2,4 s et le sommet du passage n'y était plus.
+- Sécurité « garé » : les 8 s se comptent depuis l'ouverture de la bosse. Sans bosse ouverte, le creux de référence suit le point le plus bas des 2 dernières secondes, sans couper une montée en cours.
+- Hauteur minimale adaptative : oubliée à Démarrer et après 60 s (ou 3 tours) sans passage accepté ; une bosse très forte avant le vol ne masque plus les passages plus faibles.
+- Mesuré en simulation, avant → après : 1 pilote USB 51 → 72 passages sur 72 ; tours de 18 à 24 s 526 → 560 sur 560 ; tours de 35 à 50 s 531 → 560 sur 560. **Contrepartie : un peu plus de faux passages** sur signal très bruité (11 → 16 pour 560 tours de 35 à 50 s ; Classique : 0). Écart de datation inchangé (≈ 70 ms sur signal bruité ; Classique ≈ 5 ms).
+- Tests : 3 nouveaux dans `peak.test.mjs`, qui échouent sur l'ancien code ; vraie page (t08, t10 de l'audit), `t78`.
+
 ### Mise à jour du pont XIAO par Bluetooth, 10e lot (20/12/2026, branche `ui-reorg`, non publiée)
 Ajout seulement : le flash USB (XIAO et C5), le chronométrage, la détection, les protocoles de la C5, la clé API, la clé de signature et l'identifiant d'application sont inchangés. **Aucun essai sur matériel réel** (ni XIAO ni téléphone) : seuls les calculs, la compilation et l'interface simulée sont testés.
 - **Pont v9** (source dans `sources/pont-xiao-s3-source.zip`, patch `pont-v9-ota-bluetooth.patch`) : commande `!ota begin <taille> <sha256>`, réception du firmware par blocs de 4 Ko écrits dans la zone inactive (`Update`), accusés `OTA ack`, activation seulement si le SHA-256 est le bon, puis redémarrage. Abandon sans toucher au firmware qui tourne : empreinte différente, 15 s sans données, liaison coupée, erreur d'écriture. Pendant l'envoi : plus de mesures ni de lignes vers la C5. `!info` annonce « bridge ble 9 … ota 1 ».

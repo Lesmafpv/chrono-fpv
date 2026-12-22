@@ -15,6 +15,7 @@ Le détail technique est dans `CHANGELOG.md`.
 - « Premier à N tours » : le tour du départ compte pour la course, mais plus pour les records ni les moyennes.
 - Fin du temps et compte à rebours : plus de tour perdu quand la gate est franchie au mauvais moment.
 - « 3 consécutifs » : calculé session par session.
+- « Pic lissé (bêta) » : ne perd plus de passages, y compris en USB avec un seul pilote.
 
 **Mise à jour du pont XIAO par Bluetooth (10e lot, version de test, non essayée sur matériel)**
 - Nouveau bloc « Pont XIAO en Bluetooth » dans « Mettre à jour un firmware » : envoi du firmware du pont sans câble, avec vérification d'intégrité ; en cas d'échec le boîtier garde son firmware.
