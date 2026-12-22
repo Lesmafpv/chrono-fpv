@@ -492,6 +492,7 @@ class BleBridge(
     private var otaParser = OtaLogic.Parser()
     private var otaTok = 0
     @Volatile private var otaOn = false
+    val otaBusy get() = otaOn
     private var otaTarget = "xiao"
 
     fun otaInfo(): String {

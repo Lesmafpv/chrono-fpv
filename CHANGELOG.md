@@ -39,6 +39,16 @@ Le détecteur Classique (par défaut) n'est pas modifié. **Aucun essai en vol.*
 - Mesuré en simulation, avant → après : 1 pilote USB 51 → 72 passages sur 72 ; tours de 18 à 24 s 526 → 560 sur 560 ; tours de 35 à 50 s 531 → 560 sur 560. **Contrepartie : un peu plus de faux passages** sur signal très bruité (11 → 16 pour 560 tours de 35 à 50 s ; Classique : 0). Écart de datation inchangé (≈ 70 ms sur signal bruité ; Classique ≈ 5 ms).
 - Tests : 3 nouveaux dans `peak.test.mjs`, qui échouent sur l'ancien code ; vraie page (t08, t10 de l'audit), `t78`.
 
+### Corrections de l'audit, lot 3 (22/12/2026, branche `ui-reorg`, non publiée, **à accepter par l'utilisateur**)
+Protocoles, détection, seuils, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone, aucun flashage réel.**
+- **AN-09** : au branchement USB, Android prévient deux fois ; les deux ouvertures automatiques se croisaient et la seconde fermait le port. Une ouverture automatique attend celle en cours, et réessaie une fois si elle a échoué. Le bouton Connecter n'est jamais bloqué.
+- **AN-10** : liste des programmes du Coach illisible (classe CSS `.c5x-prog` partagée avec une barre de progression) ; classe `.c5x-pgm`.
+- **AN-16** : taille du texte, langue, clavier ou manette branchés : l'écran n'est plus recréé pendant une séance, une écoute vocale ou une mise à jour de firmware. Hors séance, il l'est pour appliquer la nouvelle taille ou langue.
+- **AN-20** : « Annuler » pendant la préparation du flashage USB arrête vraiment avant l'effacement ; message « Rien n'a été écrit », carte relancée sur son firmware. Pendant l'écriture : comme avant (la carte est à réécrire).
+- **AN-25** : « Mettre à jour un firmware » ne s'ouvre plus pendant une session.
+- **AN-26** : la touche Retour ne ferme plus l'appli pendant une session ; un message explique comment l'arrêter.
+- Tests : `t92` (nouveau ; échoue sur l’ancien code, 7 vérifications), 2 nouveaux tests Kotlin (annulation avant et pendant l'écriture, simulateur de puce), 188 JS, 24 Kotlin, lint 0 erreur, régression UI (20 scripts). AN-16 vérifié dans la vraie appli sur émulateur Android 11.
+
 ### Mise à jour du pont XIAO par Bluetooth, 10e lot (20/12/2026, branche `ui-reorg`, non publiée)
 Ajout seulement : le flash USB (XIAO et C5), le chronométrage, la détection, les protocoles de la C5, la clé API, la clé de signature et l'identifiant d'application sont inchangés. **Aucun essai sur matériel réel** (ni XIAO ni téléphone) : seuls les calculs, la compilation et l'interface simulée sont testés.
 - **Pont v9** (source dans `sources/pont-xiao-s3-source.zip`, patch `pont-v9-ota-bluetooth.patch`) : commande `!ota begin <taille> <sha256>`, réception du firmware par blocs de 4 Ko écrits dans la zone inactive (`Update`), accusés `OTA ack`, activation seulement si le SHA-256 est le bon, puis redémarrage. Abandon sans toucher au firmware qui tourne : empreinte différente, 15 s sans données, liaison coupée, erreur d'écriture. Pendant l'envoi : plus de mesures ni de lignes vers la C5. `!info` annonce « bridge ble 9 … ota 1 ».

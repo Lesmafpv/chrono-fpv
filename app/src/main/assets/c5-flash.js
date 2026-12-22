@@ -360,7 +360,8 @@
       return;
     }
     if (e.t === "error") {
-      var m = e.m === "annulé" ? L("Annulé. La carte n'a reçu qu'une partie du firmware : recommence avant de l'utiliser.", "Cancelled. The board only got part of the firmware: write it again before using it.") : L("Échec : ", "Failed: ") + e.m;
+      var m = e.m === "annulé avant écriture" ? L("Annulé. Rien n'a été écrit : la carte garde son firmware.", "Cancelled. Nothing was written: the board keeps its firmware.")
+        : e.m === "annulé" ? L("Annulé. La carte n'a reçu qu'une partie du firmware : recommence avant de l'utiliser.", "Cancelled. The board only got part of the firmware: write it again before using it.") : L("Échec : ", "Failed: ") + e.m;
       st.result = { ok: false, text: m };
       if (!st.busy) render();
       return;
@@ -373,6 +374,10 @@
   }
 
   function open(opts) {
+    try {   // jamais par-dessus un chrono en cours : un appui sur « MàJ » pouvait mener à écrire le récepteur en vol (AN-25)
+      var hk = window.C5X && C5X.hooksRef ? C5X.hooksRef() : null;
+      if (hk && hk.isRunning && hk.isRunning()) { C5X.toast(L("Session en cours : termine-la avant de mettre à jour un firmware.", "Session running: end it before updating a firmware."), 3500); return; }
+    } catch (e) {}
     if (!root) {
       var s = document.createElement("style"); s.textContent = css; document.head.appendChild(s);
       root = document.createElement("section"); root.id = "c5xFlash"; root.hidden = true;

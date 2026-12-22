@@ -787,8 +787,28 @@ class C5Link extends EventTarget {
     api.addEventListener("disconnect", () => { if (this.connected) this._lost(); });
   }
 
+  // Android app (1.0 RC): when the receiver is plugged in, Android tells the app twice, so two automatic
+  // openings could cross: the second one closed the port the first had just opened, and the timer stayed
+  // disconnected. An automatic opening now waits for the one under way (at most 30 s), and tries once more
+  // if that one failed. The Connect button is never held back.
   async _open(p, quiet) {
     if (this.connected) return true;
+    const now = performance.now() || 1;
+    if (quiet && this._opening && now - this._opening < 30000) { this._again = true; return false; }
+    this._opening = now;
+    let ok = false;
+    try { ok = await this._open1(p, quiet); }
+    finally {
+      if (this._opening === now) {
+        this._opening = 0;
+        if (this._again && !ok) setTimeout(() => this.autoConnect(), 300);
+        this._again = false;
+      }
+    }
+    return ok;
+  }
+
+  async _open1(p, quiet) {
     this._state("Connecting…");
     try {
       if (this.kind === "serial") {

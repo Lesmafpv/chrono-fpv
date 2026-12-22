@@ -139,6 +139,31 @@ class EspRomFlasherTest {
         ), regs)
     }
 
+    /** « Annuler » avant l'écriture (AN-20) : aucune commande d'effacement, la mémoire reste intacte. */
+    @Test fun cancelBeforeWrite() {
+        needSim(); need(bp2)
+        val fw = File(bp2, "firmware.bin").readBytes()
+        val sm = Sim(sim, 5706, 23, 4, "--prefill")
+        val f = EspRomFlasher(sm.port0)
+        assertTrue(f.sync()); assertEquals(23, f.readChipId())
+        f.cancelled = true
+        try { f.writeFlash(fw, 0x20000, 4 shl 20) {}; fail("doit s'arrêter") } catch (e: EspRomFlasher.FlashError) { assertEquals(EspRomFlasher.CANCELLED_BEFORE, e.message) }
+        assertTrue("aucun effacement demandé", !f.begun)
+        try { f.sync(); fail("la synchronisation doit aussi s'arrêter") } catch (e: EspRomFlasher.FlashError) { assertEquals(EspRomFlasher.CANCELLED_BEFORE, e.message) }
+        assertTrue("mémoire intacte", sm.finish().all { it == 0xAA.toByte() })
+    }
+
+    /** « Annuler » pendant l'écriture : message différent, la carte est à réécrire. */
+    @Test fun cancelDuringWrite() {
+        needSim(); need(bp2)
+        val sm = Sim(sim, 5707, 23, 4)
+        val f = EspRomFlasher(sm.port0)
+        assertTrue(f.sync())
+        try { f.writeFlash(File(bp2, "firmware.bin").readBytes(), 0x20000, 4 shl 20) { if (it > 0.1f) f.cancelled = true }; fail("doit s'arrêter") }
+        catch (e: EspRomFlasher.FlashError) { assertEquals(EspRomFlasher.CANCELLED, e.message) }
+        assertTrue(f.begun); sm.finish()
+    }
+
     /** Pas de réponse du tout (mauvais port, puce pas en mode téléchargement). */
     @Test fun noAnswer() {
         val silent = object : EspRomFlasher.Port {

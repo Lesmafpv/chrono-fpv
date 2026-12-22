@@ -55,6 +55,7 @@ class FirmwareFlasher(
     @Volatile private var parts: List<Part>? = null
     @Volatile var busy = false; private set
     @Volatile private var current: EspRomFlasher? = null
+    @Volatile private var cancelReq = false
     @Volatile private var permLatch: CountDownLatch? = null
 
     private val permReceiver = object : BroadcastReceiver() {
@@ -352,7 +353,13 @@ class FirmwareFlasher(
     fun fileInfo(offset: Int): String = describeFile(offset).toString()
 
     // ---- flashage ------------------------------------------------------------------------------------
-    fun cancel() { current?.cancelled = true }
+    fun cancel() {
+        cancelReq = true
+        current?.cancelled = true
+        permLatch?.countDown()   // n'attend plus la réponse à la demande d'autorisation USB
+    }
+    /** Annulation demandée avant que l'outil de flash existe (préparation, autorisation). */
+    private fun checkCancelled() { if (cancelReq) throw EspRomFlasher.FlashError(EspRomFlasher.CANCELLED_BEFORE) }
 
     /**
      * Restart on the firmware. ESP32-C5 on its own USB: watchdog reset (a plain RTS pulse can leave it
@@ -426,6 +433,7 @@ class FirmwareFlasher(
         if (busy) return
         val img = image ?: run { ev(JSONObject().put("t", "error").put("m", "Choisis d'abord un fichier .bin")); return }
         busy = true
+        cancelReq = false
         worker.execute {
             var port: UsbSerialPort? = null
             var esp = false
@@ -445,6 +453,7 @@ class FirmwareFlasher(
                 log("Préparation…")
                 usbBridge.suspendForFlash()
                 Thread.sleep(300)
+                checkCancelled()
 
                 if (!usb.hasPermission(d)) {
                     log("Autorisation USB demandée…")
@@ -452,6 +461,7 @@ class FirmwareFlasher(
                     val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
                     usb.requestPermission(d, PendingIntent.getBroadcast(act, 2, Intent(ACTION_PERM).setPackage(act.packageName), flags))
                     latch.await(60, TimeUnit.SECONDS)
+                    checkCancelled()
                     if (!usb.hasPermission(d)) throw EspRomFlasher.FlashError("autorisation USB refusée")
                 }
                 val drv: UsbSerialDriver = prober.probeDevice(d) ?: CdcAcmSerialDriver(d)
@@ -472,6 +482,8 @@ class FirmwareFlasher(
                 }
                 val f = EspRomFlasher(io, ::log)
                 current = f
+                f.cancelled = cancelReq
+                f.checkCancelled()
 
                 log("Passage en mode téléchargement…")
                 if (esp) f.resetUsbJtagToBootloader() else f.resetClassicToBootloader()
@@ -513,6 +525,8 @@ class FirmwareFlasher(
                 track("api_flash_complete")
             } catch (e: Exception) {
                 val m = if (e is EspRomFlasher.FlashError) e.message else (e.javaClass.simpleName + " : " + e.message)
+                // Annulé avant l'écriture : la carte est peut-être en mode téléchargement, on la relance sur son firmware.
+                if (m == EspRomFlasher.CANCELLED_BEFORE) current?.let { f -> try { f.cancelled = false; restart(f, esp, f.chipId ?: if (f.sync(3)) f.readChipId() else null) } catch (_: Exception) {} }
                 Diag.log("Firmware : échec : $m")
                 track("api_flash_failed", m)
                 ev(JSONObject().put("t", "error").put("m", m ?: "erreur"))

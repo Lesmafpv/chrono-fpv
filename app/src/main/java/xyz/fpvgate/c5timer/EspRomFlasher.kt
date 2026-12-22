@@ -38,6 +38,9 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
         const val GET_SECURITY_INFO = 0x14
         const val FLASH_WRITE_SIZE = 0x400
         const val CHECKSUM_MAGIC = 0xEF
+        /** Messages d'annulation, reconnus tels quels par c5-flash.js (ne pas traduire ici). */
+        const val CANCELLED = "annulé"
+        const val CANCELLED_BEFORE = "annulé avant écriture"
 
         /** IMAGE_CHIP_ID values used by esptool and in the image header. */
         val CHIP_NAMES = mapOf(
@@ -216,6 +219,7 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
     fun sync(attempts: Int = 7): Boolean {
         val payload = byteArrayOf(0x07, 0x07, 0x12, 0x20) + ByteArray(32) { 0x55 }
         repeat(attempts) {
+            checkCancelled()
             flushInput()
             try {
                 command(SYNC, payload, timeoutMs = 300)
@@ -243,6 +247,11 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
     }
 
     @Volatile var cancelled = false
+    /** Vrai dès que l'effacement a été demandé : avant, annuler laisse la carte intacte. */
+    @Volatile var begun = false; private set
+
+    /** Annulation demandée avant toute écriture : on s'arrête là, rien n'est effacé (AN-20). */
+    fun checkCancelled() { if (cancelled) throw FlashError(if (begun) CANCELLED else CANCELLED_BEFORE) }
 
     fun readReg(addr: Int): Int = command(READ_REG, le32(addr)).value
 
@@ -251,6 +260,7 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
      * [progress] gets 0..1. Returns the MD5 the chip reported.
      */
     fun writeFlash(image: ByteArray, offset: Int, flashSize: Int, attach: Boolean = true, progress: (Float) -> Unit): String {
+        checkCancelled()
         if (attach) {   // une fois par session ; les régions suivantes d'un jeu de fichiers s'en passent
             check("activation de la flash", SPI_ATTACH, ByteArray(8))
             check("taille de la flash", SPI_SET_PARAMS,
@@ -260,6 +270,8 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
         // Not compressed: what esptool does by default with the ROM loader (--no-stub).
         val blocks = (image.size + FLASH_WRITE_SIZE - 1) / FLASH_WRITE_SIZE
         log("Effacement de ${(image.size + 1023) / 1024} Ko à 0x%X…".format(offset))
+        checkCancelled()   // dernier contrôle : la commande suivante efface la mémoire
+        begun = true
         val eraseTimeout = maxOf(3000, (40_000L * image.size / (1024 * 1024)).toInt())
         check("début d'écriture", FLASH_BEGIN,
             le32(image.size) + le32(blocks) + le32(FLASH_WRITE_SIZE) + le32(offset) +
@@ -268,7 +280,7 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
         log("Écriture : ${image.size / 1024} Ko, $blocks blocs…")
         var lastPct = -1
         for (seq in 0 until blocks) {
-            if (cancelled) throw FlashError("annulé")
+            checkCancelled()
             val part = ByteArray(FLASH_WRITE_SIZE) { 0xFF.toByte() }   // last block padded with 0xFF
             System.arraycopy(image, seq * FLASH_WRITE_SIZE, part, 0, minOf(FLASH_WRITE_SIZE, image.size - seq * FLASH_WRITE_SIZE))
             var tries = 3

@@ -21,6 +21,8 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
 | 1.0 RC1 + interface | 18/12/2026 | branche ui-reorg (locale) | page Chrono réorganisée, Record perso retiré de la page, page Outils de diagnostic, conseil retiré | 168 JS + Kotlin + lint + UI (t77 …) : OK, t8 déjà en échec avant | à valider | rc1 |
 | 1.0 RC1 + détecteur Pic lissé | 18/12/2026 | branche ui-reorg (locale) | option « Pic lissé » (bêta) à côté du détecteur classique, mode comparaison | 177 JS + Kotlin + lint + UI (t77, t78 …) : OK ; essais en vol : aucun | à valider | rc1 |
 | 1.0 RC1 + audit lots 1 et 2 | 22/12/2026 | branche ui-reorg (locale) | corrections AN-01, 02, 03, 04, 07, 08, 11, 12, 14 (partie), 40, 41 | 185 JS + Kotlin + lint + UI (t90, t91 …) : OK ; émulateur Android 11 pour AN-01 ; téléphone et vol : aucun | à valider | Chrono-FPV-1.0-rc1-interface23-test.apk |
+| 1.0 RC1 + Pic lissé corrigé | 22/12/2026 | cbcfcd6, branche ui-reorg (locale) | AN-06 | 188 JS + UI : OK ; vol : aucun | à valider | Chrono-FPV-1.0-rc1-interface24-pic-lisse-test.apk |
+| 1.0 RC1 + audit lot 3 | 22/12/2026 | branche ui-reorg (locale) | corrections AN-09, 10, 16, 20, 25, 26 | 188 JS + 24 Kotlin + lint + UI (t92 …) : OK ; émulateur Android 11 pour AN-16 ; téléphone, vol et flashage réel : aucun | à valider | Chrono-FPV-1.0-rc1-interface25-test.apk |
 
 ## 1.0 RC1 — détail des tests
 - Référence avant modifications (bêta 4, mêmes tests) : JS 164/164, Kotlin 11/11, interface 39/39 (t24 à t71).

@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -248,6 +249,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.parseColor("#111317")
         window.navigationBarColor = Color.parseColor("#111317")
         Diag.log("Démarrage de l'appli $version")
+        lastConf = Configuration(resources.configuration)
 
         usb = UsbBridge(this, ::runJs, ::toast)
         usb.register()
@@ -309,6 +311,22 @@ class MainActivity : Activity() {
         // Lancée par le branchement du récepteur ?
         handleUsbIntent(intent)
         usb.checkDevices(askPermission = true)
+    }
+
+    /**
+     * Taille du texte ou de l'affichage, langue, clavier ou manette branchés (AN-16) : Android recréait
+     * l'écran, ce qui coupait la séance ou un flashage. L'appli gère maintenant ces changements : l'écran est
+     * recréé seulement quand le texte ou la langue change et que rien n'est en cours.
+     */
+    private var lastConf: Configuration? = null
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val old = lastConf ?: return
+        val redo = old.fontScale != newConfig.fontScale || old.densityDpi != newConfig.densityDpi || old.locales != newConfig.locales
+        if (!redo) return
+        if (sessionOn || voiceWaitOn || flasher.busy || ble.otaBusy) { Diag.log("Texte ou langue changés : pris en compte au prochain lancement (séance ou mise à jour en cours)"); return }
+        lastConf = Configuration(newConfig)
+        recreate()
     }
 
     override fun onNewIntent(intent: Intent) {

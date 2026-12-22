@@ -153,7 +153,7 @@
     '.c5x-tips{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}',
     '.c5x-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 4px}.c5x-step{display:grid;justify-items:center;gap:4px;text-align:center;font-size:12px;color:var(--muted)}',
     '.c5x-step b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line2);font-family:var(--mono)}.c5x-step.done b{background:var(--ok);border-color:var(--ok);color:#06140b}.c5x-step.cur b{border-color:var(--accent);color:var(--accent)}.c5x-step.cur{color:var(--text);font-weight:600}',
-    '.c5x-prog{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.c5x-prog.rec b{color:var(--accent)}.c5x-prog button{flex:0 0 auto;min-height:44px}',
+    '.c5x-pgm{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.c5x-pgm.rec b{color:var(--accent)}.c5x-pgm button{flex:0 0 auto;min-height:44px}',
     '.c5x-recoh{border-top:1px solid var(--line);padding:6px 0}.c5x-recoh summary{display:grid;gap:2px;cursor:pointer;min-height:44px;align-content:center}',
     '.c5x-concl{font-size:17px;line-height:1.4;margin:4px 0 10px}.c5x-trn i{font-style:normal;font-size:12px;font-family:var(--mono)}.c5x-trn i.up{color:var(--ok)}.c5x-trn i.down{color:var(--bad)}',
     '.c5x-beta{flex:0 0 auto;font:700 9px/1 var(--mono,monospace);letter-spacing:.08em;padding:3px 5px;border-radius:5px;border:1px solid var(--accent);color:var(--accent);margin-left:6px;align-self:center}',
@@ -1727,7 +1727,7 @@
     var sw = C5Coach.strengths(pr), rec = C5Coach.recommendType(pr, sw).type; if (rec === "record") rec = "progression";
     if (!p || p.status !== "active") html += '<div class="card"><h2>' + L("Choisir un programme", "Choose a programme") + "</h2>" + ["regularity", "constance", "progression", "endurance"].map(function (k) {
       var P = C5Coach.PROGRAMS[k];
-      return '<div class="c5x-prog' + (k === rec ? " rec" : "") + '"><div><b>' + esc(P.name) + "</b>" + (k === rec ? ' <span class="c5x-conf medium">' + L("conseillé", "suggested") + "</span>" : "") +
+      return '<div class="c5x-pgm' + (k === rec ? " rec" : "") + '"><div><b>' + esc(P.name) + "</b>" + (k === rec ? ' <span class="c5x-conf medium">' + L("conseillé", "suggested") + "</span>" : "") +
         '<p class="muted c5x-small">' + P.steps.map(function (st) { return st.type === "eval" ? L("bilan", "review") : C5Coach.GOAL_NAME[st.type].toLowerCase(); }).join(" → ") + "</p></div>" +
         '<button data-prog="' + k + '">' + L("Commencer", "Start") + "</button></div>";
     }).join("") + '<p class="muted c5x-small">' + L("4 séances sur la piste et le drone choisis en haut. Chaque cible est recalculée sur tes derniers tours au début de la séance.", "4 sessions on the track and drone chosen above. Each target is recalculated from your latest laps when the session starts.") + "</p></div>";
@@ -4355,7 +4355,12 @@
       var c = document.getElementById("calib");
       if (c && !c.hidden) { var b = document.getElementById("calCancel"); if (b) b.click(); return true; }
       if (!$("c5xPrefs").hidden && backToHub()) return true;
-      return closePanels();
+      if (closePanels()) return true;
+      if (hooks.isRunning && hooks.isRunning()) {   // séance en cours : deux Retour fermaient l'appli (AN-26)
+        toast(L("Session en cours : garde le doigt sur « Maintenir pour arrêter » pour la terminer.", "Session running: keep your finger on “Hold to stop” to end it."), 3500);
+        return true;
+      }
+      return false;
     },
     lang: function () { return prefs.voiceLang; },
     pref: function (k) { return prefs[k]; },
