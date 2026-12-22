@@ -190,3 +190,15 @@ test("donnée illisible sur le téléphone : signalée à l'export, pas exporté
 test("nom de fichier sûr et daté", () => {
   assert.match(B.fileName(new Date(2026, 11, 13, 9, 5).getTime()), /^chrono-fpv-sauvegarde-2026-12-13-09h05\.json$/);
 });
+
+// 1.0 RC (audit AN-08) : un identifiant ne contient jamais de caractère HTML ; un fichier fabriqué est refusé.
+test("identifiant piégé : sauvegarde refusée, noms avec apostrophe acceptés", () => {
+  const mk = d => B.inspect(B.build({ get: k => k in d ? JSON.stringify(d[k]) : null }, { version: "x" }).text);
+  const evil = '"><img src=x onerror=alert(1)>';
+  const S = { id: 1766000000000, date: 1766000000000, pilots: [{ pid: "p1", name: "L'Éclair <3 & Co", laps: [4.2] }] };
+  assert.equal(mk({ "c5x.history": [S], "c5x.drones": [{ id: "dabc", name: "Mon \"5 pouces\"" }] }).ok, true);
+  for (const d of [{ "c5x.drones": [{ id: evil, name: "x" }] }, { "c5x.gates": [{ id: evil, name: "x" }] }, { "c5x.tracks": [{ id: evil, name: "x" }] },
+                   { "c5x.history": [{ ...S, id: evil }] }, { "c5x.history": [{ ...S, pilots: [{ ...S.pilots[0], pid: evil }] }] }]) {
+    const r = mk(d); assert.equal(r.ok, false); assert.match(r.error, /identifiant non valide/);
+  }
+});

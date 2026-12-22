@@ -1,0 +1,307 @@
+From 440f0caf955c1ebece68b7fbd5e604d700da3a38 Mon Sep 17 00:00:00 2001
+From: Mathieu <LesmaFPV88@gmail.com>
+Date: Sun, 13 Dec 2026 21:07:59 +0100
+Subject: [PATCH] Link UART host for a Bluetooth bridge: '~' console lines from
+ the UART, frames mirrored back
+
+---
+ multipilot/src/link.cpp           | 48 +++++++++++++++++++---
+ multipilot/src/link.h             | 10 +++++
+ multipilot/src/node.cpp           | 43 ++++++++++++++++++++
+ multipilot/test/stubs/esp_timer.h |  5 +++
+ multipilot/test/test_link.cpp     | 66 +++++++++++++++++++++++++++++++
+ 5 files changed, 167 insertions(+), 5 deletions(-)
+ create mode 100644 multipilot/test/stubs/esp_timer.h
+
+diff --git a/multipilot/src/link.cpp b/multipilot/src/link.cpp
+index e63365d..648853e 100644
+--- a/multipilot/src/link.cpp
++++ b/multipilot/src/link.cpp
+@@ -5,6 +5,7 @@
+ #include <string.h>
+ 
+ #include "driver/usb_serial_jtag.h"
++#include "esp_timer.h"
+ #include "frame.h"
+ #include "freertos/FreeRTOS.h"
+ 
+@@ -26,8 +27,29 @@ bool hostSpoke = false;
+ bool (*byteHandler)(uint8_t) = nullptr;
+ char pushed[160];
+ bool linePushed = false;
++// UART host (Bluetooth bridge): a few queued lines and the mirror writer.
++bool (*mirror)(const uint8_t*, size_t) = nullptr;
++int64_t uartHostUntilUs = 0;
++constexpr int kUartQueue = 4;
++char uartQueue[kUartQueue][160];
++int uartHead = 0, uartCount = 0;
+ }  // namespace
+ 
++void setMirror(bool (*writer)(const uint8_t*, size_t)) { mirror = writer; }
++
++bool uartHostActive() { return mirror && esp_timer_get_time() < uartHostUntilUs; }
++
++void uartLine(const char* text, size_t len) {
++    uartHostUntilUs = esp_timer_get_time() + (int64_t)kUartHostMs * 1000;
++    if (!len) return;   // keepalive
++    if (uartCount == kUartQueue) return;   // the bridge waits for replies; a flood is dropped
++    if (len > sizeof uartQueue[0] - 1) len = sizeof uartQueue[0] - 1;
++    char* slot = uartQueue[(uartHead + uartCount) % kUartQueue];
++    memcpy(slot, text, len);
++    slot[len] = 0;
++    ++uartCount;
++}
++
+ void begin() {
+     usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+     cfg.tx_buffer_size = 8192;
+@@ -36,15 +58,22 @@ void begin() {
+ }
+ 
+ bool send(uint8_t type, const void* payload, uint16_t len, int waitMs) {
+-    if (binaryMode || !hostSpoke) return false;
++    bool usb = !binaryMode && hostSpoke;
++    bool uart = uartHostActive();
++    if (!usb && !uart) return false;
+     size_t n = mp::frameEncode(type, payload, len, txBuf, sizeof txBuf);
+     if (!n) return false;
++    bool sent = false;
+     // The driver copies the whole frame into its ring buffer or nothing.
+-    if (usb_serial_jtag_write_bytes(txBuf, n, pdMS_TO_TICKS(waitMs)) != (int)n) {
+-        ++dropCount;
+-        return false;
++    if (usb) {
++        if (usb_serial_jtag_write_bytes(txBuf, n, pdMS_TO_TICKS(uart ? 0 : waitMs)) == (int)n) sent = true;
++        else ++dropCount;
+     }
+-    return true;
++    if (uart) {
++        if (mirror(txBuf, n)) sent = true;
++        else if (!usb) ++dropCount;
++    }
++    return sent;
+ }
+ 
+ void say(const char* fmt, ...) {
+@@ -59,6 +88,15 @@ void say(const char* fmt, ...) {
+ }
+ 
+ const char* pollLine() {
++    if (uartCount) {
++        strncpy(line, uartQueue[uartHead], sizeof line - 1);
++        line[sizeof line - 1] = 0;
++        uartHead = (uartHead + 1) % kUartQueue;
++        --uartCount;
++        lineLen = 0;   // a partial USB line is dropped, as a host switch would
++        lineOverflow = false;
++        return line;
++    }
+     if (linePushed) {
+         linePushed = false;
+         strncpy(line, pushed, sizeof line - 1);
+diff --git a/multipilot/src/link.h b/multipilot/src/link.h
+index 5079cf7..99ab4b1 100644
+--- a/multipilot/src/link.h
++++ b/multipilot/src/link.h
+@@ -27,6 +27,16 @@ bool sendRaw(const uint8_t* data, size_t size);
+ // byte handler had USB, and that ended its session.
+ void pushLine(const char* line);
+ 
++// Second host on the link UART (a XIAO ESP32-S3 Bluetooth bridge). Lines the
++// bridge sends with a '~' prefix are handed in by nodelink; each one (an empty
++// "~" is a keepalive) keeps the UART host alive for kUartHostMs. While it is,
++// every frame is also written to the UART through the mirror writer, which
++// must not block and returns false when it has no room (the frame is dropped).
++constexpr int kUartHostMs = 3000;
++void setMirror(bool (*writer)(const uint8_t*, size_t));
++void uartLine(const char* text, size_t len);
++bool uartHostActive();
++
+ }  // namespace hostlink
+ 
+ #endif
+diff --git a/multipilot/src/node.cpp b/multipilot/src/node.cpp
+index d3f2852..a14ee53 100644
+--- a/multipilot/src/node.cpp
++++ b/multipilot/src/node.cpp
+@@ -131,6 +131,8 @@ void fillHealth(node::Health* out) {
+     out->uartDriverErrors = fifoOverflows + bufferFull + frameErrors + parityErrors;
+ }
+ 
++bool hostMirror(const uint8_t* data, size_t len);   // Bluetooth bridge, below
++
+ struct UartIo : node::Io {
+     bool echo = false;
+     void write(const char* line, size_t n) override {
+@@ -473,6 +475,7 @@ void begin(node::RadioPort* radio, bool radioOk) {
+     if (esp_read_mac(factoryMac, ESP_MAC_EFUSE_FACTORY) == ESP_OK) core->setFactoryMac(factoryMac);
+     rh.setIdentity(version, plus ? plus : "ESP32-C5");
+     hostlink::setByteHandler(usbByte);
++    hostlink::setMirror(hostMirror);
+     esp_ota_img_states_t state;
+     onTrial = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
+               state == ESP_OTA_IMG_PENDING_VERIFY;
+@@ -484,6 +487,40 @@ void begin(node::RadioPort* radio, bool radioOk) {
+ #endif
+ }
+ 
++namespace {
++// Bluetooth bridge: a line starting with '~' at the start of a line is a USB
++// console line from the bridge's phone, not S3 protocol. The S3 never sends '~'.
++bool hostLine = false, lineStart = true;
++char hostBuf[160];
++size_t hostLen = 0;
++bool hostByte(uint8_t c) {
++    if (hostLine) {
++        if (c == '\n' || c == '\r') {
++            hostLine = false;
++            lineStart = true;
++            hostlink::uartLine(hostBuf, hostLen);
++        } else if (hostLen < sizeof hostBuf) {
++            hostBuf[hostLen++] = (char)c;
++        }
++        return true;
++    }
++    if (lineStart && c == '~' && !isActive) {
++        hostLine = true;
++        hostLen = 0;
++        return true;
++    }
++    lineStart = c == '\n' || c == '\r';
++    return false;
++}
++// The UART half of the host link. Never blocks: no room, no frame.
++bool hostMirror(const uint8_t* data, size_t len) {
++    if (isActive || rhActive) return false;
++    size_t room = 0;
++    if (uart_get_tx_buffer_free_size(kUart, &room) != ESP_OK || room < len) return false;
++    return uart_write_bytes(kUart, data, len) == (int)len;
++}
++}  // namespace
++
+ void poll() {
+     // The length check is a lot cheaper than a read that finds nothing, and
+     // this runs once per ~1 ms scan cycle.
+@@ -504,6 +541,10 @@ void poll() {
+     while ((n = uart_read_bytes(kUart, buf, sizeof buf, 0)) > 0) {
+         rxBytes += n;
+         lastRxMs = esp_timer_get_time() / 1000;
++        int keep = 0;   // S3 bytes left after the bridge's lines are taken out
++        for (int i = 0; i < n; ++i)
++            if (!hostByte(buf[i])) buf[keep++] = buf[i];
++        n = keep;
+         if (rhActive) continue;
+         if (!enabled) continue;
+         uint32_t before = core->reader.good;
+@@ -528,6 +569,8 @@ namespace { uint32_t relayCount = 0; }
+ 
+ bool relay(const uint8_t* data, size_t len) {
+     if (isActive || !len) return false;
++    // With the Bluetooth bridge the same TX also carries host frames: the
++    // relayed bytes are MSP frames ('$X'), which the bridge tells apart.
+     int written = uart_write_bytes(kUart, data, len);
+     if (written < 0) return false;
+     relayCount += (uint32_t)written;
+diff --git a/multipilot/test/stubs/esp_timer.h b/multipilot/test/stubs/esp_timer.h
+new file mode 100644
+index 0000000..463643a
+--- /dev/null
++++ b/multipilot/test/stubs/esp_timer.h
+@@ -0,0 +1,5 @@
++#pragma once
++#include <stdint.h>
++// PC tests drive the clock by hand.
++extern int64_t stubNowUs;
++inline int64_t esp_timer_get_time() { return stubNowUs; }
+diff --git a/multipilot/test/test_link.cpp b/multipilot/test/test_link.cpp
+index f4a5551..36d3285 100644
+--- a/multipilot/test/test_link.cpp
++++ b/multipilot/test/test_link.cpp
+@@ -7,6 +7,10 @@
+ #include <string.h>
+ #include <vector>
+ #include "driver/usb_serial_jtag.h"
++#include "esp_timer.h"
++#include "frame.h"
++
++int64_t stubNowUs = 1000000;
+ 
+ static std::deque<uint8_t> input;
+ static std::vector<uint8_t> output;   // written, not yet read by the host
+@@ -52,6 +56,67 @@ static bool handleByte(uint8_t byte) {
+     rh.feed(byte, 1000);
+     return true;
+ }
++// The Bluetooth bridge's UART: what the mirror writer received, and its room.
++static std::vector<uint8_t> uartOut;
++static size_t uartRoom = 4096;
++static bool mirrorWrite(const uint8_t* data, size_t size) {
++    if (size > uartRoom) return false;
++    uartOut.insert(uartOut.end(), data, data + size);
++    return true;
++}
++static void uartHostTests() {
++    hostlink::setMirror(mirrorWrite);
++    uartOut.clear();
++    // No '~' line yet: nothing goes to the UART.
++    assert(!hostlink::uartHostActive());
++    hostlink::say("hello\n");
++    assert(uartOut.empty());
++    // A bridge line is queued for the console and wakes the UART host.
++    hostlink::uartLine("status", 6);
++    assert(hostlink::uartHostActive());
++    const char* line = hostlink::pollLine();
++    assert(line && !strcmp(line, "status"));
++    assert(hostlink::pollLine() == nullptr);
++    // Replies are framed exactly as on USB.
++    hostlink::say("ok\n");
++    assert(uartOut.size() == 3 + mp::kFrameOverhead);
++    assert(uartOut[0] == mp::kSync0 && uartOut[1] == mp::kSync1 && uartOut[2] == mp::kTypeText);
++    // Lines queue in order, at most four; the rest are dropped.
++    for (int i = 0; i < 6; ++i) {
++        char t[8];
++        snprintf(t, sizeof t, "n %d", 64 * (i + 1));
++        hostlink::uartLine(t, strlen(t));
++    }
++    for (int i = 0; i < 4; ++i) {
++        char t[8];
++        snprintf(t, sizeof t, "n %d", 64 * (i + 1));
++        line = hostlink::pollLine();
++        assert(line && !strcmp(line, t));
++    }
++    assert(hostlink::pollLine() == nullptr);
++    // No room on the UART: the frame is dropped and counted, never blocks.
++    uint32_t before = hostlink::drops();
++    uartRoom = 3;
++    uartOut.clear();
++    // (USB is still open in these tests: it gets the frame, the UART doesn't.)
++    output.clear();
++    assert(hostlink::send(mp::kTypeText, "x", 1));
++    assert(uartOut.empty() && output.size() == 1 + mp::kFrameOverhead && hostlink::drops() == before);
++    uartRoom = 4096;
++    // Keepalives ("~" alone) keep it up; silence ends it.
++    stubNowUs += (int64_t)(hostlink::kUartHostMs - 100) * 1000;
++    hostlink::uartLine("", 0);
++    assert(hostlink::pollLine() == nullptr);
++    stubNowUs += (int64_t)(hostlink::kUartHostMs - 100) * 1000;
++    assert(hostlink::uartHostActive());
++    stubNowUs += 200 * 1000;
++    assert(!hostlink::uartHostActive());
++    uartOut.clear();
++    hostlink::say("gone\n");
++    assert(uartOut.empty());
++    hostlink::setMirror(nullptr);
++    puts("UART host (Bluetooth bridge): 7 scenarios passed");
++}
+ static void reset() {
+     input.clear();
+     output.clear();
+@@ -137,4 +202,5 @@ int main() {
+     line = hostlink::pollLine();
+     assert(line && !strcmp(line, "scan on"));
+     puts("USB line parser: 11 scenarios passed");
++    uartHostTests();
+ }
+-- 
+2.43.0
+

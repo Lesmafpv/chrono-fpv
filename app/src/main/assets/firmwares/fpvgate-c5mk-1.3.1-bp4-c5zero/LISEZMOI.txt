@@ -1,0 +1,17 @@
+FPVGate C5MK 1.3.1-bp4 pour Waveshare ESP32-C5-Zero (version modifiée, non officielle)
+===================================================================================
+Basé sur FPVGate C5MK 1.3.1 (c) Louis Hitchcock, licence CC BY-NC-SA 4.0 (LICENSE.txt).
+Depuis la 1.3.1 officielle, les commandes « bp » (relais OSD vers la XIAO) et « ant » (antenne de la
+C5-Zero, GPIO26) font partie du firmware de Louis : pour l'OSD et l'antenne, la 1.3.1 officielle suffit.
+Modification ajoutée ici (c5mk-1.3.1-bp4.patch, à appliquer sur le tag v1.3.1 de
+https://github.com/LouisHitchcock/FPVGateC5MK) :
+  - « link UART host » : les lignes reçues sur l'UART du lien avec le préfixe « ~ » vont à la console
+    comme si elles venaient de l'USB, et les trames de la C5 repartent aussi sur l'UART tant que ces
+    lignes arrivent (« ~ » seul toutes les secondes). C'est ce qui permet au pont XIAO de relier la C5
+    au téléphone en Bluetooth (boîtier 2 cartes). Sans pont Bluetooth, rien ne change.
+Écriture : bootloader 0x2000, partitions 0x8000, ota_data 0xf000, firmware 0x20000.
+Compilé depuis les sources avec le même outil que l'officiel (pioarduino 55.03.35, ESP-IDF 5.5.1).
+Tests PC du dépôt (multipilot/test/run.sh) : tous passent, dont 7 scénarios « UART host ».
+Mémoire : marge SRAM 1 568 octets (2 528 pour la 1.3.1 officielle C5-Zero).
+Les réglages enregistrés (gain, antenne) sont conservés.
+Essayé sur le matériel par LesmaFPV en décembre 2026 (C5-Zero + XIAO ESP32-S3) : mode Bluetooth et mise à jour par Bluetooth.

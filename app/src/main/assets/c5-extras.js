@@ -21,9 +21,9 @@
     ambre:     { label: "Ambre",     c: "#ffb000" },
     jaune:     { label: "Jaune",     c: "#ffd21f" },
   };
-  var THEMES = { competition: "Compétition", neon: "Néon", oled: "OLED", osd: "OSD", soleil: "Plein soleil", classique: "Classique" };
+  var THEMES = { competition: "Personnalisé", neon: "Néon", oled: "OLED", osd: "OSD", soleil: "Plein soleil", classique: "Classique" };
   var THEME_HINT = {
-    competition: "Bleu nuit, bleu électrique et violet : le look chrono de compétition.",
+    competition: "Le look chrono de compétition (bleu nuit, bleu électrique et violet), avec la couleur de fond de ton choix.",
     neon: "Noir profond, accent néon, chiffres façon tableau de bord.",
     osd: "Inspiré de l'OSD des lunettes : police monospace, crochets d'angle, cyan.",
     soleil: "Fond blanc, noir épais, très gros chiffres : pour lire l'écran dehors.",
@@ -43,10 +43,14 @@
   var savedPrefs = loadJson(PREF_KEY, null);
   var prefs = Object.assign({ theme: savedPrefs ? "neon" : "competition", accent: "auto", voiceLang: "fr", voiceRate: 1.1, bigClock: false }, savedPrefs || {});
   function savePrefs() { saveJson(PREF_KEY, prefs); }
+  // Tout premier lancement (AN-36) : langue du téléphone (français, sinon anglais), enregistrée tout de suite car
+  // c5-i18n.js et les autres modules la relisent. Une installation existante garde sa langue.
+  if (!savedPrefs) { prefs.uiLang = prefs.voiceLang = /^fr\b/i.test(navigator.language || "fr") ? "fr" : "en"; savePrefs(); }
   // Réglages des versions 1.1 à 1.3.
   if (prefs.theme === "sombre") prefs.theme = "classique";
   if (prefs.theme === "clair") prefs.theme = "soleil";
   if (!THEMES[prefs.theme]) prefs.theme = "neon";
+  if (!/^#[0-9a-f]{6}$/i.test(prefs.bgColor || "")) delete prefs.bgColor;   // couleur de fond du thème Personnalisé (facultative)
   if (!ACCENTS[prefs.accent] && !(prefs.accent === "perso" && /^#[0-9a-f]{6}$/i.test(prefs.customAccent || ""))) prefs.accent = "auto";
 
   var $ = function (id) { return document.getElementById(id); };
@@ -152,7 +156,7 @@
     '.c5x-tips{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}',
     '.c5x-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 4px}.c5x-step{display:grid;justify-items:center;gap:4px;text-align:center;font-size:12px;color:var(--muted)}',
     '.c5x-step b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line2);font-family:var(--mono)}.c5x-step.done b{background:var(--ok);border-color:var(--ok);color:#06140b}.c5x-step.cur b{border-color:var(--accent);color:var(--accent)}.c5x-step.cur{color:var(--text);font-weight:600}',
-    '.c5x-prog{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.c5x-prog.rec b{color:var(--accent)}.c5x-prog button{flex:0 0 auto;min-height:44px}',
+    '.c5x-pgm{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.c5x-pgm.rec b{color:var(--accent)}.c5x-pgm button{flex:0 0 auto;min-height:44px}',
     '.c5x-recoh{border-top:1px solid var(--line);padding:6px 0}.c5x-recoh summary{display:grid;gap:2px;cursor:pointer;min-height:44px;align-content:center}',
     '.c5x-concl{font-size:17px;line-height:1.4;margin:4px 0 10px}.c5x-trn i{font-style:normal;font-size:12px;font-family:var(--mono)}.c5x-trn i.up{color:var(--ok)}.c5x-trn i.down{color:var(--bad)}',
     '.c5x-beta{flex:0 0 auto;font:700 9px/1 var(--mono,monospace);letter-spacing:.08em;padding:3px 5px;border-radius:5px;border:1px solid var(--accent);color:var(--accent);margin-left:6px;align-self:center}',
@@ -232,9 +236,41 @@
     }
     var c2 = accent2Color();
     st.setProperty("--accent-2", c2); st.setProperty("--accent-2-ink", inkFor(c2));
+    var bg = prefs.theme === "competition" && prefs.bgColor ? bgPalette(prefs.bgColor) : null;
+    BG_VARS.forEach(function (k) { if (bg && bg[k]) st.setProperty(k, bg[k]); else st.removeProperty(k); });
+    var bar = bg ? bg["--bg"] : BAR[prefs.theme];
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", BAR[prefs.theme]);
-    if (N && N.setBars) try { N.setBars(BAR[prefs.theme], prefs.theme === "soleil"); } catch (e) {}
+    if (meta) meta.setAttribute("content", bar);
+    if (N && N.setBars) try { N.setBars(bar, prefs.theme === "soleil"); } catch (e) {}
+  }
+  // Thème Personnalisé : la couleur choisie donne la teinte du fond (foncé, pour que le texte clair reste lisible)
+  // et le halo du dégradé. Sans couleur choisie, rien n'est posé : le thème garde son look d'origine.
+  var BG_VARS = ["--bg", "--surface", "--surface-1", "--surface-2", "--surface-inset", "--panel", "--panel2", "--line", "--line2", "--rule", "--rule-strong",
+    "--text", "--ink", "--soft", "--ink-2", "--muted", "--ink-3", "--bg-glow", "--bg-glow2", "--bg-glow-k", "--bg-glow2-k"];
+  function toHsl(hex) {
+    var n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, h = 0, sat = 0;
+    if (d) {
+      sat = d / (1 - Math.abs(2 * l - 1));
+      h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h = (h * 60 + 360) % 360;
+    }
+    return [h, sat, l];
+  }
+  function hslHex(h, sat, l) {
+    l = Math.max(0, Math.min(1, l)); sat = Math.max(0, Math.min(1, sat));
+    var c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    var rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return "#" + rgb.map(function (v) { return ("0" + Math.round((v + m) * 255).toString(16)).slice(-2); }).join("");
+  }
+  function bgPalette(hex) {
+    var c = toHsl(hex), h = c[0], sat = Math.min(c[1], 0.75), lb = Math.max(0.035, Math.min(c[2], 0.16)), f = Math.min(1, sat / 0.5);
+    var H = function (sa, l) { return hslHex(h, sa, l); };
+    var base = H(sat, lb), p1 = H(sat, lb + 0.039), p2 = H(sat, lb + 0.075), l1 = H(sat, lb + 0.125), l2 = H(sat, lb + 0.205);
+    var t1 = H(f, 0.96), t2 = H(0.4 * f, 0.84), t3 = H(0.23 * f, 0.61);
+    return { "--bg": base, "--surface": base, "--surface-1": p1, "--surface-2": p2, "--surface-inset": H(sat, lb * 0.9), "--panel": p1, "--panel2": p2,
+      "--line": l1, "--line2": l2, "--rule": l1, "--rule-strong": l2, "--text": t1, "--ink": t1, "--soft": t2, "--ink-2": t2, "--muted": t3, "--ink-3": t3,
+      "--bg-glow": hex, "--bg-glow2": hueShift(hex, 40), "--bg-glow-k": "28%", "--bg-glow2-k": "18%" };
   }
   // Texte noir sur les couleurs claires, blanc sur les foncées (couleur perso).
   function inkFor(hex) {
@@ -291,6 +327,8 @@
     if ((m = /^(.*?)go$/.exec(t))) return m[1] + "c'est parti";
     if ((m = /^(.*?)lap (\d+), ([\d.]+)(, best( three)?)?$/.exec(t)))
       return m[1] + "tour " + m[2] + ", " + frNum(m[3]) + (m[5] ? ", meilleurs 3 tours" : m[4] ? ", record" : "");
+    if ((m = /^(.*, )([\d.]+)(, best( three)?)?$/.exec(t)))   // texte court, quand d'autres pilotes attendent (c5-say.js)
+      return m[1] + frNum(m[2]) + (m[4] ? ", meilleurs 3 tours" : m[3] ? ", record" : "");
     if ((m = /^(.*?)finished(, position (\d+))?\. (\d+) laps$/.exec(t)))
       return m[1] + "terminé" + (m[2] ? ", " + (m[3] === "1" ? "première place" : "position " + m[3]) : "") + ". " + m[4] + " tours";
     if (t === "Time's up. Last lap") return "Temps écoulé. Dernier tour";
@@ -331,21 +369,25 @@
   function droneOptions(sel) {
     var en = window.C5LANG === "en";
     return '<option value="">' + (en ? "Drone: not set" : "Drone : non précisé") + "</option>" +
-      drones().map(function (d) { return '<option value="' + d.id + '"' + (d.id === sel ? " selected" : "") + ">" + esc(d.name) + "</option>"; }).join("") +
+      drones().map(function (d) { return '<option value="' + esc(d.id) + '"' + (d.id === sel ? " selected" : "") + ">" + esc(d.name) + "</option>"; }).join("") +
       '<option value="__manage">' + (en ? "+ Add / manage drones…" : "+ Ajouter / gérer les drones…") + "</option>";
   }
-  function saveGate(name, enter, exit) {
+  // Une gate apprise en vol garde son modèle (fly) ; les anciennes n'ont qu'une entrée et une sortie (écrites aussi
+  // avec le modèle : une sauvegarde relue par une ancienne version reste lisible).
+  function saveGate(name, fly) {
     var g = gates(), key = name.trim().toLowerCase();
     var found = g.filter(function (x) { return x.name.trim().toLowerCase() === key; })[0];
-    if (found) { found.name = name.trim(); found.enter = enter; found.exit = exit; found.date = Date.now(); }
-    else { found = { id: newId("g"), name: name.trim(), enter: enter, exit: exit, date: Date.now() }; g.push(found); }
+    if (found) { found.name = name.trim(); found.fly = fly; found.enter = fly.low; found.exit = fly.lowExit; found.date = Date.now(); }
+    else { found = { id: newId("g"), name: name.trim(), fly: fly, enter: fly.low, exit: fly.lowExit, date: Date.now() }; g.push(found); }
     saveJson(GATES_KEY, g);
     return found.id;
   }
   function gateName(id) { var x = gates().filter(function (g) { return g.id === id; })[0]; return x ? x.name : ""; }
   function nb1(v) { return window.C5LANG === "en" ? v.toFixed(1) : v.toFixed(1).replace(".", ","); }
 
-  // Carte « Session » (écran Chrono) : drone du pilote 1 et modèle de gate.
+  // Pilote sélectionné dans « Paramètres de session » : c'est son drone que le sélecteur « Drone » montre et change.
+  var selPilot = 0, delPilot = -1, delTimer = null, editPilot = -1, forceChips = false, addOpen = false;
+  // Carte « Paramètres de session » (écran Chrono) : drone du pilote sélectionné, gate et piste.
   function syncQuick() {
     var dSel = $("c5xQDrone"), gSel = $("c5xQGate"), tSel = $("c5xQTrack");
     if (!dSel || !hooks.quick) return;
@@ -353,17 +395,22 @@
       var ts = tracks();
       if (prefs.track && !trackName(prefs.track)) { prefs.track = ""; savePrefs(); }
       tSel.innerHTML = '<option value="">' + L("Aucune piste précisée", "No track set") + "</option>" +
-        ts.map(function (t) { return '<option value="' + t.id + '"' + (t.id === prefs.track ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") +
+        ts.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === prefs.track ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") +
         '<option value="__manage">' + L("+ Ajouter / gérer les pistes…", "+ Add / manage tracks…") + "</option>";
     }
-    var st = hooks.quick(), en = window.C5LANG === "en", gs = gates();
-    $("c5xQDroneLbl").textContent = st.pilots.length > 1 ? (en ? st.pilots[0] + "'s drone" : "Drone de " + st.pilots[0]) : "Drone";
+    if (selPilot > (summary() || { pilots: [0] }).pilots.length - 1) selPilot = 0;
+    var st = hooks.quick(selPilot), en = window.C5LANG === "en", gs = gates();
+    $("c5xQDroneLbl").textContent = st.pilots.length > 1 ? (en ? st.pilots[selPilot] + "'s drone" : "Drone de " + st.pilots[selPilot]) : "Drone";
     if (document.activeElement !== dSel) dSel.innerHTML = droneOptions(st.drone);
     if (document.activeElement !== gSel) {
+      var sm = summary(), th0 = sm && sm.thresholds && sm.thresholds[0];
+      var curLbl = sm && (sm.fly || []).some(Boolean) && !st.gate ? L("— gate calibrée en vol —", "— gate calibrated in flight —") : sm && sm.custom && sm.sens !== "auto" && th0 && !st.gate
+        ? (en ? "— custom thresholds (" : "— seuils personnalisés (") + nb1(th0.enterDb) + " / " + nb1(th0.exitDb) + " dB) —"
+        : (en ? "— current setting —" : "— réglage actuel —");
       gSel.innerHTML = (gs.length
-        ? '<option value="">' + (en ? "— current setting —" : "— réglage actuel —") + "</option>" +
-          gs.map(function (g) { return '<option value="' + g.id + '"' + (g.id === st.gate ? " selected" : "") + ">" + esc(g.name) + " (" + nb1(g.enter) + " / " + nb1(g.exit) + " dB)</option>"; }).join("")
-        : '<option value="">' + (en ? "No saved gate" : "Aucune gate enregistrée") + "</option>") +
+        ? '<option value="">' + curLbl + "</option>" +
+          gs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === st.gate ? " selected" : "") + ">" + esc(g.name) + (g.fly ? "" : " (" + nb1(g.enter) + " / " + nb1(g.exit) + " dB)") + "</option>"; }).join("")
+        : '<option value="">' + (sm && ((sm.fly || []).some(Boolean) || sm.custom && sm.sens !== "auto" && th0) && !st.gate ? curLbl + (en ? " · no saved gate" : " · aucune gate enregistrée") : (en ? "No saved gate" : "Aucune gate enregistrée")) + "</option>") +
         '<option value="__calib">' + (en ? "+ Calibrate a gate…" : "+ Calibrer une gate…") + "</option>";
     }
   }
@@ -378,7 +425,15 @@
   // 1.1.1 : sessions invalides, réparées ou en double : rien n'est effacé. Les invalides partent en
   // quarantaine (QUAR_KEY, comprise dans la sauvegarde complète) avec leurs données brutes, après
   // une copie de sécurité native de tout l'historique d'origine ; les notes s'affichent dans l'Historique.
-  var QUAR_KEY = "c5x.history.quarantine", histNotes = [];
+  var QUAR_KEY = "c5x.history.quarantine", histNotes = [], MIRROR_STALE = "c5x.mirrorStale";
+  var NO_COPY = function () { return L("Copie de sécurité impossible (téléphone plein ?) : rien n'a été modifié.", "Safety copy failed (phone full?): nothing was changed."); };
+  // 1.0 RC (audit, AN-02) : quand le stockage de la page refuse l'historique (plein), la liste à jour reste
+  // ici et dans la copie native ; history() la rend à la place du texte périmé gardé par la page.
+  var histMem = null, histRetry = null, histRepairTried = null;
+  function histRaw() {
+    if (histMem !== null) return histMem;
+    try { return localStorage.getItem(HIST_KEY); } catch (e) { return null; }
+  }
   function stamp() { return new Date().toISOString().replace(/[:.]/g, "-"); }
   function quarantine(items) {
     var q = [];
@@ -390,8 +445,7 @@
     return q.length;
   }
   function history() {
-    var raw = null;
-    try { raw = localStorage.getItem(HIST_KEY); } catch (e) {}
+    var raw = histRaw();
     var r = window.C5Data ? C5Data.parseHistory(raw) : { ok: true, list: loadJson(HIST_KEY, []) };
     if (!r.ok && raw) {
       var tag = "history-unreadable-" + stamp() + ".json";
@@ -399,10 +453,11 @@
       try { localStorage.setItem("c5x.history.unreadable", raw); localStorage.removeItem(HIST_KEY); } catch (e) {}
       histIssue = tag;
     }
-    if (r.ok && raw && r.clean === false) {
+    if (r.ok && raw && r.clean === false && raw !== histRepairTried) {   // un seul essai par lancement : pas une copie à chaque écran
+      histRepairTried = raw;
       var copy = "history-before-repair-" + stamp() + ".json", now = Date.now();
-      backup(copy, raw);
       try {
+        if (backup(copy, raw) === false) throw new Error("copie de sécurité impossible");   // sans copie, rien n'est réécrit
         var items = (r.invalid || []).map(function (x) { return { at: now, why: "invalid", label: x.label, problems: x.problems, raw: x.raw }; })
           .concat((r.duplicates || []).filter(function (d) { return d.identical; }).map(function (d) { return { at: now, why: "duplicate", label: d.label, problems: ["copie identique d'une autre session"], raw: d.raw }; }));
         if (items.length) quarantine(items);
@@ -427,15 +482,32 @@
     var gone = h.filter(function (x) { return x.id !== s.id && !kept[typeof x.id + ":" + x.id]; });
     if (gone.length) {
       var name = "history-archive-" + stamp() + ".json";
-      backup(name, JSON.stringify(gone));
+      if (!backup(name, JSON.stringify(gone))) return C5Data.upsert(h, s, 0);   // archive non écrite : toutes les sessions restent
       histNotes.push(gone.length + L(" session(s) ancienne(s) archivée(s) dans « ", " old session(s) archived in “") + name + L(" » (limite de ", "” (limit of ") + HIST_MAX + L(" sessions).", " sessions)."));
     }
     return out;
   }
-  function saveHistory(list) {
-    var text = JSON.stringify(list);
-    try { localStorage.setItem(HIST_KEY, text); } catch (e) {}
-    try { if (N && N.historyWrite) N.historyWrite(text); } catch (e) {}   // copie durable (écriture atomique)
+  // Rend vrai si la liste est écrite à au moins un endroit durable (page ou copie native). Sinon elle
+  // reste en mémoire, l'utilisateur est prévenu et un nouvel essai a lieu toutes les 30 s.
+  function saveHistory(list, quiet) {
+    var text = JSON.stringify(list), page = false, copy;
+    try { localStorage.setItem(HIST_KEY, text); page = true; histMem = null; } catch (e) { histMem = text; }
+    copy = mirrorWrite(text);
+    clearTimeout(histRetry); histRetry = null;
+    if (page || copy) {
+      if (!page && !quiet) toast(L("Stockage de l'appli plein. Tes sessions sont gardées dans la copie de sécurité. Fais une sauvegarde (Réglages › Sauvegarde et restauration), puis supprime d'anciennes sessions.",
+        "App storage is full. Your sessions are kept in the safety copy. Make a backup (Settings › Backup and restore), then delete old sessions."), 9000);
+      return true;
+    }
+    if (!quiet) toast(L("Session NON enregistrée : le téléphone n'a plus de place. Libère de l'espace sans fermer l'appli, elle réessaiera toute seule.",
+      "Session NOT saved: the phone is out of space. Free up space without closing the app, it will try again by itself."), 12000);
+    histRetry = setTimeout(function () {
+      if (saveHistory(history(), true)) toast(L("Sessions enregistrées.", "Sessions saved."), 4000);
+    }, 30000);
+    return false;
+  }
+  function mirrorWrite(text) {   // copie durable (écriture atomique)
+    try { return !!(N && N.historyWrite && N.historyWrite(text)); } catch (e) { return false; }
   }
   // Au démarrage : sessions présentes dans la copie durable mais absentes de la page (fermeture
   // brutale juste après une écriture, stockage de la page vidé) : elles sont remises, jamais perdues.
@@ -443,10 +515,15 @@
     if (!N || !N.historyRead || !window.C5Data) return;
     var m = "";
     try { m = N.historyRead() || ""; } catch (e) { return; }
-    var local = history();
+    var local = history(), stale = false;
+    try { stale = localStorage.getItem(MIRROR_STALE) === "1"; } catch (e) {}
+    if (stale) {   // restauration dont la copie native n'avait pas pu être écrite : la page fait foi
+      if (mirrorWrite(JSON.stringify(local))) { try { localStorage.removeItem(MIRROR_STALE); } catch (e) {} }
+      return;
+    }
     if (!m) { if (local.length) saveHistory(local); return; }   // première fois : la copie est créée
     var mr = C5Data.parseHistory(m);
-    if (!mr.ok) return;
+    if (!mr.ok) { backup("history-copy-unreadable-" + stamp() + ".json", m); return; }   // gardée à part avant d'être réécrite
     var have = {};
     local.forEach(function (x) { have[typeof x.id + ":" + x.id] = 1; });
     var missing = mr.list.filter(function (x) { return !have[typeof x.id + ":" + x.id]; });
@@ -454,10 +531,13 @@
     var merged = local.slice();
     missing.forEach(function (x) { merged = C5Data.upsert(merged, x, 0); });
     saveHistory(merged);
+    if (histMem !== null) return;   // stockage plein : normal que la page soit en retard sur la copie, déjà signalé
     histNotes.push(missing.length + L(" session(s) récupérée(s) depuis la copie de sécurité de l'historique.", " session(s) recovered from the history's backup copy."));
   }
+  // Copie de sécurité native. true : écrite ; false : échec ; undefined : pas de copie possible ici (version web).
   function backup(name, text) {
-    try { if (N && N.backupWrite) N.backupWrite(name, text); } catch (e) {}
+    if (!N || !N.backupWrite) return undefined;
+    try { return !!N.backupWrite(name, text); } catch (e) { return false; }
   }
   // Piste et gate de la session en cours (session en direct et historique).
   function sessionContext() {
@@ -466,8 +546,9 @@
     try { var q = hooks.quick ? hooks.quick() : null; if (q && q.gate) { o.gate = q.gate; o.gateName = gateName(q.gate); } } catch (e) {}
     return o;
   }
+  // Rend faux si la session n'a pu être écrite nulle part : la page garde alors sa sauvegarde en direct (AN-41).
   function sessionEnded(s) {
-    if (!s || !s.pilots || !s.pilots.some(function (p) { return p.laps.length; })) { liveClear(); return; }
+    if (!s || !s.pilots || !s.pilots.some(function (p) { return p.laps.length; })) { liveClear(); return true; }
     var h = history();
     if (!s.id) s.id = Date.now();
     s.schema = window.C5Data ? C5Data.SCHEMA : 2;
@@ -475,12 +556,13 @@
     Object.keys(ctx).forEach(function (k) { if (s[k] === undefined) s[k] = ctx[k]; });
     h = addSession(h, s);   // même id : remplacée, jamais en double
     // bilans de réception : le détail seconde par seconde n'est gardé que pour les 40 dernières sessions
-    if (window.C5Rx) { var withSeries = 0; for (var hi = h.length - 1; hi >= 0; hi--) { if (h[hi].rx && h[hi].rx.pilots && !h[hi].rx.thinned) { if (++withSeries > 40) h[hi].rx = C5Rx.thin(h[hi].rx); } } }
+    if (window.C5Rx) { var withSeries = 0; for (var hi = h.length - 1; hi >= 0; hi--) { if (h[hi].rx && h[hi].rx.pilots && !h[hi].rx.thinned) { if (++withSeries > 40) { try { h[hi].rx = C5Rx.thin(h[hi].rx); } catch (e) { console.error(e); } } } } }   // un vieux bilan abîmé n'empêche pas d'enregistrer
     lastRx = s; setTimeout(rxResultsButton, 0);
     setTimeout(function () { coachOnSession(s); }, 0);
-    saveHistory(h);
-    syncRegistry();
+    var saved = saveHistory(h);
+    try { syncRegistry(); } catch (e) { console.error(e); }
     setTimeout(renderRecord, 0);
+    return saved;
   }
   // Libellé d'un mode de course (historique, résumé).
   function modeLabel(s) {
@@ -697,8 +779,23 @@
     };
     return '<p class="muted" style="margin:4px 0 10px;font-size:13px">' + L("Barre : point doré = meilleur tour, boîte = la moitié des tours, trait = médiane. Une boîte courte = un pilote régulier. « Proches du record » : tours à moins de 5 % du meilleur.",
       "Bar: gold dot = best lap, box = the middle half of laps, line = median. A short box = a consistent pilot. “Near best”: laps within 5% of the best.") + "</p>" +
-      '<h3 class="c5x-h3">' + L("Pilotes", "Pilots") + "</h3>" + groups.map(card).join("") +
+      '<h3 class="c5x-h3">' + L("Pilotes", "Pilots") + "</h3>" + groups.map(card).join("") + byTrackHtml(h) +
       (dg.length ? '<h3 class="c5x-h3">' + L("Drones", "Drones") + "</h3>" + dg.map(card).join("") : "");
+  }
+  // 1.0 RC : un pilote choisi, toutes pistes : ses performances piste par piste (les temps ne se
+  // comparent qu'à piste égale, d'où un tableau par piste plutôt qu'une moyenne mélangée).
+  function byTrackHtml(h) {
+    if (!hf.pid || hf.track !== "*") return "";
+    var keys = [], lbl = {};
+    h.slice().reverse().forEach(function (s) { var k = s.track || ""; if (keys.indexOf(k) < 0) { keys.push(k); lbl[k] = s.trackName || L("Sans piste", "No track"); } });
+    if (keys.length < 2) return "";
+    var rows = keys.map(function (k) {
+      var a = C5Data.aggregate(C5Data.rows(h, filterFor({ track: k })));
+      return a.nLaps ? '<div class="c5x-kv"><span>' + esc(lbl[k]) + '<br><span class="muted c5x-small">' + a.nSessions + " session" + (a.nSessions > 1 ? "s" : "") +
+        (a.stats.cv != null ? " · " + regularityWord(a.stats) : "") + "</span></span><b style=\"white-space:nowrap\">" +
+        '<span class="gold">★ ' + fmt(a.stats.best) + "</span> · " + L("méd. ", "med. ") + fmt(a.stats.median) + "</b></div>" : "";
+    }).join("");
+    return rows ? '<h3 class="c5x-h3">' + L("Par piste", "By track") + '</h3><div class="c5x-kvs c5x-bytrack">' + rows + "</div>" : "";
   }
 
   // -- Progression : une mesure par session, tendance seulement si elle est fiable --
@@ -786,8 +883,8 @@
       s.pilots.forEach(function (p) {
         if (!p.laps || !p.laps.length) return;
         var r = rec[k] || (rec[k] = { name: s.trackName || L("Sans piste", "No track"), best: null, bestBy: "", c3: null, c3By: "", n: 0, last: 0 });
-        var st = C5Data.stats(p.laps), who = pilotName(p.pid, p.name) + (p.drone || p.droneName ? " · " + droneLabel(p.drone || ("n:" + (p.droneName || "")), p.droneName) : "");
-        if (r.best === null || st.best < r.best) { r.best = st.best; r.bestBy = who; }
+        var st = C5Data.stats(C5Data.recLaps(s.mode, p)), who = pilotName(p.pid, p.name) + (p.drone || p.droneName ? " · " + droneLabel(p.drone || ("n:" + (p.droneName || "")), p.droneName) : "");
+        if (st.best !== null && (r.best === null || st.best < r.best)) { r.best = st.best; r.bestBy = who; }
         if (st.consec3 !== null && (r.c3 === null || st.consec3 < r.c3)) { r.c3 = st.consec3; r.c3By = who; }
       });
       if (rec[k]) { rec[k].n++; rec[k].last = Math.max(rec[k].last, s.date); }
@@ -798,33 +895,34 @@
       return '<div class="c5x-trk"><div class="h"><b>' + esc(r.name) + '</b><span class="muted">' + r.n + " session" + (r.n > 1 ? "s" : "") + "</span></div>" +
         '<div class="c5x-trk-r"><div><span>★ ' + L("Meilleur tour", "Best lap") + "</span><b>" + fmt(r.best) + "</b><i>" + esc(r.bestBy) + "</i></div>" +
         "<div><span>" + L("3 consécutifs", "3 in a row") + "</span><b>" + fmt(r.c3) + "</b><i>" + esc(r.c3By || "–") + "</i></div></div></div>";
-    }).join("") + (keys.length === 1 && !keys[0] ? '<p class="muted" style="margin-top:8px">' + L("Choisis une piste dans la carte Session (écran Chrono) pour séparer les records par tracé.", "Pick a track in the Session card (Timer screen) to keep records per layout.") + "</p>" : "") + "</div>";
+    }).join("") + (keys.length === 1 && !keys[0] ? '<p class="muted" style="margin-top:8px">' + L("Choisis une piste dans « Paramètres de session » (écran Chrono) pour séparer les records par tracé.", "Pick a track in “Session settings” (Timer screen) to keep records per layout.") + "</p>" : "") + "</div>";
   }
 
   // -- Sessions enregistrées --
   function sessionsHtml(h) {
     var html = '<div class="card"><h2>' + L("Sessions", "Sessions") + "</h2>";
     h.slice().reverse().forEach(function (s) {
-      html += '<div class="c5x-sess" data-id="' + s.id + '"><div class="h"><b>' + esc(dateFmt.format(new Date(s.date))) +
+      html += '<div class="c5x-sess" data-id="' + esc(s.id) + '"><div class="h"><b>' + esc(dateFmt.format(new Date(s.date))) +
         '</b><span class="muted">' + esc(modeLabel(s)) + (s.trackName ? " · " + esc(s.trackName) : "") + "</span>" +
         (s.status === "interrupted" ? '<span class="c5x-tag warn">' + L("interrompue", "interrupted") + "</span>" : "") +
-        (s.rx && s.rx.pilots ? '<button class="ghost c5x-rxb" data-rxopen="' + s.id + '" aria-label="' + L("Bilan de réception", "Reception report") + '">' + L("Réception", "Reception") +
+        (s.rx && s.rx.pilots ? '<button class="ghost c5x-rxb" data-rxopen="' + esc(s.id) + '" aria-label="' + L("Bilan de réception", "Reception report") + '">' + L("Réception", "Reception") +
           ((s.rx.checks || []).some(function (c) { return c.level === "warn"; }) ? " ⚠" : "") + "</button>" : "") +
-        '<button class="ghost del" data-del="' + s.id + '" aria-label="' + L("Supprimer cette session", "Delete this session") + '">✕</button></div>';
+        '<button class="ghost del" data-del="' + esc(s.id) + '" aria-label="' + L("Supprimer cette session", "Delete this session") + '">✕</button></div>';
       s.pilots.forEach(function (p) {
-        var st = C5Data.stats(p.laps || []);
+        var st = C5Data.stats(C5Data.recLaps(s.mode, p)), nl = (p.laps || []).length;
         var dn = p.drone || p.droneName ? droneLabel(p.drone || ("n:" + (p.droneName || "")), p.droneName) : "";
-        html += '<div class="c5x-p"><b>' + esc(pilotName(p.pid, p.name)) + "</b>" + (dn ? "<span>" + esc(dn) + "</span>" : "") + "<span>" + esc(p.ch || "") + "</span><span>" + st.n + " " + L(st.n > 1 ? "tours" : "tour", st.n === 1 ? "lap" : "laps") +
+        html += '<div class="c5x-p"><b>' + esc(pilotName(p.pid, p.name)) + "</b>" + (dn ? "<span>" + esc(dn) + "</span>" : "") + "<span>" + esc(p.ch || "") + "</span><span>" + nl + " " + L(nl > 1 ? "tours" : "tour", nl === 1 ? "lap" : "laps") +
           '</span><span>' + L("meilleur ", "best ") + '<span class="best">' + fmt(st.best) + "</span></span><span>" + L("moyenne ", "average ") + fmt(st.mean) + "</span>" +
           (p.total != null ? "<span>total " + fmt(p.total) + "</span>" : "") + (p.pidBy === "name" ? '<span class="c5x-tag" title="' + L("Ancienne session rattachée par le nom", "Old session matched by name") + '">' + L("par le nom", "by name") + "</span>" : "") + "</div>";
       });
       html += '<details class="c5x-laps"><summary>' + L("Détail des tours", "Lap details") + "</summary>";
       s.pilots.forEach(function (p) {
         if (!p.laps || !p.laps.length) return;
-        var st = C5Data.stats(p.laps);
+        var st = C5Data.stats(C5Data.recLaps(s.mode, p)), go1 = C5Data.startLap(s.mode, p);
         html += (s.pilots.length > 1 ? '<p style="margin-top:8px"><b>' + esc(pilotName(p.pid, p.name)) + "</b></p>" : "") +
           "<table><tr><th>" + L("Tour", "Lap") + '</th><th class="num">' + L("Temps", "Time") + "</th></tr>" + p.laps.map(function (t, k) {
-            return '<tr class="' + (t === st.best ? "best" : "") + '"><td>' + (k + 1) + '</td><td class="num">' + fmt(t) + "</td></tr>";
+            var g1 = go1 && k === 0;   // tour du départ : affiché, hors record
+            return '<tr class="' + (t === st.best && !g1 ? "best" : "") + '"><td>' + (k + 1) + (g1 ? L(" (départ)", " (start)") : "") + '</td><td class="num">' + fmt(t) + "</td></tr>";
           }).join("") + "</table>";
       });
       html += "</details></div>";
@@ -849,7 +947,11 @@
     });
     $("c5xExport").onclick = exportAll;
     $("c5xClear").onclick = function () {
-      if (confirmClear) { backup("history-before-clear-" + Date.now() + ".json", JSON.stringify(history())); saveHistory([]); confirmClear = false; renderHistory(); return; }
+      if (confirmClear) {
+        confirmClear = false;
+        if (backup("history-before-clear-" + Date.now() + ".json", JSON.stringify(history())) === false) toast(NO_COPY(), 5000); else saveHistory([]);
+        renderHistory(); return;
+      }
       confirmClear = true; renderHistory();
       setTimeout(function () { if (confirmClear) { confirmClear = false; if (!$("c5xHistory").hidden) renderHistory(); } }, 4000);
     };
@@ -879,7 +981,14 @@
   function registry() { return loadJson(PILOTS_KEY, []); }
   function pilotName(pid, fallback) {
     var p = registry().filter(function (x) { return x.id === pid; })[0];
-    return p ? p.name : (fallback || "?");
+    if (p) return p.name;
+    if (fallback) return fallback;
+    // Fiche supprimée : les sessions gardent le nom du pilote ; on reprend celui de la session la plus récente.
+    var best = null;
+    history().forEach(function (s) { (s.pilots || []).forEach(function (q) {
+      if (q.pid === pid && q.name && (!best || (s.date || 0) >= best.d)) best = { d: s.date || 0, n: q.name };
+    }); });
+    return best ? best.n : "?";
   }
   // Les pilotes configurés (écran Chrono) entrent dans le registre ; un renommage s'y reporte.
   function syncRegistry() {
@@ -904,7 +1013,7 @@
     }
     var cfg = loadJson("c5mk.timer", {});
     var m = C5Data.migrate(h, registry(), cfg.pilots || [], drones());
-    saveHistory(m.history);
+    if (!saveHistory(m.history)) return null;   // rien d'écrit : la migration sera refaite au prochain lancement
     saveJson(PILOTS_KEY, m.registry);
     saveJson(SCHEMA_KEY, C5Data.SCHEMA);
     return m.report;
@@ -912,7 +1021,7 @@
 
   // Correction manuelle : séparer les sessions rattachées par le nom, ou fusionner deux fiches.
   // Rien n'est supprimé : une copie de l'historique est faite avant chaque correction.
-  var regSel = { from: "", into: "" }, regArmed = null;
+  var regSel = { from: "", into: "" }, regArmed = null, regDel = "", regDelTimer = null;
   function regCounts() {
     var c = {};
     history().forEach(function (s) { s.pilots.forEach(function (p) {
@@ -922,6 +1031,7 @@
     }); });
     return c;
   }
+  var TRASH_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
   function regHtml() {
     var reg = registry(), c = regCounts();
     var cfgIds = (loadJson("c5mk.timer", {}).pilots || []).map(function (p) { return p.id; });
@@ -934,8 +1044,16 @@
       html += '<div class="c5x-reg"><div><b>' + esc(p.name) + "</b>" + (cfgIds.indexOf(p.id) >= 0 ? ' <span class="c5x-tag">' + L("au chrono", "on timer") + "</span>" : "") +
         (p.legacy ? ' <span class="c5x-tag">' + L("ancien", "old") + "</span>" : "") +
         '<div class="muted" style="font-size:13px">' + x.n + " session" + (x.n > 1 ? "s" : "") + (x.byName ? " · " + x.byName + L(" rattachée(s) par le nom", " matched by name") : "") + "</div></div>" +
-        (x.byName ? '<button class="ghost" data-detach="' + esc(p.id) + '">' + (regArmed === "d" + p.id ? L("Confirmer", "Confirm") : L("Séparer", "Split")) + "</button>" : "") + "</div>";
+        (x.byName ? '<button class="ghost" data-detach="' + esc(p.id) + '">' + (regArmed === "d" + p.id ? L("Confirmer", "Confirm") : L("Séparer", "Split")) + "</button>" : "") +
+        (cfgIds.indexOf(p.id) >= 0 ? "" : '<button class="ghost c5x-regdel" data-regdel="' + esc(p.id) + '" aria-label="' + L("Supprimer la fiche ", "Delete record ") + esc(p.name) + '" title="' + L("Supprimer la fiche", "Delete record") + '">' + TRASH_SVG + "</button>") + "</div>";
+      if (regDel === p.id && cfgIds.indexOf(p.id) < 0) {
+        html += '<div class="c5x-regconf" role="alertdialog" aria-label="' + L("Confirmer la suppression de la fiche", "Confirm record deletion") + '"><p>' + L("Supprimer la fiche ", "Delete the record of ") + "<b>" + esc(p.name) + "</b> ?<small>" +
+          (x.n ? x.n + " session" + (x.n > 1 ? "s" : "") + L(" gardent leur historique, avec le nom du pilote. Rien d'autre n'est supprimé.", " keep their history, with the pilot's name. Nothing else is deleted.")
+            : L("Aucune session n'utilise cette fiche.", "No session uses this record.")) + '</small></p><span><button class="ghost" data-regdelno="1">' + L("Annuler", "Cancel") + '</button>' +
+          '<button class="c5x-danger" data-regdelyes="' + esc(p.id) + '">' + L("Supprimer la fiche", "Delete record") + "</button></span></div>";
+      }
     });
+    html += '<p class="muted c5x-small" style="margin:8px 0 0">' + L("Une fiche « au chrono » ne se supprime pas : retire d'abord ce pilote de la séance (écran Chrono).", "A record marked “on timer” can't be deleted: first remove that pilot from the session (Chrono screen).") + "</p>";
     if (reg.length > 1) {
       var opt = function (cur) { return reg.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === cur ? " selected" : "") + ">" + esc(p.name) + "</option>"; }).join(""); };
       if (!regSel.from) regSel.from = reg[reg.length - 1].id;
@@ -953,12 +1071,35 @@
     var box = $("c5xRegBox"); if (!box) return;
     var redraw = function () { box.innerHTML = regHtml(); bindReg(); };
     var arm = function (k) { regArmed = k; redraw(); setTimeout(function () { if (regArmed === k) { regArmed = null; if (box.isConnected) redraw(); } }, 4000); };
-    var snapshot = function (why) { backup("history-before-" + why + "-" + Date.now() + ".json", JSON.stringify({ history: history(), pilots: registry() })); };
+    var snapshot = function (why) {   // faux : copie impossible, la correction n'est pas faite
+      if (backup("history-before-" + why + "-" + Date.now() + ".json", JSON.stringify({ history: history(), pilots: registry() })) !== false) return true;
+      regArmed = null; toast(NO_COPY(), 5000); redraw(); return false;
+    };
+    box.querySelectorAll("[data-regdel]").forEach(function (b) {
+      b.onclick = function () {
+        regDel = b.dataset.regdel; regArmed = null; clearTimeout(regDelTimer);
+        regDelTimer = setTimeout(function () { if (regDel) { regDel = ""; if (box.isConnected) redraw(); } }, 8000);
+        redraw();
+      };
+    });
+    box.querySelectorAll("[data-regdelno]").forEach(function (b) { b.onclick = function () { regDel = ""; clearTimeout(regDelTimer); redraw(); }; });
+    box.querySelectorAll("[data-regdelyes]").forEach(function (b) {
+      b.onclick = function () {
+        var id = b.dataset.regdelyes; regDel = ""; clearTimeout(regDelTimer);
+        var onTimer = (loadJson("c5mk.timer", {}).pilots || []).some(function (q) { return q.id === id; });
+        var reg = registry(), f = reg.filter(function (q) { return q.id === id; })[0];
+        if (!f || onTimer) { redraw(); return; }   // protection : une fiche utilisée au chrono ne disparaît jamais
+        if (!snapshot("delete-record")) return;    // copie de l'historique et des fiches avant toute suppression
+        saveJson(PILOTS_KEY, reg.filter(function (q) { return q.id !== id; }));   // l'historique n'est pas touché
+        redraw(); renderPrefs();
+        toast(L("Fiche « " + f.name + " » supprimée. Les sessions sont conservées.", "Record “" + f.name + "” deleted. Sessions are kept."), 3200);
+      };
+    });
     box.querySelectorAll("[data-detach]").forEach(function (b) {
       b.onclick = function () {
         var id = b.dataset.detach;
         if (regArmed !== "d" + id) { arm("d" + id); return; }
-        snapshot("split");
+        if (!snapshot("split")) return;
         var r = C5Data.detachByName(history(), registry(), id);
         saveHistory(r.history); saveJson(PILOTS_KEY, r.registry);
         regArmed = null; redraw();
@@ -972,7 +1113,7 @@
       if (regArmed !== "m") { arm("m"); return; }
       // une fiche encore utilisée au chrono ne disparaît pas du registre
       var inCfg = (loadJson("c5mk.timer", {}).pilots || []).some(function (p) { return p.id === regSel.from; });
-      snapshot("merge");
+      if (!snapshot("merge")) return;
       var r = C5Data.mergePilots(history(), registry(), regSel.from, regSel.into);
       var reg = r.registry;
       if (inCfg && !reg.some(function (p) { return p.id === regSel.from; })) reg = registry();
@@ -985,7 +1126,7 @@
   // c5-backup.js fait le format, l'empreinte et les contrôles ; ici l'écran et le stockage.
   var bk = { step: "idle", checked: null, source: "", msg: "", armed: false, busy: false };
   var lsStore = {
-    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    get: function (k) { if (k === HIST_KEY) return histRaw(); try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { localStorage.setItem(k, v); },   // une erreur (stockage plein) remonte : restauration annulée
     remove: function (k) { localStorage.removeItem(k); },
   };
@@ -1040,7 +1181,7 @@
       (list.length ? list.slice(0, 12).map(function (f) {
         var full = /^avant-restauration|^chrono-fpv/.test(f.name);
         return '<div class="c5x-reg"><div><b style="font-size:14px;word-break:break-all">' + esc(f.name) + '</b><div class="muted c5x-small">' +
-          new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { dateStyle: "short", timeStyle: "short" }).format(new Date(f.date)) + " · " + Math.max(1, Math.round(f.size / 1024)) + " Ko" +
+          new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { dateStyle: "short", timeStyle: "short" }).format(new Date(f.date)) + " · " + Math.max(1, Math.round(f.size / 1024)) + L(" Ko", " KB") +
           (full ? "" : L(" · copie de l'historique seul", " · history only")) + "</div></div>" +
           '<div class="c5x-btns" style="margin:0;flex:0 0 auto">' + (full ? '<button class="ghost" data-bkres="' + esc(f.name) + '">' + L("Restaurer", "Restore") + "</button>" : "") +
           '<button class="ghost" data-bksend="' + esc(f.name) + '">' + L("Envoyer", "Send") + "</button></div></div>";
@@ -1079,6 +1220,9 @@
     // 2. remplacement tout-ou-rien
     var r = C5Backup.restore(lsStore, bk.checked);
     if (!r.ok) { bk = { step: "restfail", msg: r.error }; bkRender(); return; }
+    // La copie native suit la restauration (AN-04) : sinon les anciennes sessions revenaient au démarrage.
+    histMem = null;
+    if (N && N.historyWrite && !mirrorWrite(histRaw() || "[]")) { try { localStorage.setItem(MIRROR_STALE, "1"); } catch (e) {} }
     liveClear();
     try { sessionStorage.setItem("c5x.restored", JSON.stringify({ from: bk.source, safety: name, at: Date.now() })); } catch (e) {}
     location.reload();   // la page relit tout (pilotes, réglages, thème) ; une migration éventuelle se fait au démarrage
@@ -1156,10 +1300,10 @@
     linkLoss: [L("Mesures perdues entre la C5 et le téléphone", "Readings lost between the C5 and the phone"), L("Câble USB, adaptateur OTG ou téléphone trop chargé.", "USB cable, OTG adapter or overloaded phone.")],
     fails: [L("Mesures ratées par la C5", "Measurements failed on the C5"), L("Rare en temps normal : si ça dure, redémarre la C5 ou vérifie le firmware.", "Rare normally: if it persists, restart the C5 or check the firmware.")],
     saturation: [L("Saturation au passage", "Saturation at the gate"), L("Le signal dépasse ce que mesure la C5 : antenne de la gate trop près de la trajectoire. Éloigne-la un peu ; les temps restent bons mais la mesure du pic est écrêtée.", "The signal exceeds the C5's range: gate antenna too close to the line. Move it back a little; times stay fine but the peak is clipped.")],
-    lowMargin: [L("Passages souvent proches du seuil", "Passes often close to the threshold"), L("Un tour peut être manqué. Refais la calibration de la gate ou baisse la sensibilité d'entrée.", "A lap may be missed. Redo the gate calibration or lower the entry threshold.")],
+    lowMargin: [L("Passages souvent proches du seuil", "Passes often close to the threshold"), L("Un tour peut être manqué. Refais la calibration en vol ou baisse le seuil d'entrée.", "A lap may be missed. Redo the in-flight calibration or lower the entry threshold.")],
     floorUnstable: [L("Fond de bruit instable", "Unstable noise floor"), L("Autre émetteur, Wi-Fi ou vidéo proche du canal.", "Another transmitter, Wi-Fi or video near the channel.")],
-    spikes: [L("Pics de bruit proches du seuil", "Noise spikes near the threshold"), L("Risque de faux tours : refais la calibration ou augmente le seuil d'entrée.", "False lap risk: redo the calibration or raise the entry threshold.")],
-    noPass: [L("Mesures reçues mais aucun passage", "Readings received but no pass"), L("Mauvais canal, drone éteint, ou seuil trop haut : vérifie le canal puis calibre.", "Wrong channel, quad off, or threshold too high: check the channel then calibrate.")],
+    spikes: [L("Pics de bruit proches du seuil", "Noise spikes near the threshold"), L("Risque de faux tours : refais la calibration en vol ou augmente le seuil d'entrée.", "False lap risk: redo the in-flight calibration or raise the entry threshold.")],
+    noPass: [L("Mesures reçues mais aucun passage", "Readings received but no pass"), L("Mauvais canal, drone éteint, ou réglage à refaire : vérifie le canal puis calibre la gate en vol.", "Wrong channel, quad off, or settings to redo: check the channel then calibrate the gate in flight.")],
     fallback: [L("Mode de mesure de secours", "Fallback measuring mode"), L("Signalé par la C5 ; sans effet sur les temps.", "Reported by the C5; no effect on times.")],
   }; };
   function fmtT(t) { if (t == null) return "–"; var m = Math.floor(t / 60); return m + ":" + String(Math.floor(t - 60 * m)).padStart(2, "0"); }
@@ -1171,7 +1315,7 @@
       var t = T[c.k] || [c.k, ""];
       return '<div class="c5x-chk ' + c.level + '"><b>' + (c.i != null && names[c.i] ? esc(names[c.i]) + " · " : "") + t[0] + (c.v != null && (c.k === "linkLoss" || c.k === "fails") ? " (" + c.v + " %)" : "") + "</b><span>" + t[1] + "</span></div>";
     }).join("") + (calib ? '<button class="c5x-gocalib" data-gocalib="1">' + L("Ouvrir la calibration de la gate", "Open the gate calibration") + "</button>" +
-      '<p class="muted c5x-small">' + L("Rien n'est modifié automatiquement : c'est toi qui valides les nouveaux seuils.", "Nothing changes automatically: you confirm any new thresholds.") + "</p>" : "");
+      '<p class="muted c5x-small">' + L("Rien n'est modifié automatiquement : c'est toi qui appliques la nouvelle calibration.", "Nothing changes automatically: you apply the new calibration yourself.") + "</p>" : "");
   }
   function rxChart(p, rxs) {
     var se = p.series; if (!se || !se.mx || se.mx.length < 3) return '<p class="muted">' + L("Courbe non conservée pour cette session (ancienne session allégée).", "Chart not kept for this session (older session, trimmed).") + "</p>";
@@ -1197,8 +1341,16 @@
     return '<div class="c5x-qbar">' + C5Rx.LEVELS.map(function (k) { var v = time[k] || 0; return v > 0.001 ? '<i style="width:' + (v * 100).toFixed(1) + "%;background:" + RXC[k] + '" title="' + lv[k] + " " + Math.round(v * 100) + ' %"></i>' : ""; }).join("") + "</div>" +
       '<div class="c5x-qleg">' + C5Rx.LEVELS.map(function (k) { return '<span><i style="background:' + RXC[k] + '"></i>' + lv[k] + " " + Math.round((time[k] || 0) * 100) + " %</span>"; }).join("") + "</div>";
   }
+  // Un bilan peut venir d'un fichier importé (AN-08) : aucun de ses textes ne peut porter de balise.
+  // Les noms (name) gardent leurs caractères, ils passent par esc() à l'affichage.
+  function rxSafe(v, key) {
+    if (typeof v === "string") return key === "name" ? v : v.replace(/[<>"'&`]/g, "");
+    if (Array.isArray(v)) return v.map(function (x) { return rxSafe(x, key); });
+    if (v && typeof v === "object") { var o = {}; Object.keys(v).forEach(function (k) { o[k] = rxSafe(v[k], k); }); return o; }
+    return v;
+  }
   function rxReportHtml(sess) {
-    var r = sess.rx;
+    var r = rxSafe(sess.rx);
     if (!r || !r.pilots || !r.pilots.length) return '<p class="muted">' + L("Pas de bilan de réception pour cette session (enregistrée avant l'arrivée de l'analyse de réception, ou sans mesures).", "No reception report for this session (saved before reception analysis existed, or no readings).") + "</p>";
     var names = r.pilots.map(function (p, i) { return pilotName(p.pid, p.name || (sess.pilots[i] && sess.pilots[i].name)); });
     var rec = r.receiver || {};
@@ -1223,7 +1375,8 @@
         '<h3 class="c5x-h3">' + L("Qualité de mesure dans le temps", "Measurement quality over time") + "</h3>" + rxTimeBar(p.time) +
         '<h3 class="c5x-h3">' + L("Passages", "Passes") + " (" + p.passes.length + ")</h3>" +
         '<div class="c5x-qleg">' + ["excellent", "good", "medium", "weak"].map(function (k) { return '<span><i style="background:' + RXC[k] + '"></i>' + lv[k] + " : " + (passLv[k] || 0) + "</span>"; }).join("") +
-          (p.rejected && (p.rejected["too-soon"] || p.rejected["too-long"]) ? '<span>' + L("rejetés : ", "rejected: ") + ((p.rejected["too-soon"] || 0) + (p.rejected["too-long"] || 0)) + "</span>" : "") + "</div>" +
+          (p.rejected && (p.rejected["too-soon"] || p.rejected["too-long"]) ? '<span>' + L("rejetés : ", "rejected: ") + ((p.rejected["too-soon"] || 0) + (p.rejected["too-long"] || 0)) + "</span>" : "") +
+          (p.rejected && p.rejected.elsewhere ? "<span>" + L("autres endroits du circuit ignorés : ", "other spots on the track ignored: ") + p.rejected.elsewhere + "</span>" : "") + "</div>" +
         '<h3 class="c5x-h3">' + L("Évolution du signal", "Signal over the session") + "</h3>" + rxChart(p, r) +
         '<h3 class="c5x-h3">' + L("Anomalies", "Anomalies") + "</h3>" + rxAnomHtml(p) + "</div>";
     });
@@ -1283,18 +1436,19 @@
       if (hf.track !== "*" && (s.track || "") !== hf.track) return;
       if (hf.mode && hf.mode !== "*" && (hf.mode === "racing" ? s.mode === "practice" : s.mode !== hf.mode)) return;
       if (hf.period !== "all" && s.date < periodFrom(hf.period)) return;
-      s.rx.pilots.forEach(function (p, pi) {
+      var srx = rxSafe(s.rx);
+      srx.pilots.forEach(function (p, pi) {
         var sp = s.pilots[pi] || {};
         if (hf.pid && (p.pid || sp.pid) !== hf.pid) return;
         var dk = sp.drone || ("n:" + (sp.droneName || ""));
         if (hf.drone && dk !== hf.drone) return;
-        rows.push({ s: s, rx: s.rx, pi: pi, pid: p.pid || sp.pid, drone: dk, track: s.track || "" });
+        rows.push({ s: s, rx: srx, pi: pi, pid: p.pid || sp.pid, drone: dk, track: s.track || "" });
       });
     });
     var html = '<p class="muted c5x-small" style="margin:0 0 8px">' + L("Compare la réception, pas les pilotes : la marge et les pertes dépendent aussi de la place de la gate, de l'antenne, du canal et des autres émetteurs. Les niveaux bruts ne se comparent qu'avec le même récepteur et le même gain.",
       "Compares reception, not pilots: margin and losses also depend on gate position, antenna, channel and other transmitters. Raw levels only compare with the same receiver and gain.") + "</p>";
     if (!rows.length) return html + '<p class="muted">' + L("Aucune session avec bilan de réception pour ces filtres.", "No session with a reception report for these filters.") + "</p>";
-    html += seg("rxBy", { session: L("Par session", "By session"), pilot: L("Par pilote", "By pilot"), drone: "Par drone", receiver: L("Par récepteur", "By receiver") }, rxCmp.by);
+    html += seg("rxBy", { session: L("Par session", "By session"), pilot: L("Par pilote", "By pilot"), drone: L("Par drone", "By drone"), receiver: L("Par récepteur", "By receiver") }, rxCmp.by);
     var key = function (r) { return rxCmp.by === "pilot" ? r.pid : rxCmp.by === "drone" ? r.drone : rxCmp.by === "receiver" ? C5Rx.recKey(r.rx.receiver) : String(r.s.id) + "|" + r.pi; };
     var label = function (r) {
       if (rxCmp.by === "pilot") return pilotName(r.pid, r.rx.pilots[r.pi].name);
@@ -1319,7 +1473,7 @@
         "<div><span>" + L("Pertes / min", "Losses / min") + "</span><b>" + (g.lossPerMin == null ? "–" : g.lossPerMin) + "</b></div></div>" +
         rxTimeBar(g.time) +
         (c.levelComparable && g.floorMed != null ? '<p class="muted c5x-small">' + L("Fond de bruit médian : ", "Median noise floor: ") + g.floorMed.toFixed(1) + " dB</p>" : "") +
-        (rxCmp.by === "session" ? '<button class="ghost c5x-small" data-rxsess="' + gg.sess.id + '" style="margin-top:6px">' + L("Voir le bilan", "View report") + "</button>" : "") + "</div>";
+        (rxCmp.by === "session" ? '<button class="ghost c5x-small" data-rxsess="' + esc(gg.sess.id) + '" style="margin-top:6px">' + L("Voir le bilan", "View report") + "</button>" : "") + "</div>";
     }).join("");
     return html;
   }
@@ -1391,11 +1545,13 @@
     } catch (e) { console.error(e); }
   }
   var CONF = function () { return { low: L("confiance faible", "low confidence"), medium: L("confiance moyenne", "medium confidence"), high: L("confiance élevée", "high confidence") }; };
-  function confChip(c) { return '<span class="c5x-conf ' + c + '">' + CONF()[c] + "</span>"; }
+  function confChip(c) { return '<span class="c5x-conf ' + esc(c) + '">' + (CONF()[c] || "") + "</span>"; }
   function ctxLabel(c) { return (c.trackName || (c.track ? trackName(c.track) : "") || L("Sans piste", "No track")) + " · " + (c.droneName || droneLabel(c.dk)); }
   function coachPilots() {
     var cfg = loadJson("c5mk.timer", {}), ids = [], h = history();
     (cfg.pilots || []).forEach(function (p) { if (p.id && ids.indexOf(p.id) < 0) ids.push(p.id); });
+    // Tous les pilotes enregistrés (fiches du registre c5x.pilots), même sans emplacement actif ni session : même source que partout ailleurs.
+    registry().forEach(function (r) { if (r && r.id && ids.indexOf(r.id) < 0) ids.push(r.id); });
     h.forEach(function (s) { s.pilots.forEach(function (p) { if (p.pid && ids.indexOf(p.pid) < 0) ids.push(p.pid); }); });
     return ids;
   }
@@ -1409,6 +1565,8 @@
       "<dt>" + L("Ce que tu peux faire", "What you can do") + "</dt><dd>" + esc(r.action) + "</dd>" +
       "<dt>" + L("Comment mesurer", "How to measure it") + "</dt><dd>" + esc(r.measure) + "</dd></dl></div>";
   }
+  // Texte d'un objectif dans la langue actuelle (recalculé depuis ses chiffres ; sinon le texte enregistré).
+  function goalTxt(g) { try { return (g && g.type && C5Coach.goalText(g)) || (g && g.text) || ""; } catch (e) { return (g && g.text) || ""; } }
   function renderCoach() {
     var box = $("c5xCoachBody"); if (!box) return;
     if (!window.C5Coach) { box.innerHTML = '<div class="card">' + L("Module Coach absent.", "Coach module missing.") + "</div>"; return; }
@@ -1418,8 +1576,12 @@
     var pr = C5Coach.profile(h, co.pid, co.ctx);
     co.ctx = pr.ctx;
     var pst = C5Coach.pilotState(st, co.pid);
-    var tabs = [["dash", L("Tableau de bord", "Dashboard")], ["analysis", L("Analyse", "Analysis")], ["goals", L("Objectifs", "Goals")],
-                ["program", L("Programme", "Programme")], ["progress", L("Progression", "Progress")], ["recos", L("Recommandations", "Recommendations")]];
+    // 1.0 RC : 4 onglets au lieu de 6, sans rien retirer. Le programme est avec les objectifs, l'historique
+    // des recommandations avec l'analyse.
+    if (co.tab === "program") co.tab = "goals";
+    else if (co.tab === "recos") co.tab = "analysis";
+    var tabs = [["dash", L("Vue d'ensemble", "Overview")], ["analysis", L("Analyse", "Analysis")], ["goals", L("Objectifs", "Goals")],
+                ["progress", L("Progression", "Progress")]];
     var html = '<div class="c5x-flts">' +
       '<label class="c5x-flt"><span>' + L("Pilote", "Pilot") + '</span><select id="coPid">' + pids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === co.pid ? " selected" : "") + ">" + esc(pilotName(id)) + "</option>"; }).join("") + "</select></label>" +
       (pr.contexts.length ? '<label class="c5x-flt"><span>' + L("Piste · drone", "Track · drone") + '</span><select id="coCtx">' + pr.contexts.map(function (c) { return '<option value="' + esc(c.key) + '"' + (c.key === pr.ctx ? " selected" : "") + ">" + esc(ctxLabel(c)) + " (" + c.sessions + ")</option>"; }).join("") + "</select></label>" : "") +
@@ -1427,11 +1589,9 @@
       '<div class="c5x-htabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-cotab="' + t[0] + '" class="' + (co.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>"; }).join("") + "</div>";
     if (!pr.sessions) html += '<div class="card"><p>' + L("Pas encore de session exploitable pour ce pilote (au moins 3 tours valides).", "No usable session yet for this pilot (at least 3 valid laps).") + "</p></div>";
     else if (co.tab === "dash") html += coachDash(h, pr, pst);
-    else if (co.tab === "analysis") html += coachAnalysis(pr, pst);
-    else if (co.tab === "goals") html += coachGoals(h, pr, pst);
-    else if (co.tab === "program") html += coachProgram(h, pr, pst);
-    else if (co.tab === "progress") html += coachProgress(pr);
-    else html += coachRecos(pr, pst);
+    else if (co.tab === "analysis") html += coachAnalysis(pr, pst) + coachRecos(pr, pst);
+    else if (co.tab === "goals") html += coachGoals(h, pr, pst) + coachProgram(h, pr, pst);
+    else html += coachProgress(pr);
     box.innerHTML = html;
     box.querySelectorAll("[data-cotab]").forEach(function (b) { b.onclick = function () { co.tab = b.dataset.cotab; co.armed = null; renderCoach(); }; });
     var e;
@@ -1453,7 +1613,7 @@
     box.querySelectorAll("[data-prog]").forEach(function (b) { b.onclick = function () {
       var st2 = coachLoad(), r = C5Coach.startProgram(st2, history(), co.pid, co.ctx, b.dataset.prog, Date.now());
       coachSave(st2); toast(r && r.goal ? "✓ " + L("Programme commencé", "Programme started") : L("Programme commencé : la première cible sera calculée après une session de référence.", "Programme started: the first target comes after a reference session."), 2600);
-      co.tab = "program"; renderCoach();
+      co.tab = "goals"; renderCoach();
     }; });
     if ((e = $("coProgStop"))) e.onclick = function () {
       if (co.armed !== "prog") { co.armed = "prog"; this.textContent = L("Confirmer l'arrêt", "Confirm stop"); return; }
@@ -1480,7 +1640,7 @@
       '<div class="card c5x-kpi"><span>' + L("Record", "Best") + '</span><b class="gold">' + s2c(pr.pb) + "</b><i>" + pr.sessions + " sessions · " + pr.laps + L(" tours valides", " valid laps") + "</i></div>" +
       "</div>";
     html += '<div class="card"><h2>' + L("Objectif actuel", "Current goal") + "</h2>" +
-      (goal ? '<p class="c5x-goal"><b>' + C5Coach.GOAL_NAME[goal.type] + " · " + C5Coach.LEVEL_NAME[goal.level] + "</b>" + esc(goal.text) + "</p>" + (goal.attempts ? '<p class="muted c5x-small">' + goal.attempts + L(" tentative(s) comptée(s)", " attempt(s) counted") + "</p>" : "")
+      (goal ? '<p class="c5x-goal"><b>' + C5Coach.GOAL_NAME[goal.type] + " · " + C5Coach.LEVEL_NAME[goal.level] + "</b>" + esc(goalTxt(goal)) + "</p>" + (goal.attempts ? '<p class="muted c5x-small">' + goal.attempts + L(" tentative(s) comptée(s)", " attempt(s) counted") + "</p>" : "")
         : '<p class="muted">' + L("Aucun objectif. Le coach propose : ", "No goal. The coach suggests: ") + "<b>" + C5Coach.GOAL_NAME[reco.type] + '</b>.</p><button data-gopick="' + reco.type + '" class="primary" style="width:100%;margin-top:8px">' + L("Choisir un objectif", "Choose a goal") + "</button>") + "</div>";
     html += '<div class="card"><h2>' + L("Dernière analyse", "Latest analysis") + "</h2>" +
       (last ? '<p class="muted c5x-small">' + esc(dateFmt.format(new Date(last.at))) + "</p><p>" + esc(last.conclusion || "") + "</p>" : '<p class="muted">' + L("Elle apparaîtra après ta prochaine session.", "It will appear after your next session.") + "</p>") + "</div>";
@@ -1489,7 +1649,7 @@
     if (prog) {
       var stp = C5Coach.PROGRAMS[prog.kind].steps[prog.step], pg = pst.goals.filter(function (g) { return g.id === prog.goal; })[0];
       nextHtml = '<p><b>' + esc(prog.name) + " · " + L("séance ", "session ") + (prog.step + 1) + "/4</b></p><ul class=\"c5x-tips\">" + stp.tips.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" +
-        (pg ? '<p class="c5x-goal"><b>' + L("Cible", "Target") + "</b>" + esc(pg.text) + "</p>" : "");
+        (pg ? '<p class="c5x-goal"><b>' + L("Cible", "Target") + "</b>" + esc(goalTxt(pg)) + "</p>" : "");
     } else nextHtml = '<p class="muted">' + L("Pas de programme en cours. Programme conseillé : ", "No programme running. Suggested: ") + "<b>" + esc(C5Coach.PROGRAMS[reco.type === "record" ? "progression" : reco.type].name) + '</b>.</p><button data-prog="' + (reco.type === "record" ? "progression" : reco.type) + '" style="width:100%;margin-top:8px">' + L("Commencer ce programme", "Start this programme") + "</button>";
     html += '<div class="card"><h2>' + L("Prochaine séance proposée", "Next suggested session") + "</h2>" + nextHtml + "</div>";
     if (pr.radioSessions) html += '<p class="muted c5x-small">' + pr.radioSessions + L(" session(s) perturbée(s) par la réception sont comptées à part (moins représentatives).", " session(s) disturbed by reception are kept apart (less representative).") + "</p>";
@@ -1527,9 +1687,9 @@
     var prev = C5Coach.makeGoal(co.gType, co.gLevel, ref, pr.ctx);
     var act = pst.goals.filter(function (g) { return g.ctx === pr.ctx; });
     var html = '<div class="card"><h2>' + L("Objectifs en cours", "Active goals") + "</h2>" + (act.length ? act.map(function (g) {
-      return '<div class="c5x-goalrow"><p class="c5x-goal"><b>' + C5Coach.GOAL_NAME[g.type] + " · " + C5Coach.LEVEL_NAME[g.level] + (g.program ? L(" · programme", " · programme") : "") + "</b>" + esc(g.text) + "</p>" +
+      return '<div class="c5x-goalrow"><p class="c5x-goal"><b>' + C5Coach.GOAL_NAME[g.type] + " · " + C5Coach.LEVEL_NAME[g.level] + (g.program ? L(" · programme", " · programme") : "") + "</b>" + esc(goalTxt(g)) + "</p>" +
         '<p class="muted c5x-small">' + (g.attempts ? g.attempts + L(" tentative(s) comptée(s)", " attempt(s) counted") : L("pas encore tenté", "not tried yet")) + "</p>" +
-        (g.program ? "" : '<button class="ghost" data-gdel="' + g.id + '">' + L("Retirer", "Remove") + "</button>") + "</div>";
+        (g.program ? "" : '<button class="ghost" data-gdel="' + esc(g.id) + '">' + L("Retirer", "Remove") + "</button>") + "</div>";
     }).join("") : '<p class="muted">' + L("Aucun.", "None.") + "</p>") + "</div>";
     html += '<div class="card"><h2>' + L("Nouvel objectif", "New goal") + "</h2>" +
       '<label class="c5x-flt"><span>' + L("Type", "Type") + '</span><select id="coGType">' + C5Coach.GOAL_TYPES.map(function (t) { return '<option value="' + t + '"' + (t === co.gType ? " selected" : "") + ">" + C5Coach.GOAL_NAME[t] + (t === rec ? L(" (conseillé)", " (suggested)") : "") + "</option>"; }).join("") + "</select></label>" +
@@ -1543,7 +1703,7 @@
         "No penalty: an unmet goal stays. After two clear successes the suggested level goes up; after two misses it goes down. A session disturbed by reception never counts as a miss.") + "</p></div>";
     var done = pst.done.filter(function (g) { return g.ctx === pr.ctx; }).slice(-15).reverse();
     html += '<div class="card"><h2>' + L("Objectifs atteints", "Goals reached") + " (" + pst.done.filter(function (g) { return g.ctx === pr.ctx; }).length + ")</h2>" + (done.length ? done.map(function (g) {
-      return '<div class="c5x-sw ok"><span><b>' + C5Coach.GOAL_NAME[g.type] + " · " + C5Coach.LEVEL_NAME[g.level] + "</b> — " + esc(g.text) + "</span><i class=\"muted c5x-small\">" + (g.doneAt ? esc(dateFmt.format(new Date(g.doneAt))) : "") + "</i></div>";
+      return '<div class="c5x-sw ok"><span><b>' + C5Coach.GOAL_NAME[g.type] + " · " + C5Coach.LEVEL_NAME[g.level] + "</b> — " + esc(goalTxt(g)) + "</span><i class=\"muted c5x-small\">" + (g.doneAt ? esc(dateFmt.format(new Date(g.doneAt))) : "") + "</i></div>";
     }).join("") : '<p class="muted">' + L("Pas encore.", "Not yet.") + "</p>") + "</div>";
     return html;
   }
@@ -1556,7 +1716,7 @@
         return '<div class="c5x-step' + (i < p.step ? " done" : i === p.step ? " cur" : "") + '"><b>' + (i < p.step ? "✓" : i + 1) + "</b><span>" + (st.type === "eval" ? L("Bilan", "Review") : C5Coach.GOAL_NAME[st.type]) + "</span></div>";
       }).join("") + "</div>" +
         "<h3 class=\"c5x-h3\">" + L("Séance ", "Session ") + (p.step + 1) + "</h3><ul class=\"c5x-tips\">" + steps[p.step].tips.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" +
-        (pg ? '<p class="c5x-goal"><b>' + L("Cible mesurée", "Measured target") + " · " + C5Coach.LEVEL_NAME[pg.level] + "</b>" + esc(pg.text) + "</p>" : steps[p.step].type === "eval" ? "" : '<p class="muted">' + L("La cible sera calculée dès qu'il y aura assez de tours de référence.", "The target comes once there are enough reference laps.") + "</p>") +
+        (pg ? '<p class="c5x-goal"><b>' + L("Cible mesurée", "Measured target") + " · " + C5Coach.LEVEL_NAME[pg.level] + "</b>" + esc(goalTxt(pg)) + "</p>" : steps[p.step].type === "eval" ? "" : '<p class="muted">' + L("La cible sera calculée dès qu'il y aura assez de tours de référence.", "The target comes once there are enough reference laps.") + "</p>") +
         '<p class="muted c5x-small">' + L("Si la cible n'est pas atteinte deux fois, elle est revue à la baisse. Aucune pénalité.", "If the target is missed twice it is eased. No penalty.") + "</p>" +
         (p.history.length ? '<h3 class="c5x-h3">' + L("Séances faites", "Sessions done") + "</h3>" + p.history.slice(-6).reverse().map(function (e) {
           var R = { done: L("cible atteinte → séance suivante", "target reached → next session"), notYet: L("pas encore atteinte", "not reached yet"), eased: L("cible revue à la baisse", "target eased"), notCounted: L("non comptée (réception)", "not counted (reception)"), evaluated: L("bilan fait", "reviewed") };
@@ -1575,7 +1735,7 @@
     var sw = C5Coach.strengths(pr), rec = C5Coach.recommendType(pr, sw).type; if (rec === "record") rec = "progression";
     if (!p || p.status !== "active") html += '<div class="card"><h2>' + L("Choisir un programme", "Choose a programme") + "</h2>" + ["regularity", "constance", "progression", "endurance"].map(function (k) {
       var P = C5Coach.PROGRAMS[k];
-      return '<div class="c5x-prog' + (k === rec ? " rec" : "") + '"><div><b>' + esc(P.name) + "</b>" + (k === rec ? ' <span class="c5x-conf medium">' + L("conseillé", "suggested") + "</span>" : "") +
+      return '<div class="c5x-pgm' + (k === rec ? " rec" : "") + '"><div><b>' + esc(P.name) + "</b>" + (k === rec ? ' <span class="c5x-conf medium">' + L("conseillé", "suggested") + "</span>" : "") +
         '<p class="muted c5x-small">' + P.steps.map(function (st) { return st.type === "eval" ? L("bilan", "review") : C5Coach.GOAL_NAME[st.type].toLowerCase(); }).join(" → ") + "</p></div>" +
         '<button data-prog="' + k + '">' + L("Commencer", "Start") + "</button></div>";
     }).join("") + '<p class="muted c5x-small">' + L("4 séances sur la piste et le drone choisis en haut. Chaque cible est recalculée sur tes derniers tours au début de la séance.", "4 sessions on the track and drone chosen above. Each target is recalculated from your latest laps when the session starts.") + "</p></div>";
@@ -1624,7 +1784,7 @@
         "<div><span>" + L("Tours", "Laps") + "</span><b>" + an.cur.laps.length + "</b></div>" +
         "<div><span>" + L("Tours valides", "Valid laps") + "</span><b>" + an.cur.valid.length + "</b></div></div>" +
         (rm ? '<p class="muted c5x-small">' + L("Écarts par rapport à tes ", "Differences vs your ") + an.ref.length + L(" sessions précédentes comparables (même piste, même drone).", " previous comparable sessions (same track, same drone).") + "</p>" : "") +
-        (an.cur.laps.length !== an.cur.valid.length ? '<p class="muted c5x-small">' + L("Tours écartés de l'analyse : ", "Laps left out of the analysis: ") + an.cur.flags.map(function (f, i) { return f ? (i + 1) + " (" + (f === "radio" ? L("réception", "reception") : L("atypique", "atypical")) + ")" : null; }).filter(Boolean).join(", ") + ".</p>" : "") +
+        (an.cur.laps.length !== an.cur.valid.length ? '<p class="muted c5x-small">' + L("Tours écartés de l'analyse : ", "Laps left out of the analysis: ") + an.cur.flags.map(function (f, i) { return f ? (i + 1) + " (" + (f === "radio" ? L("réception", "reception") : f === "start" ? L("départ", "start") : L("atypique", "atypical")) + ")" : null; }).filter(Boolean).join(", ") + ".</p>" : "") +
         '<h3 class="c5x-h3">' + L("Ce que montrent les données", "What the data shows") + "</h3>" +
         an.findings.map(function (f) { return '<div class="c5x-sw' + (f.k === "radioCaveat" ? " warn" : "") + '"><span>' + esc(C5Coach.findingText(f)) + "</span>" + confChip(f.conf) + "</div>"; }).join("") +
         (r.goals.length ? '<h3 class="c5x-h3">' + L("Objectifs", "Goals") + "</h3>" + r.goals.filter(function (g, i, all) { return all.findIndex(function (o) { return o.type === g.type && o.text === g.text; }) === i; }).map(function (g) {
@@ -1680,7 +1840,7 @@
     if (C5Data.liveLapCount(recov)) {
       var ih = C5Data.liveToHistory(recov, "interrupted");
       var h = addSession(history(), ih);
-      saveHistory(h);
+      if (!saveHistory(h)) return;   // pas écrite : la proposition reste affichée
       coachOnSession(ih);
     }
     liveClear(); recov = null; closeRecovery(); renderRecord();
@@ -1695,8 +1855,8 @@
     var can = C5Data.canResume(recov, con), canIfCon = C5Data.canResume(recov, true);
     var n = C5Data.liveLapCount(recov);
     var dt = new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(recov.startedAt || recov.savedAt));
-    var who = recov.pilots.map(function (p) { return esc(p.name) + " : " + p.laps.length + " " + L(p.laps.length > 1 ? "tours" : "tour", p.laps.length === 1 ? "lap" : "laps") +
-      (p.laps.length ? " · " + L("meilleur ", "best ") + fmt(Math.min.apply(null, p.laps)) : ""); }).join("<br>");
+    var who = recov.pilots.map(function (p) { var rl = C5Data.recLaps(recov.mode, p); return esc(p.name) + " : " + p.laps.length + " " + L(p.laps.length > 1 ? "tours" : "tour", p.laps.length === 1 ? "lap" : "laps") +
+      (rl.length ? " · " + L("meilleur ", "best ") + fmt(Math.min.apply(null, rl)) : ""); }).join("<br>");
     o.innerHTML = '<div class="c5x-recov-in" role="dialog" aria-modal="true" aria-labelledby="c5xRecovT">' +
       '<h2 id="c5xRecovT">' + L("Session interrompue", "Interrupted session") + "</h2>" +
       '<p class="muted" style="margin:0 0 10px">' + L("L'appli a été fermée pendant une session (", "The app was closed during a session (") + esc(dt) + ", " + esc(modeLabel(recov)) +
@@ -1746,7 +1906,8 @@
     var mine = history().map(function (s) {
       if (tr && s.track !== tr) return null;
       var p = s.pilots.filter(function (q) { return (pid && q.pid ? q.pid === pid : q.name === pname) && q.laps.length && (!did || q.drone === did); })[0];
-      return p ? { t: s.date, best: Math.min.apply(null, p.laps), n: p.laps.length } : null;
+      var rl = p && window.C5Data ? C5Data.recLaps(s.mode, p) : p ? p.laps : [];
+      return rl.length ? { t: s.date, best: Math.min.apply(null, rl), n: rl.length } : null;
     }).filter(Boolean);
     if (!mine.length) {
       box.innerHTML = '<div class="c5x-rec"><div class="lbl">Record perso · ' + esc(name) + '</div><div class="big">–</div>' +
@@ -1792,7 +1953,7 @@
     return s.toFixed(dec);
   }
   // ---- Boîtier 2 cartes : la C5 relaie l'OSD vers une XIAO ESP32-S3 (pont ESP-NOW) -----------
-  // Le téléphone envoie à la C5 (USB) des lignes « bp <hex> » ; la C5 (C5MK 1.3.0-bp3) écrit
+  // Le téléphone envoie à la C5 (USB) des lignes « bp <hex> » ; la C5 (C5MK 1.3.1 et plus) écrit
   // ces octets sur son UART de lien ; la XIAO (pont elrs-espnow-bridge) les émet en ESP-NOW
   // vers le backpack ELRS des lunettes HDZero, en se faisant passer pour l'UID de la bind phrase.
   function L(fr, en) { return window.C5LANG === "en" ? en : fr; }
@@ -1901,7 +2062,7 @@
         var n = p.laps.length;
         if (!osd.wasRunning) { osd.wasRunning = true; osd.lastN = n; osd.hold = null; osd.summaryUntil = 0; }
         if (n > osd.lastN) {
-          var lap = p.laps[n - 1], prev = n > 1 ? Math.min.apply(null, p.laps.slice(0, -1)) : null;
+          var lap = p.laps[n - 1], before = p.laps.slice(p.goLap ? 1 : 0, -1), prev = before.length ? Math.min.apply(null, before) : null;
           var d = prev === null ? "" : "  " + (lap - prev > 0 ? "+" : "-") + Math.abs(lap - prev).toFixed(2);
           osd.hold = { until: now + 3000, text: W.lap + " " + n + "  " + oT(lap, 2) + d };
           osd.lastN = n;
@@ -1914,7 +2075,8 @@
       } else if (osd.wasRunning) {
         osd.wasRunning = false;
         if (p && p.laps.length) {
-          osd.summary = W.end + "  " + p.laps.length + " " + W.laps + "  " + W.best + " " + oT(Math.min.apply(null, p.laps), 2);
+          var rl = p.goLap ? p.laps.slice(1) : p.laps;
+          osd.summary = W.end + "  " + p.laps.length + " " + W.laps + (rl.length ? "  " + W.best + " " + oT(Math.min.apply(null, rl), 2) : "");
           osd.summaryUntil = now + 6000;
         }
       }
@@ -1937,7 +2099,7 @@
     var uid = bx.uid ? Array.from(bx.uid).map(function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join(":") : "-";
     return head + ({
       unknown: L("vérification du relais de la C5…", "checking the C5 relay…"),
-      old: L("la C5 n'a pas le firmware 1.3.0-bp3 (commande bp inconnue) : voir la notice", "the C5 lacks firmware 1.3.0-bp3 (unknown command bp): see the guide"),
+      old: L("firmware de la C5 trop ancien (commande bp inconnue) : 1.3.1 ou plus récent, voir la notice", "the C5's firmware is too old (unknown command bp): 1.3.1 or newer, see the guide"),
       busy: L("C5 pilotée par un S3 FPVGate : relais indisponible", "C5 driven by an FPVGate S3: relay unavailable"),
       ready: L("relais C5 prêt · " + bx.relayed + " octets envoyés à la XIAO", "C5 relay ready · " + bx.relayed + " bytes sent to the XIAO"),
     }[bx.relay] || bx.relay) + L(" · UID lunettes ", " · goggles UID ") + uid;
@@ -2021,7 +2183,7 @@
       ])) +
       st(2, L("Firmwares (avant le câblage)", "Firmware (before wiring)"),
         li([
-          L("<b>C5</b> : FPVGate C5MK modifié <b>1.3.0-bp3</b> (dans l'appli : « FPVGate C5MK modifié · Waveshare C5-Zero »). Il ajoute la commande « bp » qui relaie l'OSD vers la XIAO.", "<b>C5</b>: modified FPVGate C5MK <b>1.3.0-bp3</b> (in the app: “Modified FPVGate C5MK · Waveshare C5-Zero”). It adds the “bp” command that passes the OSD on to the XIAO."),
+          L("<b>C5</b> : pour l'OSD seul, FPVGate C5MK <b>1.3.1</b> officiel ou plus récent (commande « bp » qui relaie l'OSD vers la XIAO). Pour le Bluetooth, le modifié <b>1.3.1-bp4</b> (dans l'appli : « FPVGate C5MK modifié (Bluetooth) · Waveshare C5-Zero »).", "<b>C5</b>: for the OSD alone, the official FPVGate C5MK <b>1.3.1</b> or newer (“bp” command that passes the OSD on to the XIAO). For Bluetooth, the modified <b>1.3.1-bp4</b> (in the app: “Modified FPVGate C5MK (Bluetooth) · Waveshare C5-Zero”)."),
           L("<b>XIAO S3</b> : pont OSD + Bluetooth (fichier <code>xiao-s3-pont-ble-complet.bin</code>).", "<b>XIAO S3</b>: OSD + Bluetooth bridge (file <code>xiao-s3-pont-ble-complet.bin</code>)."),
           L("Flasher chaque carte seule, depuis l'appli (Réglages › Matériel et firmware › <b>Mettre à jour un firmware</b>) ou depuis un ordinateur avec un flasheur web ESP, à l'adresse <b>0x0</b>. Pour la XIAO : débrancher la C5 du téléphone, puis brancher la XIAO seule. Si la carte n'est pas détectée : maintenir BOOT en branchant l'USB.", "Flash each board on its own, from the app (Settings › Hardware and firmware › <b>Update a firmware</b>) or from a computer with an ESP web flasher, at address <b>0x0</b>. For the XIAO: unplug the C5 from the phone, then plug in the XIAO alone. If the board isn't found, hold BOOT while plugging in USB."),
         ])) +
@@ -2053,7 +2215,7 @@
         L("« Tester l'OSD » : la LED orange de la XIAO clignote et « FPVGATE OSD OK » s'affiche dans les lunettes.", "“Test the OSD”: the XIAO's orange LED blinks and “FPVGATE OSD OK” shows in the goggles."),
       ]) + '<button id="c5xNtCheck" style="width:100%;margin-top:6px">' + L("Vérifier la C5 maintenant", "Check the C5 now") + '</button><p class="muted" id="c5xNtOut" style="margin-top:6px"></p>') +
       st(8, L("Dépannage", "Troubleshooting"), li([
-        L("« commande bp inconnue » : la C5 n'a pas le firmware 1.3.0-bp3.", "“unknown command bp”: the C5 lacks firmware 1.3.0-bp3."),
+        L("« commande bp inconnue » : le firmware de la C5 est antérieur à la 1.3.1.", "“unknown command bp”: the C5's firmware is older than 1.3.1."),
         L("La LED de la XIAO ne clignote pas : fil C5 5 → XIAO D7 absent ou inversé, masse non reliée, ou XIAO non flashée.", "The XIAO's LED doesn't blink: C5 5 → XIAO D7 wire missing or swapped, no ground, or XIAO not flashed."),
         L("La LED clignote mais rien dans les lunettes : bind phrase différente, backpack désactivé, ou ligne OSD hors écran (essaie 13).", "The LED blinks but nothing in the goggles: different bind phrase, backpack off, or OSD row off screen (try 13)."),
       ]) + p(L("Toujours bloqué ? ", "Still stuck? ") + '<a href="' + supportHref() + '">' + L("Contacte le support", "Contact support") + "</a> (" + SUPPORT_MAIL + ").")) +
@@ -2070,7 +2232,7 @@
         var con = hooks.c5Connected && hooks.c5Connected();
         out.textContent = !con ? L("Récepteur C5 non connecté.", "C5 receiver not connected.")
           : bx.relay === "ready" ? L("C5 OK : relais prêt (firmware modifié).", "C5 OK: relay ready (modified firmware).")
-          : bx.relay === "old" ? L("Cette C5 n'a pas le firmware 1.3.0-bp3 : à flasher (étape 2).", "This C5 lacks firmware 1.3.0-bp3: flash it (step 2).")
+          : bx.relay === "old" ? L("Le firmware de cette C5 est trop ancien : installe la 1.3.1 ou plus récente (étape 2).", "This C5's firmware is too old: install 1.3.1 or newer (step 2).")
           : bx.relay === "busy" ? L("C5 occupée par un S3 FPVGate.", "C5 busy with an FPVGate S3.")
           : L("Pas de réponse de la C5.", "No answer from the C5.");
       }, 900);
@@ -2120,7 +2282,7 @@
     return open.length > 0;
   }
 
-  // ---- Antenne de la C5-Zero (firmware modifié 1.3.0-bp3 : commande « ant int|ext », GPIO26) ---------
+  // ---- Antenne de la C5-Zero (FPVGate C5MK 1.3.1 et plus : commande « ant int|ext », GPIO26) ---------
   var ant = { state: "unknown", hooked: false, wasCon: false, asked: 0 };
   function antHook() {
     if (ant.hooked || !hooks.c5OnText) return;
@@ -2149,7 +2311,7 @@
     if (!el) return;
     var con = hooks.c5Connected && hooks.c5Connected();
     el.textContent = !con ? L("Récepteur non connecté : le choix sera envoyé à la prochaine connexion.", "Receiver not connected: the choice will be sent on the next connection.")
-      : ant.state === "old" ? L("Ce firmware ne gère pas le choix d'antenne (antenne intégrée). Flashe « FPVGate C5MK modifié » 1.3.0-bp3 dans « Mettre à jour un firmware ».", "This firmware can't switch antennas (built-in antenna). Flash “Modified FPVGate C5MK” 1.3.0-bp3 in “Update a firmware”.")
+      : ant.state === "old" ? L("Ce firmware ne gère pas le choix d'antenne (antenne intégrée). Installe FPVGate C5MK 1.3.1 ou plus récent dans « Mettre à jour un firmware ».", "This firmware can't switch antennas (built-in antenna). Install FPVGate C5MK 1.3.1 or newer in “Update a firmware”.")
       : ant.state === "ext" ? L("La C5 utilise l'antenne externe (prise IPEX).", "The C5 is using the external antenna (IPEX socket).")
       : ant.state === "int" ? L("La C5 utilise l'antenne intégrée.", "The C5 is using the built-in antenna.")
       : L("Lecture du réglage de la C5…", "Reading the C5's setting…");
@@ -2162,7 +2324,28 @@
     if (!con) rx.fw = null;
     if (con !== ant.wasCon) setTimeout(fwRefresh, 0);
     if (con !== ant.wasCon && prefsCat === "hw") setTimeout(rxRender, 1800);
-    if (con && !ant.wasCon) { ant.state = "unknown"; setTimeout(antAsk, 1500); rx.resp = false; rx.nofw = false; rx.asked2 = false; rx.conAt = Date.now(); }
+    if (con && !ant.wasCon) { ant.state = "unknown"; setTimeout(antAsk, 1500); rx.resp = false; rx.nofw = false; rx.asked2 = false; rx.conAt = Date.now(); rx.fwTries = 0; rx.fwAskAt = 0; ant.tries = 0; }
+    // Choix d'antenne encore inconnu : la réponse à « ant » a pu se perdre : on redemande toutes les 3 s, 6 fois au plus.
+    if (con && ant.state === "unknown" && Date.now() - (rx.conAt || 0) > 2500 && Date.now() - (ant.asked || 0) > 3000 && (ant.tries || 0) < 6) {
+      ant.tries = (ant.tries || 0) + 1; antAsk();
+    }
+    // Version du firmware encore inconnue : la réponse à « status » a pu se perdre (Bluetooth chargé, file de la C5 pleine
+    // au moment de la connexion) : on redemande toutes les 3 s, 6 fois au plus.
+    if (con && !rx.fw && Date.now() - (rx.conAt || 0) > 2500 && Date.now() - (rx.fwAskAt || 0) > 3000 && (rx.fwTries || 0) < 6) {
+      rx.fwAskAt = Date.now(); rx.fwTries = (rx.fwTries || 0) + 1;
+      var busy = false; try { busy = !!(hooks.isRunning && hooks.isRunning()); } catch (e) {}
+      if (rx.fwTries >= 3 && linkKind() === "ble" && !busy) {
+        // Réponse longue (≈ 1 Ko) : avec le flux de mesures la C5 n'a plus de place pour l'envoyer par le fil et la jette.
+        // Hors séance, on suspend le balayage une seconde le temps de la recevoir, puis on le relance (mêmes commandes que la page).
+        try {
+          hooks.c5Send("scan off");
+          setTimeout(function () { try { hooks.c5Send("status"); } catch (e) {} }, 350);
+          setTimeout(function () { try { hooks.c5Send("scan on"); } catch (e) {} }, 1500);
+        } catch (e) {}
+      } else {
+        try { hooks.c5Send && hooks.c5Send("status"); } catch (e) {}
+      }
+    }
     fwWatch(con);
     if (!con) ant.state = "unknown";
     ant.wasCon = con;
@@ -2235,19 +2418,45 @@
   // ---- Connexion au récepteur : câble USB ou boîtier 2 cartes en Bluetooth (1.1) ----------------
   // Le natif route les mêmes appels (requestDevice, open, read, write) vers l'USB ou le Bluetooth :
   // la page du chrono ne voit pas la différence. Le pont XIAO répond lui-même aux lignes « ! ».
-  var lk = { info: null, asked: 0, hooked: false, wasCon: false, probing: false, msg: null };
+  var lk = { info: null, asked: 0, hooked: false, wasCon: false, probing: false, msg: null, ble: null, bleAt: 0 };
   function linkKind() {
     try { if (N && N.getTransport) return N.getTransport() === "ble" ? "ble" : "usb"; } catch (e) {}
     return prefs.link === "ble" ? "ble" : "usb";
   }
   function linkBox() { try { return N && N.bleBox ? JSON.parse(N.bleBox()) : null; } catch (e) { return null; } }
+  // État du lien Bluetooth envoyé par le natif à chaque changement (1.0 RC), relu sinon à la demande.
+  function bleSt() {
+    if (lk.ble && Date.now() - lk.bleAt < 1500) return lk.ble;
+    try { if (N && N.bleState) { lk.ble = JSON.parse(N.bleState()); lk.bleAt = Date.now(); } } catch (e) {}
+    return lk.ble;
+  }
+  window.__c5bleState = function (j) {
+    try { lk.ble = JSON.parse(j); lk.bleAt = Date.now(); } catch (e) { return; }
+    try { if (typeof homeRxRender === "function") homeRxRender(); if (linkPage()) linkRender(); } catch (e) {}
+  };
   // 1.1.1 : le mode Bluetooth n'est accepté que si la carte XIAO ESP32-S3 du boîtier répond (courte
   // recherche Bluetooth, ~5 s). Sinon la connexion reste en USB et la raison est affichée.
+  // Autorisation refusée (AN-31) : dire où la redonner. Après deux refus, Android n'affiche plus sa demande.
+  function permMsg(kind) {
+    return kind === "location"
+      ? L("Autorisation refusée : sur cette version d'Android, chercher le boîtier en Bluetooth demande l'autorisation « Position » (ta position n'est ni lue ni envoyée). Ouvre les réglages de l'appli › Autorisations › Position › Autoriser, puis reviens et appuie sur « Connecter ».",
+          "Permission refused: on this Android version, looking for the box over Bluetooth needs the “Location” permission (your location is neither read nor sent). Open the app's settings › Permissions › Location › Allow, then come back and tap “Connect”.")
+      : L("Autorisation Bluetooth refusée. Ouvre les réglages de l'appli › Autorisations › Appareils à proximité › Autoriser, puis reviens et appuie sur « Connecter ».",
+          "Bluetooth permission refused. Open the app's settings › Permissions › Nearby devices › Allow, then come back and tap “Connect”.");
+  }
+  window.__c5blePerm = function (kind) { lk.perm = kind || "nearby"; lk.msg = permMsg(lk.perm); linkRefresh(); };
+  function permBack() {   // retour des réglages Android : le message disparaît si l'autorisation est donnée
+    if (!lk.perm) return;
+    try { if (N && N.bleBox && JSON.parse(N.bleBox()).perms) { lk.perm = null; lk.msg = null; linkRefresh(); } } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) permBack(); });
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-appset]") && N && N.openAppSettings) N.openAppSettings(); });
   function linkProbeMsg(r) {
-    if (r && r.why === "error") return L("Mode Bluetooth impossible : " + (r.msg || "Bluetooth indisponible") + ". La carte XIAO ESP32-S3 ne peut pas être recherchée. La connexion reste en câble USB.",
-      "Bluetooth mode unavailable: " + (r.msg || "Bluetooth unavailable") + ". The XIAO ESP32-S3 board can't be searched for. The connection stays on the USB cable.");
-    return L("Mode Bluetooth impossible : la carte XIAO ESP32-S3 n'est pas disponible. Allume le boîtier 2 cartes (batterie), garde-le près du téléphone et vérifie que la XIAO a le firmware « Pont XIAO S3 (OSD + Bluetooth) ». La connexion reste en câble USB.",
-      "Bluetooth mode unavailable: the XIAO ESP32-S3 board isn't available. Switch on the 2-board box (battery), keep it near the phone and check that the XIAO has the “XIAO S3 bridge (OSD + Bluetooth)” firmware. The connection stays on the USB cable.");
+    if (r && r.perm) { lk.perm = r.perm; return permMsg(r.perm); }
+    if (r && r.why === "error") return L("Mode Bluetooth impossible : " + (r.msg || "Bluetooth indisponible") + ". La carte XIAO ESP32-S3 ne peut pas être recherchée. Le mode Bluetooth reste sélectionné, sans boîtier connecté.",
+      "Bluetooth mode unavailable: " + (r.msg || "Bluetooth unavailable") + ". The XIAO ESP32-S3 board can't be searched for. Bluetooth mode stays selected, with no box connected.");
+    return L("Mode Bluetooth impossible : la carte XIAO ESP32-S3 n'est pas disponible. Allume le boîtier 2 cartes (batterie), garde-le près du téléphone et vérifie que la XIAO a le firmware « Pont XIAO S3 (OSD + Bluetooth) ». Le mode Bluetooth reste sélectionné, sans boîtier connecté.",
+      "Bluetooth mode unavailable: the XIAO ESP32-S3 board isn't available. Switch on the 2-board box (battery), keep it near the phone and check that the XIAO has the “XIAO S3 bridge (OSD + Bluetooth)” firmware. Bluetooth mode stays selected, with no box connected.");
   }
   function linkRefresh() {
     linkConnectUi();
@@ -2255,28 +2464,33 @@
     if (sg) [].forEach.call(sg.children, function (x) { x.classList.toggle("on", x.dataset.v === linkKind()); });
     linkRender();
   }
+  // Le choix du mode (USB / Bluetooth) et l'état réel de la connexion sont deux choses distinctes : le mode est
+  // sélectionné et gardé tout de suite, même sans boîtier. La recherche qui suit (autorisation Bluetooth comprise)
+  // ne fait que vérifier si un boîtier répond ; si non, le message « Mode Bluetooth impossible » s'affiche,
+  // le mode reste sélectionné et rien n'est connecté (les contrôles de connexion restent là).
   function setLink(v) {
     v = v === "ble" ? "ble" : "usb";
+    if (lk.probing && v === "usb" && lk.cancel) lk.cancel();   // retour en USB pendant la recherche : on l'abandonne
     if (v === linkKind() || lk.probing) return;
-    lk.msg = null;
+    lk.msg = null; lk.perm = null;
+    applyLink(v);
     if (v === "ble" && N && N.bleProbe) {
       lk.probing = true;
       var done = false, guard = null;
+      var stop = function () { done = true; lk.probing = false; lk.cancel = null; clearTimeout(guard); window.__c5bleProbe = null; };
       var finish = function (r) {
         if (done) return;
-        done = true; lk.probing = false; clearTimeout(guard);
-        window.__c5bleProbe = null;
-        if (r && r.ok) applyLink("ble");
-        else lk.msg = linkProbeMsg(r);
+        stop();
+        if (!(r && r.ok)) lk.msg = linkProbeMsg(r);
         linkRefresh();
       };
+      lk.cancel = function () { stop(); lk.msg = null; };
       window.__c5bleProbe = function (j) { var r = null; try { r = JSON.parse(j); } catch (e) {} finish(r); };
       guard = setTimeout(function () { finish({ ok: false, why: "none" }); }, 60000);   // (autorisation Bluetooth laissée sans réponse)
       linkRefresh();
       try { N.bleProbe(); } catch (e) { finish({ ok: false, why: "error", msg: String(e && e.message || e) }); }
-      return;
     }
-    applyLink(v);
+    linkRefresh();
   }
   function applyLink(v) {
     var con = !!(hooks.c5Connected && hooks.c5Connected());
@@ -2285,11 +2499,12 @@
     prefs.link = v; savePrefs();
     lk.info = null;
     linkConnectUi();
-    toast(v === "ble" ? L("Connexion : Bluetooth (boîtier 2 cartes)", "Connection: Bluetooth (2-board box)") : L("Connexion : câble USB", "Connection: USB cable"), 2200);
+    toast(v === "ble" ? L("Mode Bluetooth sélectionné (boîtier 2 cartes)", "Bluetooth mode selected (2-board box)") : L("Mode câble USB sélectionné", "USB cable mode selected"), 2200);
   }
   function linkStateHtml() {   // recherche en cours ou refus du mode Bluetooth
     if (lk.probing) return '<p class="c5x-linkprobe" style="margin:8px 0 0;color:var(--soft)">' + L("Recherche de la carte XIAO ESP32-S3 du boîtier…", "Looking for the box's XIAO ESP32-S3 board…") + "</p>";
-    if (lk.msg) return '<div class="notice err c5x-linkmsg" style="margin-top:8px">' + esc(lk.msg) + "</div>";
+    if (lk.msg) return '<div class="notice err c5x-linkmsg" style="margin-top:8px">' + esc(lk.msg) +
+      (lk.perm && N && N.openAppSettings ? '<button data-appset style="width:100%;margin-top:10px">' + L("Ouvrir les réglages de l'appli", "Open the app's settings") + "</button>" : "") + "</div>";
     return "";
   }
   function linkHook() {
@@ -2299,8 +2514,44 @@
       var m = /bridge ble (\d+) rate (\S+) mtu (\d+) in (\d+) out (\d+) drops (\d+)/.exec(s);
       if (!m) return;
       lk.info = { v: +m[1], rate: m[2], mtu: +m[3], recIn: +m[4], recOut: +m[5], drops: +m[6], at: Date.now() };
-      if (prefsCat === "hw") linkRender();
+      var t = /txp (-?\d+)( auto)?(?: rssi (-?\d+))?/.exec(s), n = /nerr (\d+)/.exec(s);
+      if (t) { lk.info.txp = +t[1]; lk.info.txpAuto = !!t[2]; lk.info.rssi = t[3] !== undefined ? +t[3] : null; }
+      if (n) lk.info.nerr = +n[1];
+      var w = /wifi (\d)/.exec(s); if (w) lk.info.wifi = +w[1];
+      var bg = /budget (\d+)/.exec(s); if (bg) lk.info.budget = +bg[1];
+      lk.info.level = hooks.c5Level ? hooks.c5Level() : null;
+      try { qualityUpdate(lk.info); } catch (e) {}
+      if (linkPage()) linkRender();
     });
+  }
+  // ── Qualité de la liaison Bluetooth (voyant de l'en-tête) ─────────────────────────────────────────
+  // Signal du téléphone vu par le boîtier (dBm) ; on retire des niveaux si, depuis la dernière mesure (≈ 6 s), des envois
+  // ont été perdus ou refaits, des notifications ont échoué, des mesures abandonnées ou si le débit est saturé.
+  var QNAME = [["mauvaise", "poor"], ["faible", "weak"], ["moyenne", "fair"], ["bonne", "good"], ["excellente", "excellent"]];
+  function qualityUpdate(i) {
+    var b = bleSt() || {}, p = lk.qPrev, why = [], lvl = null;
+    var r = i.rssi;
+    if (r !== null && r !== undefined && r < 0) lvl = r >= -60 ? 4 : r >= -70 ? 3 : r >= -80 ? 2 : r >= -90 ? 1 : 0;
+    var pen = 0;
+    if (p) {
+      var dt = (b.txFailed || 0) - p.txFailed, dr = (b.txRetried || 0) - p.txRetried, dn = (i.nerr || 0) - p.nerr, dd = (i.drops || 0) - p.drops;
+      if (dt > 0) { pen += 2; why.push(L("envois perdus", "lost sends")); }
+      else if (dr > 0 || dn > 0) { pen += 1; why.push(L("retransmissions", "retransmissions")); }
+      if (dd > 0) { pen += 1; why.push(L("mesures abandonnées", "readings dropped")); }
+    }
+    if (i.budget !== undefined && i.budget < 8000) { pen += 1; why.push(L("débit saturé", "link saturated")); }
+    lk.qPrev = { txFailed: b.txFailed || 0, txRetried: b.txRetried || 0, nerr: i.nerr || 0, drops: i.drops || 0 };
+    if (lvl !== null) lvl = Math.max(0, lvl - pen);
+    else if (pen) lvl = Math.max(0, 3 - pen);
+    var name = lvl === null ? L("mesure en cours…", "measuring…") : QNAME[lvl][window.C5LANG === "en" ? 1 : 0];
+    lk.q = { lvl: lvl, at: Date.now(), rssi: r, text: L("Liaison Bluetooth : ", "Bluetooth link: ") + name + (r !== null && r !== undefined && r < 0 ? " · " + r + " dBm" : "") + (why.length ? " · " + why.join(", ") : "") };
+  }
+  function linkQuality() {   // null hors Bluetooth ; lvl 0 (mauvaise) à 4 (excellente), null = pas encore mesuré
+    if (linkKind() !== "ble") return null;
+    var b = bleSt() || {};
+    if (/^(reconnecting|btoff|lost|error|connecting|scan)$/.test(b.state || "")) return { lvl: 0, text: L("Liaison Bluetooth : ", "Bluetooth link: ") + bleStateWord(b) };
+    if (!lk.q || Date.now() - lk.q.at > 25000) return { lvl: null, text: L("Liaison Bluetooth : mesure en cours…", "Bluetooth link: measuring…") };
+    return lk.q;
   }
   function linkAsk() {
     linkHook();
@@ -2309,27 +2560,96 @@
   function linkSectionHtml() {
     return seg("c5xLink", { usb: L("Câble USB", "USB cable"), ble: "Bluetooth" }, linkKind()) + '<div id="c5xLinkInfo"></div>';
   }
+  function bleStateWord(b) {
+    var k = b && b.state || "idle";
+    return k === "scan" ? L("recherche…", "searching…") : k === "connecting" ? L("connexion…", "connecting…")
+      : k === "reconnecting" ? L("reconnexion (essai ", "reconnecting (attempt ") + (b.attempt || 1) + ")"
+      : k === "btoff" ? L("Bluetooth du téléphone désactivé", "phone Bluetooth off") : k === "lost" ? L("boîtier introuvable", "box not found")
+      : k === "error" ? L("erreur", "error") + (b.msg ? " : " + esc(b.msg) : "") : L("non connecté", "not connected");
+  }
+  function bleDiagRow(b) {
+    if (!b) return "";
+    var bits = [];
+    if (b.mtu) bits.push("MTU " + b.mtu);
+    if (b.reconnects) bits.push(b.reconnects + L(" reconnexion", " reconnection") + (b.reconnects > 1 ? "s" : ""));
+    if (b.txRetried) bits.push(b.txRetried + L(" envoi(s) répété(s)", " send(s) retried"));
+    if (b.txFailed) bits.push(b.txFailed + L(" envoi(s) perdu(s)", " send(s) lost"));
+    return '<div class="c5x-kv"><span>' + L("Diagnostic", "Diagnostic") + "</span><b" + (b.txFailed ? ' class="warn"' : "") + ">" + bits.join(" · ") + "</b></div>";
+  }
+  // Test de puissance Bluetooth (pont v8) : forcer la puissance d'émission de la XIAO pour
+  // mesurer sa gêne sur la C5 et la marge de la liaison. Ne touche ni la mesure ni la détection.
+  function txpTestHtml(i) {
+    var cur = i.txpAuto ? "auto" : (i.txp > 0 ? "+" : "") + i.txp;
+    var opts = { auto: "Auto", "+9": "+9", "-3": "−3", "-12": "−12", "-21": "−21" };   // (« +9 » : garde l'ordre d'affichage)
+    var sel = lk.txpWant && opts[lk.txpWant] ? lk.txpWant : (opts[cur] ? cur : "auto");
+    var dbm = function (v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) + " dBm"; };
+    return '<div style="margin-top:12px"><div class="c5x-kv" style="margin-bottom:6px"><span>' + L("Puissance Bluetooth (test)", "Bluetooth power (test)") + "</span><b>" +
+      dbm(i.txp) + (i.txpAuto ? L(" · auto", " · auto") : L(" · fixée", " · fixed")) + "</b></div>" +
+      seg("c5xTxp", opts, sel) +
+      '<div class="c5x-kvs" style="margin-top:8px">' +
+      '<div class="c5x-kv"><span>' + L("Signal du téléphone reçu", "Phone signal received") + "</span><b>" + (i.rssi !== null && i.rssi !== undefined ? dbm(i.rssi) : "–") + "</b></div>" +
+      '<div class="c5x-kv"><span>' + L("Niveau C5 (pilote 1, moyenne)", "C5 level (pilot 1, average)") + "</span><b>" + (Number.isFinite(i.level) ? i.level.toFixed(1) + " dB" : "–") + "</b></div>" +
+      '<div class="c5x-kv"><span>' + L("Wi-Fi OSD de la XIAO", "XIAO OSD Wi-Fi") + "</span><b>" + (i.wifi === undefined ? "–" : i.wifi ? L("allumé", "on") : L("coupé", "off")) + "</b></div>" +
+      '<div class="c5x-kv"><span>' + L("Erreurs d'envoi / perdues", "Send errors / lost") + "</span><b" + (i.nerr || i.drops ? ' class="warn"' : "") + ">" + (i.nerr || 0) + " / " + (i.drops || 0) + "</b></div>" +
+      "</div>" +
+      '<button class="ghost" id="c5xWifiTest" style="width:100%;margin-top:8px">' + (lk.wifiTest ? L("Arrêter le test Wi-Fi OSD", "Stop the OSD Wi-Fi test") : L("Allumer le Wi-Fi OSD (test, sans session)", "Turn on the OSD Wi-Fi (test, no session)")) + "</button>" +
+      (lk.wifiTest && !bx.uid ? '<div class="notice err" style="margin-top:8px">' + L("Saisis une bind phrase dans Réglages › OSD (n'importe quel mot pour ce test).", "Enter a bind phrase in Settings › OSD (any word for this test).") + "</div>" : "") +
+      muted(L("Wi-Fi OSD : le bouton fait envoyer « FPVGATE OSD OK » aux lunettes chaque seconde, ce qui garde le Wi-Fi de la XIAO allumé. Compare le niveau de la C5 allumé puis arrêté (attends 30 s après l'arrêt).",
+        "OSD Wi-Fi: the button sends “FPVGATE OSD OK” to the goggles every second, which keeps the XIAO's Wi-Fi on. Compare the C5 level on, then stopped (wait 30 s after stopping)."), 6) +
+      muted(L("Pour le test : drone éteint, compare le niveau de la C5 à +9 puis à −21 (attends 20 s à chaque fois). Ensuite, téléphone à sa place habituelle, descends palier par palier et garde le plus bas où les erreurs restent à 0. Repasse sur Auto à la fin : un redémarrage du boîtier y revient aussi.",
+        "For the test: drone off, compare the C5 level at +9 then at −21 (wait 20 s each time). Then, phone in its usual spot, step down and keep the lowest level where errors stay at 0. Go back to Auto at the end: restarting the box also does."), 6) + "</div>";
+  }
+  // Test Wi-Fi OSD : maintient le texte de test de l'OSD (comme « Tester l'OSD », renouvelé),
+  // donc le Wi-Fi de la XIAO, sans session. Rien d'envoyé si l'OSD n'a pas de bind phrase.
+  function wifiTestTick() {
+    if (!lk.wifiTest) return;
+    if (!(hooks.c5Connected && hooks.c5Connected())) { lk.wifiTest = false; return; }
+    if (!prefs.osdOn) { prefs.osdOn = true; savePrefs(); osdConfigure(); }
+    osd.testUntil = Date.now() + 2500;
+  }
+  setInterval(wifiTestTick, 1000);
   function linkRender() {
-    var el = $("c5xLinkInfo"); if (!el) return;
-    var ble = linkKind() === "ble", con = !!(hooks.c5Connected && hooks.c5Connected()), h = "";
+    var el = $("c5xLinkInfo"), dg = $("c5xLinkDiag"); if (!el && !dg) return;
+    var ble = linkKind() === "ble", con = !!(hooks.c5Connected && hooks.c5Connected()), h = "", d = "";
     if (!ble) {
-      h = linkStateHtml() + muted(L("La C5 est branchée au téléphone avec un câble ou un adaptateur USB-C OTG.", "The C5 is plugged into the phone with a USB-C OTG cable or adapter."), 8);
+      h = linkStateHtml() + '<div class="c5x-kvs" style="margin-top:8px"><div class="c5x-kv"><span>' + L("État", "Status") + "</span><b" + (con ? ' class="ok"' : "") + ">" +
+        (con ? L("C5 connectée en USB", "C5 connected over USB") : L("non connecté", "not connected")) + "</b></div></div>" +
+        muted(L("La C5 est branchée au téléphone avec un câble ou un adaptateur USB-C OTG.", "The C5 is plugged into the phone with a USB-C OTG cable or adapter."), 8);
+      d = (con && hooks.c5LevelBle ? '<div class="c5x-kvs" style="margin-top:8px"><div class="c5x-kv"><span>' + L("Niveau C5 (pilote 1, comme en Bluetooth)", "C5 level (pilot 1, as over Bluetooth)") + "</span><b>" +
+          (Number.isFinite(lk.usbLevel) ? lk.usbLevel.toFixed(1) + " dB" : "–") + "</b></div></div>" +
+          muted(L("Calculé comme le fait le boîtier Bluetooth (plus forte mesure par groupe), pour comparer avec le niveau affiché en Bluetooth au même endroit, drone éteint.",
+            "Computed the way the Bluetooth box does (strongest reading per group), to compare with the level shown over Bluetooth in the same spot, drone off."), 6) : "");
     } else {
       var box = linkBox(), i = lk.info;
-      h = '<div class="c5x-kvs" style="margin-top:8px">' +
+      h = linkStateHtml() + '<div class="c5x-kvs" style="margin-top:8px">' +
         '<div class="c5x-kv"><span>' + L("Boîtier", "Box") + "</span><b>" + (box && box.addr ? esc(box.name || box.addr) : L("aucun (choisis-le avec « Connecter »)", "none (pick it with “Connect”)")) + "</b></div>" +
-        '<div class="c5x-kv"><span>' + L("État", "Status") + "</span><b" + (con ? ' class="ok"' : "") + ">" + (con ? L("connecté", "connected") : L("non connecté", "not connected")) + "</b></div>" +
+        '<div class="c5x-kv"><span>' + L("État", "Status") + "</span><b" + (con ? ' class="ok"' : "") + ">" + (con ? L("connecté", "connected") : bleStateWord(bleSt())) + "</b></div>" +
+        (con && i ? '<div class="c5x-kv"><span>' + L("Firmware XIAO", "XIAO firmware") + "</span><b>" + L("pont Bluetooth v", "Bluetooth bridge v") + i.v + "</b></div>" : "") +
+        "</div>" +
+        muted(L("Boîtier 2 cartes alimenté par une batterie : la XIAO ESP32-S3 relie la C5 au téléphone en Bluetooth et envoie l'OSD aux lunettes. Il faut les firmwares « FPVGate C5MK modifié (Bluetooth) » 1.3.1-bp4 sur la C5 et « Pont XIAO S3 (OSD + Bluetooth) » sur la XIAO, et le 4e fil (XIAO D6 → C5 4).",
+          "2-board box on a power bank: the XIAO ESP32-S3 links the C5 to the phone over Bluetooth and sends the OSD to the goggles. It needs the “Modified FPVGate C5MK (Bluetooth)” 1.3.1-bp4 firmware on the C5, “XIAO S3 bridge (OSD + Bluetooth)” on the XIAO, and the 4th wire (XIAO D6 → C5 4)."), 8) +
+        muted(L("Les mesures sont horodatées par la C5 : le délai du Bluetooth ne décale pas les temps. Pour ménager la liaison, le boîtier regroupe les mesures (jusqu'à 500 par seconde, selon ce que le Bluetooth fait passer) en gardant chaque pic de passage avec son heure exacte. La mise à jour du firmware de la C5 et du pont se fait en USB ou en Bluetooth (Réglages › Mettre à jour un firmware).",
+          "Readings are timestamped by the C5: the Bluetooth delay doesn't shift the times. To spare the link, the box groups the readings (up to 500 per second, depending on what Bluetooth can carry), keeping every pass peak with its exact time. The C5 and bridge firmware can be updated over USB or Bluetooth (Settings › Update a firmware)."), 6) +
+        (box && box.addr ? '<button class="ghost" id="c5xBleForget" style="width:100%;margin-top:10px">' + L("Oublier ce boîtier", "Forget this box") + "</button>" : "");
+      d = '<div class="c5x-kvs" style="margin-top:8px">' + bleDiagRow(bleSt()) +
         (con && i ? '<div class="c5x-kv"><span>' + L("Mesures transmises", "Readings sent") + "</span><b>" +
           (i.recIn && i.recOut ? (i.recOut >= i.recIn ? L("toutes", "all") : L("1 sur ", "1 in ") + Math.round(i.recIn / i.recOut)) : "–") + " · " + (i.rate === "auto" ? L("débit auto", "auto rate") : i.rate === "all" ? L("toutes", "all") : i.rate + " Hz") +
           (i.drops ? " · " + i.drops + L(" perdues", " lost") : "") + "</b></div>" : "") +
-        "</div>" +
-        muted(L("Boîtier 2 cartes alimenté par une batterie : la XIAO ESP32-S3 relie la C5 au téléphone en Bluetooth et envoie l'OSD aux lunettes. Il faut les firmwares « FPVGate C5MK modifié 1.3.0-bp3 » sur la C5 et « Pont XIAO S3 (OSD + Bluetooth) » sur la XIAO, et le 4e fil (XIAO D6 → C5 4).",
-          "2-board box on a power bank: the XIAO ESP32-S3 links the C5 to the phone over Bluetooth and sends the OSD to the goggles. It needs the “Modified FPVGate C5MK 1.3.0-bp3” firmware on the C5, “XIAO S3 bridge (OSD + Bluetooth)” on the XIAO, and the 4th wire (XIAO D6 → C5 4)."), 8) +
-        muted(L("Les mesures sont horodatées par la C5 : le délai du Bluetooth ne décale pas les temps. Pour ménager la liaison, le boîtier envoie 100 à 200 mesures par seconde au lieu de 1000, en gardant chaque pic de passage (précision de quelques millisecondes). La mise à jour du firmware de la C5 se fait toujours en USB.",
-          "Readings are timestamped by the C5: the Bluetooth delay doesn't shift the times. To spare the link, the box sends 100 to 200 readings per second instead of 1000, keeping every pass peak (accurate to a few milliseconds). Updating the C5's firmware is still done over USB."), 6) +
-        (box && box.addr ? '<button class="ghost" id="c5xBleForget" style="width:100%;margin-top:10px">' + L("Oublier ce boîtier", "Forget this box") + "</button>" : "");
+        "</div>" + (con && i && i.txp !== undefined ? txpTestHtml(i) : "");
     }
-    el.innerHTML = h;
+    if (el) el.innerHTML = h;
+    if (dg) dg.innerHTML = '<div class="c5x-kvs"><div class="c5x-kv"><span>' + L("Liaison", "Link") + "</span><b>" + (ble ? "Bluetooth" : L("Câble USB", "USB cable")) + "</b></div></div>" +
+      (d || muted(ble ? L("Connecte le boîtier Bluetooth pour voir ses mesures.", "Connect the Bluetooth box to see its readings.") : L("Connecte le récepteur en USB pour voir le niveau de la C5.", "Connect the receiver over USB to see the C5 level."), 8));
+    var tp = $("c5xTxp");
+    if (tp) tp.onclick = function (e) {
+      var b = e.target.closest("button"); if (!b || !hooks.c5Send) return;
+      lk.txpWant = b.dataset.v;
+      hooks.c5Send(b.dataset.v === "auto" ? "!txp auto" : "!txp " + b.dataset.v);
+      setTimeout(linkAsk, 400);
+      Array.prototype.forEach.call(tp.children, function (x) { x.className = x === b ? "on" : ""; });
+    };
+    var wt = $("c5xWifiTest");
+    if (wt) wt.onclick = function () { lk.wifiTest = !lk.wifiTest; wifiTestTick(); setTimeout(linkAsk, 1500); linkRender(); };
     var f = $("c5xBleForget");
     if (f) f.onclick = function () {
       if (hooks.c5Connected && hooks.c5Connected() && hooks.c5Disconnect) hooks.c5Disconnect();
@@ -2338,9 +2658,15 @@
     };
   }
   // Écran « Connecter » : choix USB / Bluetooth sous le bouton.
+  function linkSteps() {
+    var u = $("c5xStepsUsb"), b = $("c5xStepsBle"), ble = linkKind() === "ble";
+    if (u) u.hidden = ble;
+    if (b) b.hidden = !ble;
+  }
   function linkConnectUi() {
     var btn = $("btnConnect"); if (!btn) return;
     var ble = linkKind() === "ble";
+    linkSteps();
     var host = $("c5xLinkPick");
     if (!host) {
       host = document.createElement("div"); host.id = "c5xLinkPick"; host.style.marginTop = "14px";
@@ -2353,10 +2679,14 @@
     $("c5xLinkC").onclick = function (e) { var b = e.target.closest("button"); if (b) setLink(b.dataset.v); };
   }
   setInterval(function () {   // à chaque connexion en Bluetooth : état du pont
+    permBack();
     var con = !!(hooks.c5Connected && hooks.c5Connected());
-    if (con && !lk.wasCon) setTimeout(linkAsk, 2500);
-    if (con && linkKind() === "ble" && prefsCat === "hw" && Date.now() - lk.asked > 5000) linkAsk();
-    if (con !== lk.wasCon && prefsCat === "hw") linkRender();
+    if (con && !lk.wasCon) { lk.txpWant = null; setTimeout(linkAsk, 2500); }   // (le pont redémarre en puissance auto)
+    if (con && linkKind() === "ble" && Date.now() - lk.asked > (linkPage() ? 5000 : 6000)) linkAsk();   // aussi hors de la page Matériel : voyant de qualité
+    if (con !== lk.wasCon && linkPage()) linkRender();
+    if (con && linkKind() !== "ble" && linkPage() && hooks.c5LevelBle && Date.now() - (lk.lvlAt || 0) > 5000) {
+      lk.lvlAt = Date.now(); lk.usbLevel = hooks.c5LevelBle(); linkRender();
+    }
     lk.wasCon = con;
   }, 1000);
 
@@ -2370,6 +2700,8 @@
   // calibration, graphique RSSI) sont DÉPLACÉS ici tels quels (mêmes id, mêmes événements) :
   // ils ne sont jamais recréés. Avant chaque rendu, ils sont « garés » dans #c5xPark.
   var prefsCat = null;   // null = page d'accueil des Réglages
+  var diagFrom = null;   // « Outils de diagnostic » ouvert depuis « Matériel et firmware » : le retour y ramène
+  function linkPage() { return prefsCat === "hw" || prefsCat === "diag"; }   // pages qui affichent l'état de la liaison
   var ICONS = {
     timing: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6M19 5l1.5-1.5"/>',
     pilots: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.6 3.3-5.5 6.5-5.5s5.8 1.9 6.5 5.5"/><path d="M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .8 3.2 2.5 3.6 5.2"/>',
@@ -2378,14 +2710,16 @@
     hw: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
     data: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v6.5c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V5.5"/><path d="M4.5 12v6.2c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V12"/>',
     about: '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/>',
+    diag: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
   };
   function catList() {
     return [
-      { id: "timing", t: L("Chronométrage", "Timing"), d: L("Sensibilité, calibration de la gate, seuils d'entrée et de sortie, temps de tour minimum.", "Sensitivity, gate calibration, entry and exit thresholds, minimum lap time.") },
-      { id: "pilots", t: L("Pilotes et drones", "Pilots and drones"), d: L("Noms, couleurs, canaux vidéo et drone de chaque pilote.", "Names, colours, video channels and each pilot's drone.") },
+      { id: "timing", t: L("Chronométrage", "Timing"), d: L("Sensibilité, calibration de la gate, seuils d'entrée et de sortie, analyse de la réception.", "Sensitivity, gate calibration, entry and exit thresholds, reception analysis.") },
+      { id: "pilots", t: L("Pilotes / Drones / Pistes", "Pilots / Drones / Tracks"), d: L("Noms, couleurs, canaux vidéo, drone de chaque pilote, fiches pilotes et pistes.", "Names, colours, video channels, each pilot's drone, pilot records and tracks.") },
       { id: "display", t: L("Affichage et voix", "Display and voice"), d: L("Thème, couleurs, langue, annonces vocales et options pendant la course.", "Theme, colours, language, voice announcements and race options.") },
       { id: "osd", t: L("OSD HDZero", "HDZero OSD"), d: L("Le chrono dans les lunettes : bind phrase, position, test et notice de montage.", "The timer in your goggles: bind phrase, position, test and assembly guide.") },
-      { id: "hw", t: L("Matériel et firmware", "Hardware and firmware"), d: L("Récepteur, antenne, diagnostic USB, mise à jour des firmwares et boîtiers à imprimer.", "Receiver, antenna, USB diagnostic, firmware updates and cases to print.") },
+      { id: "hw", t: L("Matériel et firmware", "Hardware and firmware"), d: L("Récepteur, antenne, mise à jour des firmwares et boîtiers à imprimer.", "Receiver, antenna, firmware updates and cases to print.") },
+      { id: "diag", t: L("Outils de diagnostic", "Diagnostic tools"), d: L("Diagnostic USB, liaison Bluetooth, tests de puissance et de Wi-Fi OSD, niveau de la C5.", "USB diagnostic, Bluetooth link, power and OSD Wi-Fi tests, C5 level.") },
       { id: "data", t: L("Sauvegarde et restauration", "Backup and restore"), d: L("Toutes tes données dans un fichier : pour les garder à l'abri ou les retrouver sur un autre téléphone.", "All your data in one file: to keep it safe or move it to another phone.") },
       { id: "about", t: L("À propos et support", "About and support"), d: L("Version, licences, liens, documentation et contact.", "Version, licences, links, documentation and contact.") },
     ];
@@ -2401,6 +2735,7 @@
     switch (id) {
       case "timing":
         if (!s) return "";
+        if ((s.fly || []).every(Boolean) && s.fly) return L("Gate calibrée en vol", "Gate calibrated in flight") + " · " + L("tour min ", "min lap ") + nb1(s.minLapS) + " s";
         return L("Sensibilité ", "Sensitivity ") + (window.C5LANG === "en" ? SENS_EN : SENS_FR)[s.sens] +
           (s.custom && s.sens !== "auto" ? L(" · seuils perso", " · custom thresholds") : "") + " · " + L("tour min ", "min lap ") + nb1(s.minLapS) + " s";
       case "pilots":
@@ -2422,7 +2757,7 @@
     }
     return "";
   }
-  function THEMES_L() { return window.C5LANG === "en" ? { competition: "Competition", neon: "Neon", oled: "OLED", osd: "OSD", soleil: "Sunlight", classique: "Classic" } : THEMES; }
+  function THEMES_L() { return window.C5LANG === "en" ? { competition: "Custom", neon: "Neon", oled: "OLED", osd: "OSD", soleil: "Sunlight", classique: "Classic" } : THEMES; }
   function appVersion() { try { return (N && N.appVersion && N.appVersion()) || ""; } catch (e) { return ""; } }
   // « 1.0-beta2 » s'affiche « 1.0 bêta 2 » (ou « 1.0 beta 2 » en anglais).
   function versionLabel() {
@@ -2430,7 +2765,11 @@
     if (window.C5Update && C5Update.parse(v)) return C5Update.label(v, window.C5LANG === "en");
     return v.replace(/-beta(\d*)$/i, function (m, n) { return L(" bêta", " beta") + (n && n !== "1" ? " " + n : ""); });
   }
-  function isBeta() { return /-beta\d*$/i.test(appVersion()); }
+  // Versions de test : bêta et Release Candidate (1.0 RC) ; elles reçoivent les versions de test suivantes.
+  // Animation d'ouverture (1.0 RC) : réglage gardé côté natif, lu avant le chargement de la page.
+  function introOn() { try { return N && N.introGet ? !!N.introGet() : false; } catch (e) { return false; } }
+  function isBeta() { return /-(beta|rc)\d*$/i.test(appVersion()); }
+  function isRc() { return /-rc\d*$/i.test(appVersion()); }
 
   // ---- mises à jour de l'appli (1.0 bêta 2) ----------------------------------------------------
   // L'appli native lit les releases GitHub du projet ; c5-update.js choisit la version à proposer.
@@ -2455,6 +2794,7 @@
   }
   function updateEvent(o) {
     if (!o) return;
+    if (o.t === "fwnotes") { fwNotesEvent(o); return; }
     if (o.t === "check") {
       prefs.updLast = Date.now(); savePrefs();
       if (!o.ok) { upd.state = "error"; upd.msg = o.msg || ""; if (upd.manual) toast(L("Vérification impossible (pas de connexion ?)", "Couldn't check (no connection?)"), 3000, "warn"); }
@@ -2493,7 +2833,7 @@
     if (st === "avail" || st === "downloading" || st === "ready" || st === "perm" || (st === "fail" && i)) {
       h += '<div class="c5x-updnew"><b>' + L("Nouvelle version : ", "New version: ") + esc(i ? updVer(i.version) : "") + "</b>" +
         (i && i.prerelease ? ' <span class="c5x-badge">' + L("bêta", "beta") + "</span>" : "") +
-        (i && i.notes ? '<p class="c5x-updnotes">' + esc(C5Update.plainNotes(i.notes, 700)) + "</p>" : "") + "</div>";
+        (i && i.notes ? '<p class="c5x-updnotes">' + esc(C5Update.plainNotes(i.notes, 700, window.C5LANG === "en" ? "en" : "fr")) + "</p>" : "") + "</div>";
       if (st === "downloading") {
         var pc = upd.total ? Math.round(100 * upd.done / upd.total) : 0;
         h += '<div class="c5x-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '"><i style="width:' + pc + '%"></i></div>' +
@@ -2662,8 +3002,8 @@
     switch (f.state) {
       case "ok": return L("Firmware ", "Firmware ") + f.cur + L(" · à jour ✓", " · up to date ✓");
       case "new": return L("Firmware ", "Firmware ") + f.cur + L(" · nouvelle version ", " · new version ") + f.latest + L(" disponible", " available");
-      case "mod": return L("Firmware modifié ", "Modified firmware ") + f.cur + L(" (OSD + antenne)", " (OSD + antenna)");
-      case "mod-new": return L("Firmware modifié ", "Modified firmware ") + f.cur + L(" · officiel ", " · official ") + f.latest + L(" disponible (sans OSD ni choix d'antenne)", " available (no OSD or antenna choice)");
+      case "mod": return L("Firmware modifié ", "Modified firmware ") + f.cur + L(" (Bluetooth)", " (Bluetooth)");
+      case "mod-new": return L("Firmware modifié ", "Modified firmware ") + f.cur + L(" · officiel ", " · official ") + f.latest + L(" disponible (sans le Bluetooth du boîtier)", " available (without the box's Bluetooth)");
       default: return L("Firmware ", "Firmware ") + f.cur;
     }
   }
@@ -2675,6 +3015,7 @@
       lt.hidden = !latest.v;
       lt.textContent = latest.v ? L("Dernière version officielle FPVGate C5MK : ", "Latest official FPVGate C5MK version: ") + latest.v.replace(/^v/, "") + (latest.offline ? L(" (liste hors ligne)", " (offline list)") : "") : "";
     }
+    if ($("c5xFwNew")) fwNewRender();
     var f = fwStatus(), pill = $("c5xPill"), b = $("c5xFwBadge");
     if (pill && !b) {
       b = document.createElement("button"); b.id = "c5xFwBadge"; b.className = "c5x-fwbadge";
@@ -2690,8 +3031,85 @@
   }
   function fwInit() {
     if (!window.C5Flash || !C5Flash.onIndex) return;
-    C5Flash.onIndex(function (idx, off) { latest.v = idx && idx.latest || null; latest.offline = !!off; fwRefresh(); });
+    C5Flash.onIndex(function (idx, off) { latest.v = idx && idx.latest || null; latest.offline = !!off; fwRefresh(); fwNewCheck(); });
     C5Flash.refreshIndex();
+  }
+
+  // ---- Nouveau firmware FPVGate C5MK publié par Louis Hitchcock (1.0 bêta 4) -------------------------
+  // Au démarrage, la liste officielle (fpvgate.xyz) donne la dernière version. Si elle est plus récente que
+  // la dernière déjà signalée, une fenêtre l'annonce une fois, avec les notes de Louis (GitHub, en anglais)
+  // et ce que ça change pour la C5 branchée. Base pour une appli déjà utilisée : 1.3.0 (connue à la 1.0
+  // bêta 3) ; première installation : rien à signaler, la version du jour devient la référence.
+  var fwn = { v: null, notes: null, asked: false, timer: 0 };
+  function fwVer(v) { return String(v || "").replace(/^v/, ""); }
+  function fwNewCheck() {
+    if (!latest.v || !window.C5Flash) return;
+    var v = fwVer(latest.v);
+    if (!prefs.fwSeen) { prefs.fwSeen = savedPrefs ? "1.3.0" : v; savePrefs(); }
+    if (C5Flash.vcmp(v, prefs.fwSeen) <= 0 || fwn.v === v) return;
+    fwn.v = v; fwn.notes = null; fwn.since = Date.now();
+    if (latest.offline || !N || !N.fwNotes) { fwn.notes = { ok: false }; fwNewAuto(); return; }
+    try { N.fwNotes("v" + v); } catch (e) { fwn.notes = { ok: false }; }
+    clearTimeout(fwn.timer);
+    fwn.timer = setTimeout(function () { if (!fwn.notes) { fwn.notes = { ok: false }; fwNewAuto(); } }, 6000);   // sans notes s'il le faut
+  }
+  function fwNotesEvent(o) {
+    if (!fwn.v || fwVer(o.tag) !== fwn.v || fwn.notes) return;
+    clearTimeout(fwn.timer);
+    fwn.notes = o; fwNewAuto();
+  }
+  function fwNewAuto() {
+    if (!fwn.v || C5Flash.vcmp(fwn.v, prefs.fwSeen || "0") <= 0) return;
+    var busy = (hooks.isRunning && hooks.isRunning()) || (window.C5Tuto && C5Tuto.isOpen()) || $("c5xTPropose") || $("c5xTHelp") ||
+      $("c5xPatch") || $("c5xFwNew") || (!rx.fw && Date.now() - (fwn.since || 0) < 8000) || (upd.state === "avail" && upd.info && prefs.updShown !== upd.info.version) ||
+      ($("calib") && !$("calib").hidden) || (window.C5Flash && C5Flash.isOpen && C5Flash.isOpen()) || ($("c5xRecov") && $("c5xRecov").offsetParent !== null);
+    if (busy) { setTimeout(fwNewAuto, 3000); return; }
+    fwNewOpen();
+  }
+  function fwBundledMod() {
+    try { return (JSON.parse(N && N.flashBundled ? N.flashBundled() : "[]") || []).filter(function (b) { return /-bp\d*/i.test(b.version || ""); })[0] || null; } catch (e) { return null; }
+  }
+  // Ce que la nouvelle version change pour la C5 branchée (ou pour l'utilisateur, sans C5).
+  function fwNewAdvice(v) {
+    var f = fwStatus(), mod = fwBundledMod(), modBase = mod ? fwVer(mod.version).replace(/-.*$/, "") : null;
+    var modLine = mod ? (C5Flash.vcmp(modBase, v) >= 0
+      ? L("Le firmware modifié (Bluetooth) inclus dans Chrono FPV, " + mod.version + ", est déjà basé sur cette version.", "The modified (Bluetooth) firmware in Chrono FPV, " + mod.version + ", is already based on this version.")
+      : L("Pour le boîtier Bluetooth, une version modifiée basée sur la " + v + " arrivera avec une mise à jour de Chrono FPV : la version officielle n'a pas le Bluetooth du boîtier.", "For the Bluetooth box, a modified version based on " + v + " will come with a Chrono FPV update: the official version doesn't have the box's Bluetooth.")) : "";
+    if (!f) return L("Branche ta C5 pour voir si elle est à jour. ", "Plug in your C5 to see whether it's up to date. ") + modLine;
+    if (f.state === "ok") return L("Ta C5 a déjà cette version (", "Your C5 already has this version (") + f.cur + ").";
+    if (f.state === "new") return L("Ta C5 a la " + f.cur + " : tu peux la mettre à jour depuis l'appli, avec le câble USB.", "Your C5 has " + f.cur + ": you can update it from the app, over the USB cable.");
+    return L("Ta C5 a le firmware modifié " + f.cur + ". ", "Your C5 has the modified firmware " + f.cur + ". ") + modLine;
+  }
+  function fwNewOpen() {
+    var v = fwn.v; if (!v) return;
+    prefs.fwSeen = v; savePrefs();
+    var w = $("c5xFwNew");
+    if (!w) { w = document.createElement("div"); w.id = "c5xFwNew"; w.className = "c5x-thelpbox c5x-patch"; document.body.appendChild(w); }
+    fwNewRender();
+  }
+  // (Re)dessine la fenêtre : appelé aussi quand la C5 se connecte ou donne sa version.
+  function fwNewRender() {
+    var w = $("c5xFwNew"), v = fwn.v; if (!w || !v) return;
+    var scroll = w.querySelector(".c5x-ttext") ? w.querySelector(".c5x-ttext").scrollTop : 0;
+    var n = fwn.notes || {}, notes = n.ok && n.body ? C5Update.notesHtml(n.body, "fr").replace(/^<h3>[^<]*<\/h3>/, "") : "";   // titre = titre de la fenêtre
+    var date = "";
+    if (n.published) { try { date = new Date(n.published).toLocaleDateString(window.C5LANG === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" }); } catch (e) {} }
+    var f = fwStatus(), canUpdate = !!(f && f.state === "new");
+    w.innerHTML = '<div class="c5x-tshade"></div><div class="c5x-tbub mid" role="dialog" aria-modal="true" aria-labelledby="c5xFwNewT">' +
+      '<div class="c5x-tbtop"><span class="c5x-tstep">' + L("Nouveau firmware du récepteur", "New receiver firmware") + "</span>" +
+      '<button class="c5x-tx" id="c5xFwNewX" aria-label="' + L("Fermer", "Close") + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      '<h2 id="c5xFwNewT" style="color:var(--text)">FPVGate C5MK ' + esc(v) + "</h2>" +
+      '<p class="muted" style="margin:0">' + L("Publié par Louis Hitchcock", "Released by Louis Hitchcock") + (date ? L(" le ", " on ") + esc(date) : "") + "</p>" +
+      '<p style="margin:0;color:var(--soft)" id="c5xFwNewAdv">' + esc(fwNewAdvice(v)) + "</p>" +
+      (notes ? '<p class="muted" style="margin:0;font-size:13px">' + L("Notes de Louis (en anglais) :", "Louis's notes:") + "</p>" + '<div class="c5x-ttext c5x-patchnotes">' + notes + "</div>"
+        : '<p class="muted" style="margin:0">' + L("Notes indisponibles hors connexion : la liste des nouveautés est sur la page GitHub de Louis.", "Notes unavailable offline: what's new is on Louis's GitHub page.") + "</p>") +
+      '<div class="c5x-tnav"><button class="ghost" id="c5xFwNewLater">' + (canUpdate ? L("Plus tard", "Later") : L("Fermer", "Close")) + "</button>" +
+      (canUpdate ? '<button class="primary" id="c5xFwNewGo">' + L("Mettre à jour la C5", "Update the C5") + "</button>" : "") + "</div></div>";
+    var close = function () { var x = $("c5xFwNew"); if (x) x.remove(); };
+    w.querySelector(".c5x-tshade").onclick = function (e) { e.stopPropagation(); };
+    $("c5xFwNewX").onclick = close; $("c5xFwNewLater").onclick = close;
+    if ($("c5xFwNewGo")) $("c5xFwNewGo").onclick = function () { close(); if (window.C5Flash) C5Flash.open({ board: rx.board || "c5zero" }); };
+    if (scroll && w.querySelector(".c5x-ttext")) w.querySelector(".c5x-ttext").scrollTop = scroll;
   }
 
   function rxRender() {
@@ -2766,7 +3184,7 @@
   // -- page d'accueil --
   var HUB_GROUPS = [
     { t: ["Réglages courants", "Everyday settings"], ids: ["timing", "pilots", "display"] },
-    { t: ["Matériel", "Hardware"], ids: ["osd", "hw"] },
+    { t: ["Matériel", "Hardware"], ids: ["osd", "hw", "diag"] },
     { t: ["Données", "Data"], ids: ["data"] },
     { t: ["Aide et maintenance", "Help and maintenance"], ids: ["about"] },
   ];
@@ -2783,7 +3201,11 @@
         '<i class="st">' + esc(catStatus(c.id)) + '</i></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>';
     }).join("") + "</div>";
   }
+  // 1.1.2 : une option ouverte depuis l'écran Chrono (récepteur, pilotes, pistes, drones…) ramène au Chrono avec
+  // la flèche retour ou le bouton du bas ; ouverte depuis l'onglet Réglages, elle ramène à la liste des catégories.
+  var fromHome = false;
   function openCat(id, focus) {
+    if ($("c5xPrefs").hidden) fromHome = !!id;   // ouverte de l'extérieur (écran Chrono) : le retour y revient
     prefsCat = id;
     if ($("c5xPrefs").hidden) openPanel("c5xPrefs"); else renderPrefs();
     window.scrollTo(0, 0);
@@ -2791,6 +3213,9 @@
   }
   function backToHub() {
     if (!prefsCat) return false;
+    if (prefsCat === "diag" && diagFrom === "hw") { diagFrom = null; openCat("hw"); return true; }
+    diagFrom = null;
+    if (fromHome) { fromHome = false; closePanels(); return true; }   // retour à l'écran Chrono
     prefsCat = null; renderPrefs(); window.scrollTo(0, 0);
     return true;
   }
@@ -2803,25 +3228,29 @@
   function catHtml(id) {
     switch (id) {
       case "timing": return sec(L("Sensibilité de détection", "Detection sensitivity"), '<div id="c5xSlotSens"></div>') +
-        sec(L("Temps de tour minimum", "Minimum lap time"), '<div id="c5xSlotMinLap"></div>') +
+        muted(L("Le temps de tour minimum se règle dans « Mode de session », sur l'écran Chrono.", "The minimum lap time is set in “Session mode” on the Chrono screen."), 0) +
         sec(L("Calibration de la gate", "Gate calibration"),
-          muted(L("L'assistant mesure le signal de ton drone à 2 m de la gate, dans les 4 coins, au centre et à côté, puis règle l'entrée et la sortie. Branche le récepteur et allume le drone avant.",
-            "The assistant measures your quad's signal 2 m from the gate, in the 4 corners, in the centre and beside it, then sets entry and exit. Plug in the receiver and power the quad first."), 0) +
+          muted(L("Tu fais 5 tours normaux : l'appli apprend à reconnaître ta gate et à ignorer les endroits du circuit qui lui ressemblent. Pose le récepteur à sa place définitive et allume le drone avant.",
+            "You fly 5 normal laps: the app learns to recognise your gate and to ignore the spots on the track that look like it. Put the receiver in its final place and power the quad first."), 0) +
           '<div id="c5xSlotCalib" style="margin-top:10px"></div>' +
           '<p style="margin:16px 0 6px;color:var(--soft);font-weight:700">' + L("Modèles de gate enregistrés", "Saved gate models") + "</p>" + gatesHtml()) +
-        sec(L("Pistes", "Tracks"), tracksHtml(), "c5xTracks") +
         sec(L("Seuils d'entrée et de sortie", "Entry and exit thresholds") + ' <span class="c5x-badge">' + L("avancé", "advanced") + "</span>",
           '<div id="c5xThrSum"></div>' +
-          muted(L("Pour des valeurs à la main : ouvre le graphique, déplie « Avancé », coche « Valeurs personnalisées », puis fais glisser les poignées Entrée / Sortie ou tape les valeurs. Sans effet en sensibilité Auto.",
-            "For hand-set values: open the graph, expand “Advanced”, tick “Custom values”, then drag the Entry / Exit handles or type the values. No effect in Auto sensitivity.")) +
+          muted(L("Pour des valeurs à la main : ouvre le graphique, déplie « Avancé », coche « Valeurs personnalisées », puis fais glisser les poignées Entrée / Sortie ou tape les valeurs. Sans effet en sensibilité Auto. Avec une gate calibrée en vol, cocher cette case repasse aux seuils à la main.",
+            "For hand-set values: open the graph, expand “Advanced”, tick “Custom values”, then drag the Entry / Exit handles or type the values. No effect in Auto sensitivity. With a gate calibrated in flight, ticking it goes back to hand-set thresholds.")) +
           '<div id="c5xSlotSignal" style="margin-top:10px"></div>') +
         sec(L("Analyse de la réception", "Reception analysis"), rxSettingsHtml(), "c5xRxSet");
       case "pilots": return '<div id="c5xSlotPilots"></div>' +
         muted(L("La couleur du pilote 1 suit la couleur d'accent (Affichage et voix) ; les suivants ont une couleur fixe, visible devant leur nom.",
           "Pilot 1's colour follows the accent colour (Display and voice); the next ones have a fixed colour, shown next to their name."), 10) +
         '<div class="card c5x-opts" style="margin-top:16px">' + dronesHtml() + "</div>" +
+        '<div class="card c5x-opts" style="margin-top:16px" id="c5xTracks"><h2>' + L("Pistes", "Tracks") + "</h2>" + tracksHtml() + "</div>" +
         '<div class="card c5x-opts" style="margin-top:16px" id="c5xRegBox">' + regHtml() + "</div>";
-      case "display": return sec("Thème", seg("c5xTheme", THEMES, prefs.theme) + muted(THEME_HINT[prefs.theme])) +
+      case "display": return sec("Thème", seg("c5xTheme", THEMES, prefs.theme) + muted(THEME_HINT[prefs.theme]) + (prefs.theme === "competition" ?
+          '<div class="c5x-bgrow"><div><b>' + L("Couleur du fond", "Background colour") + "</b><small>" + L("Touche la pastille : le dégradé du fond s'adapte à ta couleur.", "Tap the swatch: the background gradient adapts to your colour.") + "</small></div>" +
+          '<label class="c5x-perso' + (prefs.bgColor ? " on" : "") + '" title="' + L("Couleur du fond", "Background colour") + '"' + (prefs.bgColor ? ' style="background:' + prefs.bgColor + '"' : "") + '><input type="color" id="c5xBgPick" value="' + (prefs.bgColor || "#1a3470") +
+          '" aria-label="' + L("Couleur du fond", "Background colour") + '"><span>' + L("Fond", "Back") + "</span></label>" +
+          '<button class="ghost" id="c5xBgReset"' + (prefs.bgColor ? "" : " hidden") + ">" + L("Par défaut", "Default") + "</button></div>" : "")) +
         sec("Couleur d'accent", '<div class="c5x-sw" id="c5xAccent">' +
           '<button data-v="auto" class="' + (prefs.accent === "auto" ? "on" : "") + '" style="background:' + (THEME_ACCENT[prefs.theme] || "#3987e5") + ';color:#0b0b0b;font-weight:700;font-size:12px" aria-label="Couleur du thème">Auto</button>' +
           Object.keys(ACCENTS).map(function (k) {
@@ -2843,6 +3272,9 @@
           '<p style="margin:12px 0 6px;color:var(--soft)">' + L("Pendant une annonce, la musique des autres applis", "During an announcement, other apps' music") + "</p>" +
           seg("c5xDuck", { duck: L("Baisse", "Lowers"), pause: L("Se met en pause", "Pauses") }, prefs.voiceDuck === "pause" ? "pause" : "duck") +
           '<button id="c5xTest" style="width:100%;margin-top:8px">Tester la voix</button>') +
+        (N && N.introGet ? sec(L("Au démarrage", "At startup"), '<label class="check"><input type="checkbox" id="c5xIntroChk"' + (introOn() ? " checked" : "") + ">" +
+          L("Animation d'ouverture (3 secondes)", "Opening animation (3 seconds)") + "</label>" +
+          muted(L("Décoche pour ouvrir l'appli directement à partir du prochain démarrage.", "Untick to open the app straight away from the next launch."), 4)) : "") +
         (window.C5Voice ? sec(L("Commandes vocales", "Voice commands"), C5Voice.settingsHtml()) : "") +
         sec("Pendant la session", '<label class="check"><input type="checkbox" id="c5xBigChk"' + (prefs.bigClock ? " checked" : "") +
           '>Grand chrono (temps du tour en cours et dernier tour en très gros)</label>' +
@@ -2862,29 +3294,22 @@
         osdPilotSeg() +
         '<button id="c5xOsdTest" style="width:100%;margin-top:10px">Tester l\'OSD</button>' +
         '<p class="muted" id="c5xOsdStat" style="margin-top:8px"></p>' +
-        '<p class="muted" style="margin-top:6px">' + L("Boîtier 2 cartes : la C5 (firmware 1.3.0-bp3) relaie l'OSD par un fil vers la XIAO ESP32-S3, qui l'envoie au backpack des lunettes. Le chrono est mis à jour 5 fois par seconde ; à chaque passage, le temps exact s'affiche 3 secondes. Montage et firmwares : onglet « Notice de montage ».", "2-board box: the C5 (firmware 1.3.0-bp3) passes the OSD over a wire to the XIAO ESP32-S3, which sends it to the goggles' backpack. The timer updates 5 times per second; at each pass the exact time shows for 3 seconds. Assembly and firmware: “Assembly guide” tab.") + '</p>')) + '</div>';
+        '<p class="muted" style="margin-top:6px">' + L("Boîtier 2 cartes : la C5 (firmware 1.3.1 ou plus récent) relaie l'OSD par un fil vers la XIAO ESP32-S3, qui l'envoie au backpack des lunettes. Le chrono est mis à jour 5 fois par seconde ; à chaque passage, le temps exact s'affiche 3 secondes. Montage et firmwares : onglet « Notice de montage ».", "2-board box: the C5 (firmware 1.3.1 or newer) passes the OSD over a wire to the XIAO ESP32-S3, which sends it to the goggles' backpack. The timer updates 5 times per second; at each pass the exact time shows for 3 seconds. Assembly and firmware: “Assembly guide” tab.") + '</p>')) + '</div>';
       case "hw": return sec(L("Connexion au récepteur", "Receiver connection"), linkSectionHtml()) +
-        sec(L("Récepteur connecté", "Connected receiver"), '<div id="c5xRxInfo" class="c5x-kvs"></div>' +
-          '<button id="c5xDiag" style="width:100%;margin-top:12px">Diagnostic USB</button>' +
-          '<p class="muted" style="margin-top:8px">Détection, permission, interfaces et octets reçus. Utile si le récepteur ne se connecte pas.</p>') +
+        sec(L("Récepteur connecté", "Connected receiver"), '<div id="c5xRxInfo" class="c5x-kvs"></div>') +
         sec(L("Antenne de la C5-Zero", "C5-Zero antenna"),
           seg("c5xAnt", { "int": L("Intégrée", "Built-in"), ext: L("Externe (IPEX)", "External (IPEX)") }, prefs.ant === "ext" ? "ext" : "int") +
           '<p class="muted" id="c5xAntStat" style="margin-top:8px"></p>' +
           '<p id="c5xAntWarn" class="c5x-betanote"' + (prefs.ant === "ext" ? "" : " hidden") + '><b>' + L("💡 Petit circuit et petites gates (type RaceGOW)", "💡 Small track and small gates (RaceGOW type)") + "</b><br>" +
             L("Laisse la prise IPEX sans antenne et règle la sensibilité sur Moyenne : ça devrait bien fonctionner. Sans antenne, la C5 capte moins loin et ne détecte le drone qu'au passage de la gate. Aucun risque pour la carte : elle ne fait que recevoir, elle ne chauffe donc pas plus sans antenne. Pour un grand circuit, branche une antenne 5,8 GHz sur la prise IPEX-1.",
               "Leave the IPEX socket without an antenna and set the sensitivity to Medium: it should work well. Without an antenna, the C5 picks up a shorter range and only detects the quad as it goes through the gate. No risk for the board: it only receives, so it doesn't run any hotter without an antenna. For a large track, plug a 5.8 GHz antenna into the IPEX-1 socket.") + '</p>' +
-          '<p class="muted" style="margin-top:6px">' + L("Waveshare C5-Zero uniquement, avec le firmware modifié 1.3.0-bp3. Le choix est gardé dans la C5.", "Waveshare C5-Zero only, with the modified 1.3.0-bp3 firmware. The choice is kept in the C5.") + '</p>') +
+          '<p class="muted" style="margin-top:6px">' + L("Waveshare C5-Zero uniquement, avec FPVGate C5MK 1.3.1 ou plus récent. Le choix est gardé dans la C5.", "Waveshare C5-Zero only, with FPVGate C5MK 1.3.1 or newer. The choice is kept in the C5.") + '</p>', "c5xAntSec") +
         sec("Firmware", '<button class="primary" id="c5xFlashOpen" style="width:100%">' + L("Mettre à jour un firmware", "Update a firmware") + '</button>' +
           '<p class="muted" style="margin-top:8px">' + L("Firmware officiel FPVGate C5MK (toujours la dernière version, téléchargée depuis fpvgate.xyz puis gardée dans le téléphone), firmwares du boîtier 2 cartes ou fichier .bin au choix, écrit dans une carte branchée en USB, sans ordinateur.", "Official FPVGate C5MK firmware (always the latest version, downloaded from fpvgate.xyz then kept on the phone), 2-board box firmware or any .bin file, written to a board plugged in over USB, no computer needed.") + '</p>' +
           '<p class="muted" style="margin-top:6px">' + L("Le modèle de carte se choisit dans la liste du flasheur ; l'appli vérifie la puce avant d'écrire.", "The board model is picked in the flasher's list; the app checks the chip before writing.") + "</p>" +
-          '<p style="margin:14px 0 6px;color:var(--soft);font-weight:700">' + L("Clé API firmware FPVGate", "FPVGate firmware API key") + "</p>" +
-          '<p class="muted" id="c5xKeyStat" style="margin:0 0 6px"></p>' +
-          '<div style="display:flex;gap:8px"><input type="text" id="c5xKeyIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + L("coller la clé ici", "paste the key here") + '">' +
-          '<button id="c5xKeySave" style="flex:none">' + L("Enregistrer", "Save") + "</button></div>" +
-          linkBtn("https://fpvgate.xyz/firmware-api-key", L("Demander une clé gratuite (fpvgate.xyz) ↗", "Request a free key (fpvgate.xyz) ↗")) +
           linkBtn("https://github.com/LouisHitchcock/FPVGateC5MK", L("FPVGate C5MK sur GitHub (Louis Hitchcock) ↗", "FPVGate C5MK on GitHub (Louis Hitchcock) ↗"))) +
         sec(L("Matériel compatible", "Compatible hardware"), '<ul class="c5x-hwl">' +
-          "<li><b>Waveshare ESP32-C5-Zero</b> — " + L("récepteur, antenne intégrée ou IPEX (firmware 1.3.0-bp3)", "receiver, built-in or IPEX antenna (firmware 1.3.0-bp3)") + "</li>" +
+          "<li><b>Waveshare ESP32-C5-Zero</b> — " + L("récepteur, antenne intégrée ou IPEX (firmware 1.3.1 ou plus récent)", "receiver, built-in or IPEX antenna (firmware 1.3.1 or newer)") + "</li>" +
           "<li><b>Seeed XIAO ESP32-C5</b> — " + L("récepteur", "receiver") + "</li>" +
           "<li><b>C5MK AIO</b> — " + L("récepteur", "receiver") + "</li>" +
           "<li><b>Seeed XIAO ESP32-S3</b> — " + L("pont OSD du boîtier 2 cartes (ESP-NOW vers le backpack ELRS des lunettes)", "OSD bridge of the 2-board box (ESP-NOW to the goggles' ELRS backpack)") + "</li></ul>" +
@@ -2893,6 +3318,10 @@
         sec(L("Boîtiers à imprimer", "Cases to print"), '<p class="muted" style="margin:0">' + L("Fichiers STL pour imprimante 3D, à transférer sur ton PC.", "STL files for a 3D printer, to transfer to your PC.") + '</p>' +
           '<details class="c5x-more"><summary>' + L("Voir les boîtiers (2)", "Show the cases (2)") + "</summary>" +
           boxCard("boitier-waveshare-seule") + boxCard("boitier-2-cartes") + boxHelp() + "</details>");
+      case "diag": return sec("Diagnostic USB", '<button id="c5xDiag" style="width:100%">Diagnostic USB</button>' +
+          '<p class="muted" style="margin-top:8px">Détection, permission, interfaces et octets reçus. Utile si le récepteur ne se connecte pas.</p>') +
+        sec(L("Liaison et niveau de la C5", "Link and C5 level"), '<div id="c5xLinkDiag"></div>' +
+          muted(L("La liaison (USB ou Bluetooth) se choisit dans « Matériel et firmware ».", "The link (USB or Bluetooth) is chosen in “Hardware and firmware”."), 8));
       case "data": return '<div id="c5xBk"></div>';
       case "about": return (window.C5Tuto ? sec(L("Tutoriel guidé", "Guided tour"), '<div id="c5xTutSec">' + C5Tuto.settingsHtml() + "</div>") : "") +
         sec(L("Mises à jour", "Updates"), '<div id="c5xUpd">' + updSectionHtml() + "</div>") +
@@ -2900,17 +3329,17 @@
           '<div class="c5x-kv"><span>' + L("Application", "App") + "</span><b>Chrono FPV</b></div>" +
           '<div class="c5x-kv"><span>Version</span><b>' + esc(versionLabel() || "–") + "</b></div>" +
           '<div class="c5x-kv"><span>' + L("Récepteur", "Receiver") + "</span><b>FPVGate C5MK" + (rx.fw ? " " + esc(rx.fw) : "") + "</b></div></div>" +
-          (isBeta() ? '<p class="c5x-betanote">' + L("Version bêta : l'appli est encore en test. Si quelque chose ne marche pas comme prévu, signale-le sur GitHub.", "Beta version: the app is still being tested. If something doesn't work as expected, please report it on GitHub.") + "</p>" +
+          (isBeta() ? '<p class="c5x-betanote">' + (isRc() ? L("Release Candidate : version candidate à la 1.0, en dernière vérification. Si quelque chose ne marche pas comme prévu, signale-le sur GitHub.", "Release Candidate: candidate for 1.0, in final checks. If something doesn't work as expected, please report it on GitHub.")
+            : L("Version bêta : l'appli est encore en test. Si quelque chose ne marche pas comme prévu, signale-le sur GitHub.", "Beta version: the app is still being tested. If something doesn't work as expected, please report it on GitHub.")) + "</p>" +
             linkBtn("https://github.com/Lesmafpv", L("Chrono FPV sur GitHub ↗", "Chrono FPV on GitHub ↗")) : "") +
           muted(L("Appli Android non officielle autour du chronomètre FPVGate C5MK de Louis Hitchcock : USB natif, voix française, historique, calibration de la gate, OSD HDZero et flash des firmwares sans ordinateur.",
             "Unofficial Android app built around Louis Hitchcock's FPVGate C5MK lap timer: native USB, French voice, history, gate calibration, HDZero OSD and firmware flashing without a computer."), 10)) +
         sec(L("Licences", "Licences"), '<ul class="c5x-hwl">' +
           "<li>" + L("Page du chronomètre et firmware FPVGate C5MK © Louis Hitchcock — ", "FPVGate C5MK timer page and firmware © Louis Hitchcock — ") + '<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. ' + L("Usage personnel, non commercial.", "Personal, non-commercial use.") + "</li>" +
           "<li>" + L("Cette adaptation Android est partagée sous la même licence.", "This Android adaptation is shared under the same licence.") + "</li>" +
-          "<li>" + L("Pont XIAO ESP32-S3 (dérivé d'ELRS) : GPL-3.0, code source fourni.", "XIAO ESP32-S3 bridge (derived from ELRS): GPL-3.0, source code included.") + "</li>" +
+          "<li>" + L("Pont XIAO ESP32-S3 (dérivé d'ELRS) : GPL-3.0, code source sur GitHub (Lesmafpv/chrono-fpv, dossier « sources »).", "XIAO ESP32-S3 bridge (derived from ELRS): GPL-3.0, source code on GitHub (Lesmafpv/chrono-fpv, “sources” folder).") + "</li>" +
           "<li>" + L("Commandes vocales : Vosk © Alpha Cephei, et ses modèles vosk-model-small-fr-0.22 et vosk-model-small-en-us-0.15 (un seul, téléchargé à l'activation) : Apache 2.0.", "Voice commands: Vosk © Alpha Cephei, and its models vosk-model-small-fr-0.22 and vosk-model-small-en-us-0.15 (only one, downloaded when turned on): Apache 2.0.") + "</li>" +
-          "<li>" + L("Polices : SIL Open Font License 1.1.", "Fonts: SIL Open Font License 1.1.") + "</li></ul>" +
-          '<button id="c5xSrcXiao" style="width:100%;margin-top:10px">' + L("Enregistrer le code source du pont XIAO", "Save the XIAO bridge source code") + "</button>") +
+          "<li>" + L("Polices : SIL Open Font License 1.1.", "Fonts: SIL Open Font License 1.1.") + "</li></ul>") +
         sec(L("Liens et documentation", "Links and documentation"),
           linkBtn("https://github.com/LouisHitchcock/FPVGateC5MK", L("FPVGate C5MK sur GitHub ↗", "FPVGate C5MK on GitHub ↗")) +
           linkBtn("https://fpvgate.xyz", L("Site FPVGate (fpvgate.xyz) ↗", "FPVGate website (fpvgate.xyz) ↗")) +
@@ -2927,7 +3356,7 @@
     var ds = drones();
     var h = '<div id="c5xDrones"><h2>Mes drones</h2>';
     h += ds.length ? '<div class="c5x-list">' + ds.map(function (d) {
-      return '<div class="c5x-item"><span>' + esc(d.name) + '</span><button class="ghost" data-deldrone="' + d.id + '">Supprimer</button></div>';
+      return '<div class="c5x-item"><span>' + esc(d.name) + '</span><button class="ghost" data-deldrone="' + esc(d.id) + '">Supprimer</button></div>';
     }).join("") + "</div>" : '<p class="muted">Aucun drone enregistré.</p>';
     return h + '<div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="c5xDroneName" maxlength="24" autocomplete="off" placeholder="Nom du drone" aria-label="Nom du drone">' +
       '<button id="c5xDroneAdd" style="flex:none">Ajouter</button></div>' +
@@ -2936,10 +3365,10 @@
   }
   function tracksHtml() {
     var ts = tracks();
-    return '<p class="muted" style="margin:0 0 8px">' + L("Donne un nom à chaque tracé (salon, garage, terrain…) et choisis-le dans la carte Session : records et progression se comparent alors à piste égale.",
-        "Name each layout (living room, garage, field…) and pick it in the Session card: best laps and progress are then compared on the same track.") + "</p>" +
+    return '<p class="muted" style="margin:0 0 8px">' + L("Gère ici les pistes disponibles pour tes sessions (salon, garage, terrain…) et choisis celle qui est utilisée : records et progression se comparent alors à piste égale. La piste utilisée se change aussi dans « Paramètres de session », sur l'écran Chrono.",
+        "Manage the tracks available for your sessions (living room, garage, field…) and pick the one in use: best laps and progress are then compared on the same track. The track in use can also be changed in “Session settings” on the Chrono screen.") + "</p>" +
       (ts.length ? '<div class="c5x-list">' + ts.map(function (t) {
-        return '<div class="c5x-item"><span>' + esc(t.name) + (t.id === prefs.track ? ' <b class="c5x-on">' + L("actuelle", "current") + "</b>" : "") + '</span><button class="ghost" data-deltrack="' + t.id + '">' + L("Supprimer", "Delete") + "</button></div>";
+        return '<div class="c5x-item"><span>' + esc(t.name) + (t.id === prefs.track ? ' <b class="c5x-on">' + L("actuelle", "current") + "</b>" : "") + '</span><span class="c5x-ib">' + (t.id === prefs.track ? "" : '<button class="ghost" data-usetrack="' + esc(t.id) + '">' + L("Utiliser", "Use") + "</button>") + '<button class="ghost" data-deltrack="' + esc(t.id) + '">' + L("Supprimer", "Delete") + "</button></span></div>";
       }).join("") + "</div>" : '<p class="muted">' + L("Aucune piste enregistrée.", "No saved track.") + "</p>") +
       '<div style="display:flex;gap:8px;margin-top:10px"><input type="text" id="c5xTrackName" maxlength="24" autocomplete="off" placeholder="' + L("Nom de la piste", "Track name") + '">' +
       '<button id="c5xTrackAdd" style="flex:none">' + L("Ajouter", "Add") + "</button></div>";
@@ -2957,6 +3386,9 @@
     if (!$("c5xTrackAdd")) return;
     $("c5xTrackAdd").onclick = add;
     $("c5xTrackName").onkeydown = function (e) { if (e.key === "Enter") add(); };
+    document.querySelectorAll("[data-usetrack]").forEach(function (b) {
+      b.onclick = function () { prefs.track = b.dataset.usetrack; savePrefs(); renderPrefs(); syncQuick(); };
+    });
     document.querySelectorAll("[data-deltrack]").forEach(function (b) {
       b.onclick = function () {
         if (b.dataset.armed) {
@@ -2972,19 +3404,20 @@
   function gatesHtml() {
     var gs = gates(), cur = hooks.quick ? hooks.quick().gate : "";
     return gs.length ? '<div class="c5x-list">' + gs.map(function (g) {
-      return '<div class="c5x-item"><span>' + esc(g.name) + ' <span class="muted">' + nb1(g.enter) + " / " + nb1(g.exit) + " dB</span>" + (g.id === cur ? ' <b class="c5x-on">' + L("actif", "active") + "</b>" : "") + "</span>" +
-        (g.id === cur ? "" : '<button data-applygate="' + g.id + '">' + L("Appliquer", "Apply") + "</button>") +
-        '<button class="ghost" data-delgate="' + g.id + '">Supprimer</button></div>';
-    }).join("") + "</div>" : '<p class="muted">Aucun modèle de gate. À la fin d\'une calibration, donne-lui un nom pour l\'enregistrer.</p>';
+      return '<div class="c5x-item"><span>' + esc(g.name) + ' <span class="muted">' + (g.fly ? L("calibrée en vol", "calibrated in flight") : nb1(g.enter) + " / " + nb1(g.exit) + " dB · " + L("ancienne calibration", "old calibration")) + "</span>" + (g.id === cur ? ' <b class="c5x-on">' + L("actif", "active") + "</b>" : "") + "</span>" +
+        (g.id === cur ? "" : '<button data-applygate="' + esc(g.id) + '">' + L("Appliquer", "Apply") + "</button>") +
+        '<button class="ghost" data-delgate="' + esc(g.id) + '">' + L("Supprimer", "Delete") + '</button></div>';
+    }).join("") + "</div>" : '<p class="muted">' + L("Aucun modèle de gate. Il est enregistré à la fin d'une calibration.", "No gate model. It is saved at the end of a calibration.") + "</p>";
   }
   function thrRender() {
     var el = $("c5xThrSum"), s = summary();
     if (!el || !s) return;
     el.innerHTML = '<div class="c5x-kvs">' + s.pilots.map(function (p, i) {
       var t = s.thresholds[i] || {};
+      if (s.fly && s.fly[i]) return '<div class="c5x-kv"><span>' + esc(p.name) + "</span><b>" + L("gate calibrée en vol", "gate calibrated in flight") + "</b></div>";
       return '<div class="c5x-kv"><span>' + esc(p.name) + "</span><b>" + L("entrée ", "entry ") + nb1(t.enterDb) + " · " + L("sortie ", "exit ") + nb1(t.exitDb) + " dB</b></div>";
-    }).join("") + '<div class="c5x-kv"><span>' + L("Origine", "Source") + "</span><b>" +
-      (s.sens === "auto" ? L("Auto (ajustés en vol)", "Auto (adjusted in flight)") : s.custom ? L("Valeurs personnalisées", "Custom values") : L("Préréglage de sensibilité", "Sensitivity preset")) + "</b></div></div>";
+    }).join("") + (s.fly && s.fly.every(Boolean) ? "</div>" : '<div class="c5x-kv"><span>' + L("Origine", "Source") + "</span><b>" +
+      (s.sens === "auto" ? L("Auto (ajustés en vol)", "Auto (adjusted in flight)") : s.custom ? L("Valeurs personnalisées", "Custom values") : L("Préréglage de sensibilité", "Sensitivity preset")) + "</b></div></div>");
   }
 
   function renderPrefs() {
@@ -2995,8 +3428,11 @@
     $("c5xPrefs").classList.toggle("c5x-insub", !!cat);
     if (head) head.innerHTML = cat ? '<span class="c5x-hic">' + icon(cat.id) + "</span>" + cat.t : "Réglages";
     var backB = $("c5xPrefsBack");
-    if (backB) backB.setAttribute("aria-label", cat ? L("Toutes les catégories", "All categories") : "Retour");
+    var toHw = !!cat && cat.id === "diag" && diagFrom === "hw";
+    var toHome = !!cat && !toHw && fromHome;
+    if (backB) backB.setAttribute("aria-label", toHw ? L("Matériel et firmware", "Hardware and firmware") : toHome ? L("Retour au Chrono", "Back to Chrono") : cat ? L("Toutes les catégories", "All categories") : "Retour");
     if (!cat) {
+      diagFrom = null; fromHome = false;
       $("c5xPrefsBody").innerHTML = hubHtml();
       $("c5xPrefsBody").querySelectorAll("[data-cat]").forEach(function (b) { b.onclick = function () { openCat(b.dataset.cat); }; });
       document.body.classList.remove("c5x-tune");
@@ -3005,29 +3441,36 @@
     var bodyHtml = '<p class="c5x-catdesc">' + cat.d + "</p>";
     if (cat.id === "pilots" || cat.id === "data") bodyHtml += catHtml(cat.id);   // ces pages ont leurs propres cartes
     else bodyHtml += '<div class="card c5x-opts">' + catHtml(cat.id) + "</div>";
-    bodyHtml += '<button class="c5x-hubback" id="c5xPrefsDone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M15 5l-7 7 7 7"/></svg>' + L("Toutes les catégories", "All categories") + "</button>";
+    bodyHtml += '<button class="c5x-hubback" id="c5xPrefsDone"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M15 5l-7 7 7 7"/></svg>' + (toHw ? L("Matériel et firmware", "Hardware and firmware") : toHome ? L("Retour au Chrono", "Back to Chrono") : L("Toutes les catégories", "All categories")) + "</button>";
     $("c5xPrefsBody").innerHTML = bodyHtml;
     $("c5xPrefsDone").onclick = backToHub;
     bindCat(cat.id);
   }
   function bindCat(id) {
     if (id === "timing") {
-      place("c5xSlotSens", "sens"); place("c5xSlotMinLap", "minlap"); place("c5xSlotCalib", "calib");
+      place("c5xSlotSens", "sens"); place("c5xSlotCalib", "calib");
       signalHere("c5xSlotSignal");
       if (hooks.refresh) try { hooks.refresh(); } catch (e) {}
       thrRender();
       bindGates();
-      bindTracks();
       bindRxSettings();
     } else if (id === "pilots") {
       place("c5xSlotPilots", "pilots");
       if (hooks.refresh) try { hooks.refresh(); } catch (e) {}
       bindDrones();
+      bindTracks();
       bindReg();
     } else if (id === "display") {
       place("c5xSlotVoice", "voice");
       $("c5xTheme").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.theme = b.dataset.v; changed(); };
       $("c5xAccent").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.accent = b.dataset.v; changed(); };
+      if ($("c5xBgPick")) {
+        $("c5xBgPick").oninput = function () {   // appliqué tout de suite, enregistré avec les préférences
+          prefs.bgColor = this.value; applyTheme(); savePrefs();
+          var lb = this.closest("label"); lb.classList.add("on"); lb.style.background = this.value; $("c5xBgReset").hidden = false;
+        };
+        $("c5xBgReset").onclick = function () { delete prefs.bgColor; savePrefs(); applyTheme(); renderPrefs(); };
+      }
       $("c5xPick").onchange = function () { prefs.customAccent = this.value; prefs.accent = "perso"; changed(); };
       $("c5xLang").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; prefs.voiceLang = b.dataset.v; savePrefs(); renderPrefs(); };
       $("c5xRate").oninput = function () { prefs.voiceRate = Number(this.value); $("c5xRateOut").textContent = nb1(prefs.voiceRate); savePrefs(); };
@@ -3044,6 +3487,10 @@
         var b = e.target.closest("button"); if (!b || b.dataset.v === (prefs.uiLang === "en" ? "en" : "fr")) return;
         prefs.uiLang = b.dataset.v; prefs.voiceLang = b.dataset.v; prefs.reopenCat = "display"; savePrefs();
         location.reload();
+      };
+      if ($("c5xIntroChk")) $("c5xIntroChk").onchange = function () {
+        try { N.introSet(this.checked); } catch (e) {}
+        toast(this.checked ? L("Animation au prochain démarrage", "Animation on next launch") : L("Plus d'animation au démarrage", "No more startup animation"), 1800);
       };
       $("c5xBigChk").onchange = function () { prefs.bigClock = this.checked; savePrefs(); applyBig(); };
       $("c5xF1Chk").onchange = function () { prefs.f1Start = this.checked; savePrefs(); };
@@ -3074,7 +3521,6 @@
         linkRender();
       };
       rxHook(); rxRender();
-      $("c5xDiag").onclick = function () { if (N && N.showDiag) N.showDiag(); };
       $("c5xAnt").onclick = function (e) {
         var b = e.target.closest("button"); if (!b) return;
         prefs.ant = b.dataset.v; prefs.antSet = true; savePrefs();
@@ -3085,17 +3531,14 @@
       };
       antAsk(); antRender();
       $("c5xFlashOpen").onclick = function () { if (window.C5Flash) C5Flash.open(); };
-      keyRender();
-      $("c5xKeySave").onclick = function () {
-        var k = ($("c5xKeyIn").value || "").trim();
-        if (window.C5Flash) C5Flash.setApiKey(k);
-        $("c5xKeyIn").value = ""; keyRender();
-      };
+      keyRender();   // la clé de l'appli reste utilisée telle quelle ; seule la saisie a quitté l'interface
+    } else if (id === "diag") {
+      linkRender(); linkAsk();
+      $("c5xDiag").onclick = function () { if (N && N.showDiag) N.showDiag(); };
     } else if (id === "data") {
       bkRender();
     } else if (id === "about") {
       if (window.C5Tuto) C5Tuto.bindSettings();
-      $("c5xSrcXiao").onclick = function () { if (N && N.flashSaveSource) N.flashSaveSource(); };
       $("c5xGoNotice").onclick = function () { osdView = "notice"; openCat("osd"); };
       updBind();
     }
@@ -3163,7 +3606,7 @@
         s.pilots.map(function (p) { return esc(p.name) + " · " + esc(p.ch) + (p.drone && droneName(p.drone) ? " · " + esc(droneName(p.drone)) : ""); }).join("<br>") +
         '</span></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>' +
       '<button class="c5x-sumrow" data-go="timing"><span class="ic">' + icon("timing") + '</span><span class="tx"><b>' + L("Détection", "Detection") + "</b><span>" +
-        L("Sensibilité ", "Sensitivity ") + esc(sens) + (s.custom && s.sens !== "auto" ? L(" (seuils perso)", " (custom thresholds)") : "") + " · " + L("tour min ", "min lap ") + nb1(s.minLapS) + " s · " +
+        ((s.fly || []).some(Boolean) ? L("Gate calibrée en vol", "Gate calibrated in flight") : L("Sensibilité ", "Sensitivity ") + esc(sens)) + (!(s.fly || []).some(Boolean) && s.custom && s.sens !== "auto" ? L(" (seuils perso)", " (custom thresholds)") : "") + " · " + L("tour min ", "min lap ") + nb1(s.minLapS) + " s · " +
         (s.voice ? L("voix activée", "voice on") : L("voix coupée", "voice off")) +
         '</span></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>' +
       fwRowHtml() + "</div>";
@@ -3211,7 +3654,7 @@
     tabs.onclick = function (e) {
       var b = e.target.closest("button"); if (!b) return;
       if (b.dataset.tab === "chrono") closePanels();
-      else { if (b.dataset.tab === "prefs") prefsCat = null; openPanel(b.dataset.tab === "hist" ? "c5xHistory" : b.dataset.tab === "coach" ? "c5xCoach" : "c5xPrefs"); }
+      else { if (b.dataset.tab === "prefs") { prefsCat = null; fromHome = false; } openPanel(b.dataset.tab === "hist" ? "c5xHistory" : b.dataset.tab === "coach" ? "c5xCoach" : "c5xPrefs"); }
     };
 
     // Pied de page : seulement la mention de l'auteur et de la licence (pas de liens externes).
@@ -3235,44 +3678,27 @@
     // Badge « BÊTA » à côté du titre, tant que la version porte « -beta ».
     if (isBeta()) {
       var ttl = document.querySelector("header .title");
-      if (ttl && !$("c5xBeta")) { var bb = document.createElement("span"); bb.id = "c5xBeta"; bb.className = "c5x-beta"; bb.textContent = L("BÊTA", "BETA"); bb.title = L("Version bêta", "Beta version"); ttl.insertAdjacentElement("afterend", bb); }
+      if (ttl && !$("c5xBeta")) { var bb = document.createElement("span"); bb.id = "c5xBeta"; bb.className = "c5x-beta"; bb.textContent = isRc() ? "RC" : L("BÊTA", "BETA"); bb.title = isRc() ? "Release Candidate" : L("Version bêta", "Beta version"); ttl.insertAdjacentElement("afterend", bb); }
     }
     $("c5xPrefsBack").onclick = function () { if (!backToHub()) closePanels(); };
     initHosts();   // pilotes, sensibilité, temps minimum, voix, calibration : vers les Réglages
     setTimeout(fwInit, 600);   // dernière version officielle (API FPVGate) pour le bandeau firmware
     setTimeout(updStartup, 2500);
     linkConnectUi(); linkHook();   // nouvelle version de l'appli sur GitHub ? (au plus 1 fois par jour)
-    try { migrateOnce(); } catch (e) { console.error(e); }
-    try { historyMirrorSync(); } catch (e) { console.error(e); }   // 1.1.1   // une seule fois, copie de l'historique avant
+    // Copie de secours relue AVANT la migration (AN-01) : si le stockage de la page a été vidé, la migration
+    // écrivait une liste vide par-dessus la copie, et l'historique était perdu.
+    try { historyMirrorSync(); } catch (e) { console.error(e); }   // 1.1.1
+    try { migrateOnce(); } catch (e) { console.error(e); }         // une seule fois, copie de l'historique avant
     syncRegistry();
     setTimeout(checkRecovery, 300);   // session interrompue ?
     setTimeout(restoredNotice, 400);
     if (prefs.reopenCat) {   // après un changement de langue : revenir sur « Affichage et voix »
       var rc0 = prefs.reopenCat; delete prefs.reopenCat; savePrefs();
-      setTimeout(function () { openCat(rc0); }, 0);
+      setTimeout(function () { openCat(rc0); fromHome = false; }, 0);   // changement de langue : on revient dans Réglages
     }
     $("c5xHistBack").onclick = function () { closePanels(); };
 
-    // Barre « Démarrer » toujours à portée de pouce sur l'écran Chrono : elle n'apparaît que
-    // quand le vrai bouton est hors de l'écran, et ne fait que l'actionner (même logique).
-    var startBtn = $("btnStart");
-    if (startBtn && "IntersectionObserver" in window) {
-      var sb = document.createElement("div"); sb.id = "c5xStartBar"; sb.className = "c5x-startbar"; sb.hidden = true;
-      sb.innerHTML = '<button class="primary">' + L("Démarrer", "Start") + "</button>";
-      sb.firstChild.onclick = function () { startBtn.click(); };
-      document.body.appendChild(sb);
-      var seen = true;
-      var upd = function () {
-        var scr = $("scrSetup"), open = scr && !scr.hidden && $("c5xHistory").hidden && $("c5xPrefs").hidden && (!$("c5xCoach") || $("c5xCoach").hidden) && !document.body.classList.contains("c5x-running");
-        var hide = !(open && !seen && !startBtn.disabled);
-        if (sb.hidden !== hide) sb.hidden = hide;   // n'écrire que si ça change : sinon l'observateur se relancerait sans fin
-        if (sb.firstChild.textContent !== startBtn.textContent) sb.firstChild.textContent = startBtn.textContent;
-      };
-      new IntersectionObserver(function (en) { seen = en[0].isIntersecting; upd(); }, { rootMargin: "0px 0px -80px 0px" }).observe(startBtn);
-      var pend = false;
-      new MutationObserver(function () { if (!pend) { pend = true; requestAnimationFrame(function () { pend = false; upd(); }); } })
-        .observe(document.body, { attributes: true, subtree: true, attributeFilter: ["hidden", "class", "disabled"] });
-    }
+    var startBtn = $("btnStart");   // le bouton « Démarrer » reste en bas du contenu de la page Chrono (dans le flux, sans position fixe)
     // Raccourcis : historique sous « Start » et sur l'écran des résultats.
     if (startBtn) {
       var b1 = document.createElement("button");
@@ -3315,19 +3741,20 @@
       $("c5xQDrone").onchange = function () {
         var v = this.value;
         if (v === "__manage") { syncQuick(); openDrones(); return; }
-        if (hooks.setDrone) hooks.setDrone(v);
+        if (hooks.setDrone) hooks.setDrone(v, selPilot);
         renderRecord();
       };
       $("c5xQTrack").onchange = function () {
         var v = this.value;
         this.blur();
-        if (v === "__manage") { syncQuick(); openCat("timing", "c5xTracks"); setTimeout(function () { var i = $("c5xTrackName"); if (i) i.focus(); }, 120); return; }
+        if (v === "__manage") { syncQuick(); openCat("pilots", "c5xTracks"); setTimeout(function () { var i = $("c5xTrackName"); if (i) i.focus(); }, 120); return; }
         prefs.track = v || ""; savePrefs(); renderRecord();
+        try { minTip(); } catch (e) {}   // la case « 70 % du meilleur tour » suit le record de la nouvelle piste
       };
       $("c5xQGate").onchange = function () {
         var v = this.value;
         this.blur();
-        if (v === "__calib") { syncQuick(); if (hooks.calibrate) hooks.calibrate(); return; }
+        if (v === "__calib") { syncQuick(); calibrateGo(); return; }
         if (v && hooks.applyGate) hooks.applyGate(v);
         syncQuick();
       };
@@ -3412,7 +3839,15 @@
       if (steps) {
         var det = document.createElement("details"); det.className = "c5x-hhelp";
         det.innerHTML = "<summary>" + L("Comment brancher le récepteur ?", "How do I plug in the receiver?") + "</summary>";
-        det.appendChild(steps); host.appendChild(det);
+        // L'explication suit le mode de connexion : étapes USB (d'origine) ou Bluetooth, jamais les deux.
+        steps.id = "c5xStepsUsb";
+        var bsteps = document.createElement("ol"); bsteps.className = "steps"; bsteps.id = "c5xStepsBle"; bsteps.hidden = true;
+        var bs = [[L("Prépare le boîtier 2 cartes", "Get the 2-board box ready"), L("La C5 (firmware 1.3.1 ou plus récent) et la XIAO ESP32-S3, avec une antenne 5,8 GHz. Matériel et boîtiers : Réglages › Matériel et firmware.", "The C5 (firmware 1.3.1 or newer) and the XIAO ESP32-S3, with a 5.8 GHz antenna. Hardware and cases: Settings › Hardware and firmware.")],
+          [L("Allume-le", "Switch it on"), L("Alimente-le avec sa batterie, près de ta gate et à portée du téléphone. Active le Bluetooth du téléphone.", "Power it from its battery, near your gate and within range of the phone. Turn on the phone's Bluetooth.")],
+          [L("Choisis Bluetooth puis connecte", "Pick Bluetooth, then connect"), L("Choisis « Bluetooth » ci-dessus et appuie sur « Connecter le boîtier Bluetooth ». La première fois, choisis-le dans la liste.", "Pick “Bluetooth” above and press “Connect the Bluetooth box”. The first time, pick it from the list.")]];
+        bsteps.innerHTML = bs.map(function (x, k) { return '<li><span class="n">' + (k + 1) + "</span><div><b>" + x[0] + '</b><div class="muted">' + x[1] + "</div></div></li>"; }).join("");
+        det.appendChild(steps); det.appendChild(bsteps); host.appendChild(det);
+        linkSteps();
       }
     }
     $("c5xRxHead").onclick = function () { openCat("hw"); };
@@ -3420,25 +3855,82 @@
     // C. Pilotes
     var pc = mk("c5xHomePilots", "card c5x-hcard",
       '<button class="c5x-hhead" id="c5xHpHead"><span class="c5x-hring">' + icon("pilots") + '</span><span class="c5x-htx"><b>' + L("Pilotes", "Pilots") + '</b><span id="c5xHpSub"></span></span>' + hicon("chev", "c5x-hchev") + "</button>" +
-      '<div class="c5x-hchips" id="c5xHpChips"></div><button class="ghost c5x-hadd" id="c5xHpAdd">' + hicon("plus") + "<span>" + L("Ajouter un pilote", "Add a pilot") + "</span></button>");
+      '<div class="c5x-hplist" id="c5xHpChips"></div><button class="ghost c5x-hadd" id="c5xHpAdd">' + hicon("plus") + "<span>" + L("Ajouter un pilote", "Add a pilot") + "</span></button><div id=\"c5xHpPick\"></div>");
     setup.insertBefore(pc, first);
     $("c5xHpHead").onclick = function () { openCat("pilots"); };
-    $("c5xHpAdd").onclick = function () { var b = $("btnAddPilot"); if (b && !b.hidden) b.click(); homeRender(); };
+    // Fiches pilotes pas encore sur la séance : on peut en choisir une à l'ajout (même identifiant, même historique).
+    function freeFiches() {
+      var on = ((summary() || { pilots: [] }).pilots).map(function (p) { return p.id; });
+      return registry().filter(function (r) { return r.id && on.indexOf(r.id) < 0; });
+    }
+    function addDone(f) {
+      var n0 = (summary() || { pilots: [] }).pilots.length;
+      var ok = hooks.addPilot ? hooks.addPilot(f || null) : false;
+      var s1 = summary(); if (ok && s1 && s1.pilots.length > n0) selPilot = s1.pilots.length - 1;   // le nouveau pilote est sélectionné
+      addOpen = false; delPilot = -1; editPilot = -1; forceChips = true; homeRender(); syncQuick();
+      return ok;
+    }
+    $("c5xHpAdd").onclick = function () {
+      editPilot = -1; delPilot = -1;
+      if (!freeFiches().length) { addDone(null); return; }   // aucune fiche à proposer : ajout direct, comme avant
+      addOpen = !addOpen; forceChips = true; homeRender();
+    };
+    $("c5xHpPick").onclick = function (e) {
+      var t = e.target.closest("button"); if (!t) return;
+      if (t.dataset.pfiche !== undefined) {
+        var f = freeFiches().filter(function (r) { return r.id === t.dataset.pfiche; })[0];
+        if (f && addDone({ id: f.id, name: f.name })) toast(L("« " + f.name + " » ajouté depuis sa fiche.", "“" + f.name + "” added from their record."), 2600);
+      } else if (t.dataset.pnew !== undefined) addDone(null);
+      else { addOpen = false; homeRender(); }
+    };
+    // Sélection, suppression (avec confirmation) : un seul écouteur pour toute la liste.
+    $("c5xHpChips").onclick = function (e) {
+      var t = e.target.closest("button"); if (!t) return;
+      var d = t.dataset, n = (summary() || { pilots: [] }).pilots.length;
+      forceChips = true;
+      if (d.pedit !== undefined || (d.psel !== undefined && +d.psel === selPilot)) { editPilot = +(d.pedit !== undefined ? d.pedit : d.psel); selPilot = editPilot; delPilot = -1; addOpen = false; }
+      else if (d.pok !== undefined || d.pedcancel !== undefined) {
+        var ei = editPilot, inp = $("c5xHpEdit");
+        if (d.pok !== undefined && inp) {
+          var cur = ((summary() || { pilots: [] }).pilots[ei] || {}).name, nv = (inp.value || "").trim();
+          if (!nv) { toast(L("Le nom ne peut pas être vide.", "The name can't be empty."), 2400); return; }
+          if (nv !== cur) {
+            var r = hooks.renamePilot ? hooks.renamePilot(ei, nv) : null;
+            if (!r || !r.ok) { toast(r && r.why === "dup" ? L("Un autre pilote de la séance porte déjà ce nom.", "Another pilot in the session already has that name.") : L("Renommage impossible.", "Can't rename."), 2800); return; }
+          }
+        }
+        editPilot = -1;
+      }
+      else if (d.psel !== undefined) { selPilot = +d.psel; delPilot = -1; editPilot = -1; addOpen = false; }
+      else if (d.pdel !== undefined) { editPilot = -1; addOpen = false; delPilot = +d.pdel; clearTimeout(delTimer); delTimer = setTimeout(function () { delPilot = -1; homeRender(); }, 8000); }
+      else if (d.pcancel !== undefined) { delPilot = -1; }
+      else if (d.pconfirm !== undefined) {
+        var i = +d.pconfirm, nm = ((summary() || { pilots: [] }).pilots[i] || {}).name || "";
+        delPilot = -1; clearTimeout(delTimer);
+        if (n > 1 && hooks.removePilot && hooks.removePilot(i)) {
+          if (selPilot > i || selPilot >= n - 1) selPilot = Math.max(0, selPilot - 1);
+          toast(L("Pilote « " + nm + " » supprimé. Son historique est conservé.", "Pilot “" + nm + "” deleted. Their history is kept."), 3000);
+        }
+      }
+      homeRender(); syncQuick();
+    };
+    $("c5xHpChips").onkeydown = function (e) {
+      if (!e.target || e.target.id !== "c5xHpEdit") return;
+      if (e.key === "Enter") { e.preventDefault(); var b = this.querySelector("[data-pok]"); if (b) b.click(); }
+      else if (e.key === "Escape") { editPilot = -1; forceChips = true; homeRender(); }
+    };
 
     // D. Calibration de la gate
     var cc = mk("c5xHomeCalib", "card c5x-hcard",
       '<button class="c5x-hhead" id="c5xHcHead"><span class="c5x-hring">' + hicon("calib") + '</span><span class="c5x-htx"><b>' + L("Calibrer la gate", "Calibrate the gate") + '</b><span id="c5xHcSub"></span></span>' + hicon("chev", "c5x-hchev") + "</button>");
     setup.insertBefore(cc, first);
-    $("c5xHcHead").onclick = function () {
-      if (!homeCon() || rx.nofw) { homeNeedRx(); return; }
-      if (hooks.calibrate) hooks.calibrate();
-    };
+    $("c5xHcHead").onclick = calibrateGo;
 
     // E/F. Mode de session et format de course : pilotent les boutons d'origine (#segMode).
     var origMode = $("segMode").closest("#setupOptions > div");
     if (origMode) origMode.classList.add("c5x-horig");
     var mc = mk("c5xHomeMode", "c5x-hsec",
-      '<div class="c5x-hlbl">' + hicon("practice") + L("Mode de session", "Session mode") + "</div>" +
+      '<div class="c5x-hlbl c5x-httl">' + hicon("practice") + L("Mode de session", "Session mode") + "</div>" +
       '<div class="c5x-hseg2" id="c5xHmSess"><button data-v="practice">' + hicon("practice") + "<span>" + L("Entraînement", "Practice") + '</span></button>' +
       '<button data-v="race">' + hicon("race") + "<span>" + L("Course", "Race") + "</span></button></div>" +
       '<div id="c5xHmFmtBox"><div class="c5x-hlbl">' + hicon("fmt_race") + L("Format de course", "Race format") + "</div>" +
@@ -3468,24 +3960,45 @@
     $("timeBox") && $("timeBox").querySelector("h2") && ($("timeBox").querySelector("h2").innerHTML = hicon("time") + "<span>" + L("Durée de course", "Race time") + "</span>");
     var hs = mk("c5xHomeSensBox", "c5x-hsec",
       '<div id="c5xHsPreset" class="c5x-hsec"><div class="c5x-hlbl">' + hicon("sens") + L("Sensibilité", "Sensitivity") + '</div><div id="c5xHomeSens"></div></div>' +
-      // Gate calibrée appliquée : ses seuils remplacent la sensibilité (le préréglage ne sert plus).
-      '<div id="c5xHsGate" class="c5x-hsec" hidden><div class="c5x-hlbl">' + hicon("calib") + L("Détection : seuils de la gate", "Detection: gate thresholds") + "</div>" +
+      // Gate calibrée en vol (ou seuils d'une ancienne calibration) : la sensibilité ne sert plus.
+      '<div id="c5xHsGate" class="c5x-hsec" hidden><div class="c5x-hlbl">' + hicon("calib") + L("Détection : gate calibrée", "Detection: calibrated gate") + "</div>" +
         '<div class="c5x-hgate"><b id="c5xHsGateName"></b><span id="c5xHsGateVal"></span></div>' +
-        '<p class="muted" style="margin:0;font-size:13px">' + L("La sensibilité ne s'applique pas : ce sont les seuils mesurés pour cette gate qui détectent les passages.",
-          "Sensitivity doesn't apply: the thresholds measured for this gate detect the passes.") + "</p>" +
+        '<p class="muted" id="c5xHsGateTxt" style="margin:0;font-size:13px"></p>' +
         '<button class="ghost" id="c5xHsUsePreset">' + L("Utiliser une sensibilité à la place", "Use a sensitivity instead") + "</button></div>" +
-      '<div class="c5x-hrow"><div class="c5x-hlbl">' + hicon("minlap") + L("Tour minimum (s)", "Minimum lap (s)") + '</div><div id="c5xHomeMinLap"></div></div>' +
       '<div id="c5xHomeVoice"></div>');
     lt.insertAdjacentElement("afterend", hs);
     $("c5xHsUsePreset").onclick = function () {   // même effet que décocher « valeurs personnalisées »
-      var c = $("chkThresholds"); if (!c || !c.checked) return;
-      c.checked = false; c.dispatchEvent(new Event("change"));
-      toast(L("Sensibilité utilisée. Pour revenir aux seuils de la gate : choisis-la dans « Session ».", "Sensitivity in use. To go back to the gate thresholds: pick it in “Session”."), 3500);
+      var c = $("chkThresholds"), done = hooks.flyOff ? hooks.flyOff() : false;
+      if (c && c.checked) { c.checked = false; c.dispatchEvent(new Event("change")); done = true; }
+      if (!done) return;
+      homeRender(); syncQuick();
+      toast(L("Sensibilité utilisée. Pour revenir à ta gate : choisis-la dans « Paramètres de session ».", "Sensitivity in use. To go back to your gate: pick it in “Session settings”."), 3500);
     };
 
-    // Session (drone, gate, piste) et record : gardés, plus bas et plus compacts.
-    var stb = $("btnStart");
-    ["c5xQuick", "c5xRecord"].forEach(function (id) { var el = $(id); if (el && stb) { el.classList.add("c5x-hcompact"); sets.insertBefore(el, stb); } });
+    // Réorganisation de la page Chrono (1.1.2). Les éléments existants sont déplacés tels quels (mêmes identifiants,
+    // mêmes états) : 1) « Paramètres de session » (drone, gate, piste, pilotes), 2) « Mode de session »,
+    // 3) « Calibrer la gate ou utiliser un preset » (calibration, sensibilité, tour minimum), puis Démarrer.
+    var stb = $("btnStart"), qk = $("c5xQuick"), rcd = $("c5xRecord");
+    if (qk && stb) {
+      qk.classList.add("c5x-hcompact");
+      var qh = qk.querySelector("h2"); if (qh) qh.innerHTML = hicon("practice") + L("Paramètres de session", "Session settings");   // même présentation que « Mode de session » (flèche + accent)
+      // Tour minimum : même élément d'origine (mêmes boutons, même valeur enregistrée), rangé dans « Mode de session ».
+      var mr = mk("c5xHomeMinRow", "c5x-hsub c5x-hrow",
+        '<div class="c5x-hlbl">' + hicon("minlap") + L("Temps de tour minimum (s)", "Minimum lap time (s)") + '</div><div id="c5xHomeMinLap"></div>');
+      mc.insertBefore(mr, $("modeHint") && $("modeHint").parentNode === mc ? $("modeHint") : null);
+      pc.classList.remove("card", "c5x-hcard"); pc.classList.add("c5x-hsub");
+      qk.appendChild(pc);
+      sets.insertBefore(qk, opts);
+    }
+    // La carte « Record perso » n'est plus affichée sur cette page : elle reste dans le document (masquée) pour que
+    // l'enregistrement, le calcul et les données des records personnels continuent de fonctionner comme avant.
+    if (rcd) { initHosts(); $("c5xPark").appendChild(rcd); }
+    if ($("c5xHomeVoice")) opts.appendChild($("c5xHomeVoice"));   // la voix suit le mode de session
+    var dc = mk("c5xHomeDetect", "card c5x-hcompact", "<h2>" + hicon("practice") + L("Calibrer la gate ou utiliser un preset", "Calibrate the gate or use a preset") + "</h2>");
+    cc.classList.remove("card", "c5x-hcard"); cc.classList.add("c5x-hsub");
+    dc.appendChild(cc); dc.appendChild(hs);
+    opts.insertAdjacentElement("afterend", dc);
+    var sgc = $("signalCard"); if (sgc) dc.insertAdjacentElement("afterend", sgc);   // graphique RSSI : à la suite de la détection
     if ($("c5xSetupSum")) $("c5xSetupSum").classList.add("c5x-horig");   // remplacé par les cartes ci-dessus (gardé pour le calcul de l'état)
 
     // Démarrer sans récepteur : on montre où se connecter au lieu d'un message en haut de page.
@@ -3499,9 +4012,106 @@
     if (conScr && !conScr.hidden && setup.hidden) { setup.hidden = false; try { hooks.refresh && hooks.refresh(); } catch (e) {} }
     var ct = $("connText");
     if (ct) new MutationObserver(function () { homeRender(); }).observe(ct, { childList: true, characterData: true, subtree: true });
+    calibBeta();
+    try { calibHelp(); minTip(); } catch (e) {}
     park();   // sensibilité, tour minimum et voix : à leur place sur l'accueil
     homeRender();
     setInterval(homeLive, 1000);
+  }
+  // Case « Régler à N % de votre meilleur tour » (conseil FPVGate, documentation C5MK : 70 % par défaut, réglable) :
+  // le temps de tour minimum suit N % du record de la piste choisie (tous les pilotes) ; sans piste choisie,
+  // du record de toutes les séances. Passe par le réglage existant (#minLapIn) : aucun changement de détection.
+  var recRaw = null, recKey = null, recBest = null, applying = false;
+  function trackRecord() {
+    var raw = histRaw();
+    var key = raw + "|" + (prefs.track || "");
+    if (key === recKey) return recBest;
+    recKey = key; recBest = null;
+    try {
+      var list = JSON.parse(raw || "[]");
+      if (Array.isArray(list)) list.forEach(function (x) {
+        if (!x || (prefs.track && x.track !== prefs.track)) return;
+        (x.pilots || []).forEach(function (p) {
+          (window.C5Data ? C5Data.recLaps(x.mode, p) : p.laps || []).forEach(function (l) { if (typeof l === "number" && isFinite(l) && l > 0 && (recBest === null || l < recBest)) recBest = l; });
+        });
+      });
+    } catch (e) {}
+    return recBest;
+  }
+  function pctMin() { var n = +prefs.minLapPct; return n >= 50 && n <= 95 && n % 5 === 0 ? n : 70; }
+  function minFrom(best) { return best ? Math.min(60, Math.max(1, Math.round(pctMin() / 100 * best * 10) / 10)) : null; }
+  function minTip() {
+    var inp = $("minLapIn"), st = inp && inp.closest(".stepper"); if (!st || !st.parentNode) return;
+    var lab = $("c5xMin70");
+    if (!lab) {
+      lab = document.createElement("label"); lab.className = "check"; lab.id = "c5xMin70";
+      var opts = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95].map(function (n) { return '<option value="' + n + '">' + n + (L(" %", "%")) + "</option>"; }).join("");
+      lab.innerHTML = '<input type="checkbox" id="chkMin70"><span><span id="c5xMinPre"></span><select id="c5xMinPct" aria-label="' + L("Pourcentage du meilleur tour", "Percentage of best lap") + '">' + opts + '</select><span id="c5xMinPost"></span></span>';
+      var pc = lab.querySelector("#c5xMinPct");
+      pc.addEventListener("click", function (e) { e.stopPropagation(); });
+      pc.addEventListener("change", function () { prefs.minLapPct = +this.value; savePrefs(); minTip(); });
+      st.insertAdjacentElement("afterend", lab);
+      $("chkMin70").addEventListener("change", function () { prefs.minLap70 = !!this.checked; savePrefs(); minTip(); });
+      // un réglage fait à la main (− / + / saisie) décoche la case : la valeur choisie par l'utilisateur est respectée
+      var off = function () { if (applying) return; if (prefs.minLap70) { prefs.minLap70 = false; savePrefs(); $("chkMin70").checked = false; refreshMin70Label(); } };
+      ["minLapMinus", "minLapPlus"].forEach(function (id) { $(id).addEventListener("click", off, true); });
+      inp.addEventListener("change", off, true);
+    }
+    $("chkMin70").checked = !!prefs.minLap70;
+    var best = trackRecord(), v = minFrom(best);
+    if (prefs.minLap70 && v !== null) {
+      var cur = parseFloat(String(inp.value).replace(",", "."));
+      if (!(Math.abs(cur - v) < 0.05)) {
+        applying = true;
+        try { inp.value = window.C5LANG === "en" ? v.toFixed(1) : v.toFixed(1).replace(".", ","); inp.dispatchEvent(new Event("change")); } finally { applying = false; }
+      }
+    }
+    refreshMin70Label(best, v);
+  }
+  function refreshMin70Label(best, v) {
+    var sp = document.querySelector("#c5xMin70 span"); if (!sp) return;
+    if (best === undefined) { best = trackRecord(); v = minFrom(best); }
+    var f = function (x) { return window.C5LANG === "en" ? x.toFixed(1) : x.toFixed(1).replace(".", ","); };
+    $("c5xMinPre").textContent = L("Régler à ", "Set to ");
+    var sel = $("c5xMinPct"); if (sel && document.activeElement !== sel) sel.value = String(pctMin());
+    $("c5xMinPost").textContent = L(" de votre meilleur tour", " of your best lap") +
+      (best ? " (" + f(v) + " s · " + L("record ", "best ") + f(best) + " s)" : " (" + L("aucun record pour l'instant", "no record yet") + ")");
+  }
+  // Assistant « Calibrer la gate » : conseils FPVGate pour la C5 (gate libre, passages de contrôle, canaux voisins). Texte seul.
+  function calibHelp() {
+    var top = document.querySelector("#calib .calib-top"); if (!top || $("c5xCalHelp")) return;
+    var d = document.createElement("div"); d.id = "c5xCalHelp";
+    d.innerHTML =
+      '<p class="muted c5x-calnote">' + L("À refaire si tu changes le circuit, la place du récepteur, le blindage, l'antenne ou la puissance du VTX. Garde les autres drones éteints pendant le vol.",
+        "Do it again if you change the track, the receiver's place, the shield, the antenna or the VTX power. Keep other quads off during the flight.") + "</p>" +
+      '<details class="c5x-caldet"><summary>' + L("Plusieurs pilotes : vérifier les canaux voisins", "Several pilots: check neighbouring channels") + "</summary><p class=\"muted c5x-calnote\">" +
+      L("Allume un seul quad à la fois et vérifie sur le graphique RSSI que seule la ligne de ce pilote monte. Si le canal voisin monte presque aussi haut que le passage d'un pilote plus faible, choisis des canaux plus espacés (par exemple IMD6, un jeu de canaux conçu pour limiter les interférences) ou baisse la puissance du VTX en pit.",
+        "Power one quad at a time and check on the RSSI graph that only that pilot's line rises. If a neighbouring channel rises almost as high as a weaker pilot's pass, pick channels that are further apart (for example IMD6, a channel set designed to limit interference) or lower the VTX pit power.") + "</p></details>";
+    // après la note « bêta » si elle est déjà là
+    var after = top.nextElementSibling && top.nextElementSibling.classList.contains("c5x-calnote") ? top.nextElementSibling : top;
+    after.insertAdjacentElement("afterend", d);
+  }
+  // Calibrage de la gate : fonction bêta (badge sur la carte de l'accueil et sur l'assistant, courte mention dans l'assistant). Le fonctionnement ne change pas.
+  function calibBeta() {
+    var badge = '<span class="c5x-beta">' + L("BÊTA", "BETA") + "</span>";
+    var b = document.querySelector("#c5xHcHead .c5x-htx b");
+    if (b && !b.querySelector(".c5x-beta")) b.insertAdjacentHTML("beforeend", badge);
+    var top = document.querySelector("#calib .calib-top"), t = top && top.querySelector("b");
+    if (t && !t.querySelector(".c5x-beta")) {
+      t.insertAdjacentHTML("beforeend", badge);
+      var n = document.createElement("p"); n.className = "muted c5x-calnote";
+      n.textContent = L("Fonction bêta : encore en cours de développement, elle peut évoluer.", "Beta feature: still in development, it may change.");
+      top.insertAdjacentElement("afterend", n);
+    }
+  }
+  // Calibration de la gate : même chemin depuis la liste « Gate » et depuis « Calibrer la gate ». Jamais silencieux :
+  // si elle ne peut pas démarrer, un message dit pourquoi (récepteur absent ou sans firmware, séance en cours, recherche du drone).
+  function calibrateGo() {
+    if (!homeCon() || rx.nofw) { homeNeedRx(); return; }
+    var why = hooks.calibBlock ? hooks.calibBlock() : null;
+    if (why === "run") { toast(L("Arrête la séance en cours avant de calibrer la gate.", "Stop the running session before calibrating the gate."), 3200); return; }
+    if (why === "scan") { toast(L("Recherche du drone en cours : attends la fin, puis recommence.", "Finding your quad: wait for it to finish, then try again."), 3200); return; }
+    if (hooks.calibrate) hooks.calibrate();
   }
   function homeNeedRx() {
     var c = $("c5xRxCard"); if (!c) return;
@@ -3530,13 +4140,25 @@
     if (!st) return;
     var recv = con && Date.now() - home.sigAt < 2500, nofw = con && rx.nofw && !rx.rebooting;
     document.body.classList.toggle("c5x-nofw", nofw);
-    var ttl = nofw ? L("Firmware absent", "No firmware") : con ? L("Connecté", "Connected") : L("Non connecté", "Not connected");
-    var hs = '<i class="c5x-hdot' + (nofw ? " idle" : con ? (recv ? " ok" : " idle") : " off") + '"></i>' + ttl;
+    // 1.0 RC : état du lien lisible d'un coup d'œil (USB, Bluetooth, recherche, reconnexion, coupé, erreur).
+    var bs = ble && !con ? bleSt() : null, bk = bs && bs.state || "";
+    var mute = con && !nofw && home.sigAt > 0 && Date.now() - home.sigAt > 10000;   // liaison ouverte mais muette
+    var ttl = nofw ? L("Firmware absent", "No firmware") : con ? (mute ? L("Liaison muette", "No readings") : L("Connecté", "Connected"))
+      : bk === "scan" ? L("Recherche Bluetooth…", "Searching (Bluetooth)…") : bk === "connecting" ? L("Connexion…", "Connecting…")
+      : bk === "reconnecting" ? L("Reconnexion…", "Reconnecting…") : bk === "btoff" ? L("Bluetooth désactivé", "Bluetooth off")
+      : bk === "error" ? L("Erreur Bluetooth", "Bluetooth error") : bk === "lost" ? L("Boîtier introuvable", "Box not found") : L("Non connecté", "Not connected");
+    var busy = bk === "scan" || bk === "connecting" || bk === "reconnecting";
+    var hs = '<i class="c5x-hdot' + (nofw || mute || busy ? " idle" : con ? (recv ? " ok" : " idle") : " off") + '"></i>' + ttl;
     if (st.innerHTML !== hs) st.innerHTML = hs;
-    var parts = [L("Récepteur C5", "C5 receiver"), ble ? "Bluetooth" : L("câble USB", "USB cable")];
+    var box = ble ? linkBox() : null;
+    var parts = [L("Récepteur C5", "C5 receiver"), ble ? "Bluetooth" + (box && box.name ? " · " + box.name : "") : L("câble USB", "USB cable")];
     if (rx.rebooting) parts.push(L("redémarrage de la carte…", "restarting the board…"));
     else if (nofw) parts.push(L("carte détectée, le firmware ne répond pas", "board found, the firmware isn't answering"));
+    else if (mute) parts.push(L("plus de mesures depuis ", "no readings for ") + Math.round((Date.now() - home.sigAt) / 1000) + L(" s : la C5 est-elle allumée ?", " s: is the C5 on?"));
     else if (con) parts.push(recv ? L("réception en cours", "receiving") : L("en attente de mesures", "waiting for readings"));
+    else if (bk === "reconnecting") parts.push(L("essai ", "attempt ") + (bs.attempt || 1) + (bs.nextInMs > 900 ? L(", suivant dans ", ", next in ") + Math.ceil(bs.nextInMs / 1000) + " s" : ""));
+    else if (bk === "btoff") parts.push(L("active le Bluetooth du téléphone", "turn on the phone's Bluetooth"));
+    else if ((bk === "error" || bk === "lost") && bs.msg) parts.push(bs.msg);
     var t = parts.join(" · ");
     if (sub.textContent !== t) sub.textContent = t;
     var h = "";
@@ -3548,6 +4170,8 @@
         '<p class="muted" style="font-size:13px">' + L("Vous venez d'installer le firmware ou de maintenir BOOT ? La carte est peut-être restée en mode installation : redémarrez-la.",
           "Just installed the firmware or held BOOT? The board may still be in install mode: restart it.") + "</p>" +
         '<button class="ghost" id="c5xNoFwHow">' + L("Comment faire ?", "How?") + "</button></div>";
+    } else if (bk === "reconnecting" || bk === "lost" || bk === "error") {
+      h = '<div class="c5x-hchips"><button class="ghost" id="c5xBleRetry" style="width:100%">' + L("Rechercher le boîtier maintenant", "Search for the box now") + "</button></div>";
     } else if (con) {
       var f = fwStatus(), a = ant.state;
       var chips = [];
@@ -3562,33 +4186,81 @@
         $("c5xNoFwReboot").onclick = function () { fwReboot(true); };
         $("c5xNoFwHow").onclick = function () { if (window.C5Tuto && C5Tuto.fwGuide) C5Tuto.fwGuide(false); };
       }
+      if ($("c5xBleRetry")) $("c5xBleRetry").onclick = function () { try { N.bleRetryNow(); } catch (e) {} toast(L("Recherche du boîtier…", "Searching for the box…"), 1800); };
     }
   }
   function homeRenderNow() {
     homeRxRender();
+    try { minTip(); } catch (e) {}
     var s = summary(); if (!s) return;
     // Pilotes
     var cols = colors || ["#3987e5", "#d95926", "#199e70", "#c98500"];
+    var multi = s.pilots.length > 1;
+    if (selPilot > s.pilots.length - 1) selPilot = Math.max(0, s.pilots.length - 1);
+    if (delPilot > s.pilots.length - 1) delPilot = -1;
+    var trash = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+    var pencil = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg>';
+    if (editPilot > s.pilots.length - 1) editPilot = -1;
     var chips = s.pilots.map(function (p, i) {
-      return '<span class="c5x-hchip c5x-hpil"><i style="background:' + esc(i === 0 ? pilotOneColor() : cols[i] || cols[0]) + '"></i>' + esc(p.name) + " · " + esc(p.ch) + "</span>";
+      var dot = '<i style="background:' + esc(i === 0 ? pilotOneColor() : cols[i] || cols[0]) + '"></i>';
+      if (delPilot === i) {
+        return '<div class="c5x-hpr conf" role="alertdialog" aria-label="' + L("Confirmer la suppression", "Confirm deletion") + '">' +
+          '<span class="c5x-hpt">' + dot + "<span>" + L("Supprimer ", "Delete ") + "<b>" + esc(p.name) + "</b> ?<small>" +
+          L("Son historique et ses records sont conservés.", "Their history and records are kept.") + "</small></span></span>" +
+          '<span class="c5x-hpb"><button class="ghost" data-pcancel="' + i + '">' + L("Annuler", "Cancel") + '</button>' +
+          '<button class="c5x-danger" data-pconfirm="' + i + '">' + L("Supprimer", "Delete") + "</button></span></div>";
+      }
+      if (editPilot === i) {
+        return '<div class="c5x-hpr edit">' + dot + '<input type="text" id="c5xHpEdit" class="c5x-hpin" maxlength="16" autocomplete="off" value="' + esc(p.name) + '" aria-label="' + L("Nom du pilote", "Pilot name") + '">' +
+          '<span class="c5x-hpb"><button class="ghost" data-pedcancel="' + i + '">' + L("Annuler", "Cancel") + '</button><button class="c5x-ok" data-pok="' + i + '">OK</button></span></div>';
+      }
+      return '<div class="c5x-hpr' + (multi && i === selPilot ? " on" : "") + '">' +
+        '<button class="c5x-hpsel" data-psel="' + i + '"' + (multi ? ' aria-pressed="' + (i === selPilot) + '"' : "") + ' title="' + L("Toucher le pilote sélectionné pour renommer", "Tap the selected pilot to rename") + '">' + dot +
+        '<span class="c5x-hpn">' + esc(p.name) + '</span><span class="c5x-hpc">' + esc(p.ch) + "</span></button>" +
+        '<button class="ghost c5x-hped" data-pedit="' + i + '" aria-label="' + L("Renommer le pilote ", "Rename pilot ") + esc(p.name) + '" title="' + L("Renommer", "Rename") + '">' + pencil + "</button>" +
+        (multi ? '<button class="ghost c5x-hpdel" data-pdel="' + i + '" aria-label="' + L("Supprimer le pilote ", "Delete pilot ") + esc(p.name) + '" title="' + L("Supprimer", "Delete") + '">' + trash + "</button>" : "") + "</div>";
     }).join("");
-    if ($("c5xHpChips").innerHTML !== chips) $("c5xHpChips").innerHTML = chips;
+    // Pendant la saisie d'un nom, la liste n'est pas redessinée par la mise à jour périodique (le texte tapé serait perdu).
+    if ((editPilot < 0 || forceChips) && $("c5xHpChips").innerHTML !== chips) {
+      var wasEdit = !!$("c5xHpEdit");
+      $("c5xHpChips").innerHTML = chips;
+      if (editPilot >= 0 && !wasEdit && $("c5xHpEdit")) { var ei2 = $("c5xHpEdit"); ei2.focus(); ei2.select(); }
+    }
+    forceChips = false;
+    var fl = ((registry() || []).filter(function (r) { return r.id && s.pilots.map(function (p) { return p.id; }).indexOf(r.id) < 0; }));
+    var pk = "";
+    if (addOpen && fl.length && !($("btnAddPilot") && $("btnAddPilot").hidden)) {
+      var cnt = regCounts(), gen = L("Pilote ", "Pilot ") + (s.pilots.length + 1);
+      pk = '<div class="c5x-hpick"><b>' + L("Ajouter un pilote", "Add a pilot") + "</b><small>" + L("Choisis une fiche déjà enregistrée, ou crée un pilote avec un nom générique (à renommer ensuite).", "Pick a saved record, or create a pilot with a generic name (rename it afterwards).") + "</small>" +
+        fl.map(function (r) { var n = (cnt[r.id] || { n: 0 }).n; return '<button class="c5x-hpf" data-pfiche="' + esc(r.id) + '"><span>' + esc(r.name) + '</span><span class="c5x-hpc">' + n + " session" + (n > 1 ? "s" : "") + "</span></button>"; }).join("") +
+        '<button class="c5x-hpf new" data-pnew="1">' + hicon("plus") + "<span>" + L("Nouveau pilote : ", "New pilot: ") + esc(gen) + '</span></button><button class="ghost" data-pclose="1">' + L("Annuler", "Cancel") + "</button></div>";
+    } else if (addOpen) addOpen = false;
+    if ($("c5xHpPick").innerHTML !== pk) $("c5xHpPick").innerHTML = pk;
     $("c5xHpSub").textContent = s.pilots.length + " / 4 · " + L("volent ensemble, chacun sur son canal", "flying together, each on their channel");
     var add = $("btnAddPilot");
     $("c5xHpAdd").hidden = !add || add.hidden;
     // Calibration : seulement ce que l'appli sait (seuils appliqués, modèle de gate).
     var q = null; try { q = hooks.quick ? hooks.quick() : null; } catch (e) {}
     var th = s.thresholds && s.thresholds[0], sens = (window.C5LANG === "en" ? SENS_EN : SENS_FR)[s.sens] || s.sens, ct;
-    if (s.sens === "auto") ct = L("Sensibilité Auto : seuils ajustés en vol", "Auto sensitivity: thresholds adjusted in flight");
+    var fly = s.fly || [], flyN = fly.filter(Boolean).length, flyTh = flyN > 0;
+    if (flyTh) ct = L("Calibrée en vol", "Calibrated in flight") + (flyN < s.pilots.length ? " · " + flyN + " / " + s.pilots.length + L(" pilotes", " pilots") : q && q.gate ? " · " + gateName(q.gate) : "");
+    else if (s.sens === "auto") ct = L("Sensibilité Auto : seuils ajustés en vol", "Auto sensitivity: thresholds adjusted in flight");
     else if (s.custom && th) ct = L("Seuils perso · entrée ", "Custom thresholds · entry ") + nb1(th.enterDb) + " / " + L("sortie ", "exit ") + nb1(th.exitDb) + " dB" +
       (q && q.gate ? " · " + gateName(q.gate) : "");
     else ct = L("Non calibrée · préréglage ", "Not calibrated · preset ") + sens + (th ? " (" + nb1(th.enterDb) + " / " + nb1(th.exitDb) + " dB)" : "");
     if (!homeCon()) ct += L(" · récepteur requis", " · receiver needed");
     // Sensibilité ou seuils de la gate (même règle que le chrono : seuils perso sauf en Auto).
-    var gateTh = !!(s.custom && s.sens !== "auto" && th);
-    $("c5xHsPreset").hidden = gateTh;
-    $("c5xHsGate").hidden = !gateTh;
-    if (gateTh) {
+    var gateTh = !flyTh && !!(s.custom && s.sens !== "auto" && th);
+    $("c5xHsPreset").hidden = gateTh || flyN === s.pilots.length;   // un pilote pas encore calibré garde la sensibilité
+    $("c5xHsGate").hidden = !gateTh && !flyTh;
+    $("c5xHsGateTxt").textContent = flyTh
+      ? L("L'appli reconnaît la gate apprise pendant ta calibration en vol et ignore les endroits du circuit qui lui ressemblent. La sensibilité ne s'applique pas.", "The app recognises the gate learned during your in-flight calibration and ignores the spots on the track that look like it. Sensitivity doesn't apply.")
+      : L("Seuils d'une ancienne calibration ou réglés à la main. Refais une calibration en vol : elle distingue mieux la gate.", "Thresholds from an old calibration or set by hand. Do an in-flight calibration: it tells the gate apart better.");
+    if (flyTh) {
+      var one = function (f) { return L("gate ", "gate ") + Math.round(f.gate) + " dB" + (isFinite(f.side) ? L(" · autre endroit ", " · other spot ") + Math.round(f.side) + " dB" : ""); };
+      $("c5xHsGateName").textContent = q && q.gate ? L("Gate « ", "Gate “") + gateName(q.gate) + L(" »", "”") : L("Gate calibrée en vol", "Gate calibrated in flight");
+      $("c5xHsGateVal").textContent = s.pilots.length === 1 ? one(fly[0]) : s.pilots.map(function (p, i) { return p.name + " : " + (fly[i] ? one(fly[i]) : L("pas encore calibré", "not calibrated yet")); }).join(" · ");
+    } else if (gateTh) {
       var same = s.thresholds.every(function (x) { return x.enterDb === th.enterDb && x.exitDb === th.exitDb; });
       $("c5xHsGateName").textContent = q && q.gate ? L("Gate « ", "Gate “") + gateName(q.gate) + L(" »", "”") : L("Seuils perso (calibration)", "Custom thresholds (calibration)");
       $("c5xHsGateVal").textContent = same
@@ -3608,91 +4280,23 @@
 
   // ---- crochets appelés par le script du chronomètre ----------------------------------------
   var colors = null, hooks = {};
-  // ---- Calibration : « le bon côté du drone » (1.1.1) ------------------------------------------------
-  // Un drone émet souvent plus d'un côté (antenne du VTX). Avant la calibration : animation vue de dessus
-  // (le drone pivote sur le yaw, le lobe d'émission tourne avec lui, la courbe du signal monte quand le côté
-  // fort regarde le centre de la gate) + lecture en direct du vrai signal avec le maximum atteint.
-  // Purement explicatif : ne touche ni aux mesures ni aux seuils.
-  var yaw = { raf: 0, hist: [], t0: 0, peak: null, low: null };
-  function yawHtml() {
-    var q = '<g stroke="var(--soft)" stroke-width="4" stroke-linecap="round"><line x1="-15" y1="-15" x2="15" y2="15"/><line x1="15" y1="-15" x2="-15" y2="15"/></g>' +
-      [[-15, -15], [15, -15], [15, 15], [-15, 15]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="none" stroke="var(--muted)" stroke-width="1.5" opacity=".8"/>'; }).join("") +
-      '<rect x="-7" y="-10" width="14" height="20" rx="3" fill="var(--panel2)" stroke="var(--text)" stroke-width="1.5"/>' +
-      '<path d="M0 -10 V-22" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/><circle cx="0" cy="-24" r="3.5" fill="var(--accent)"/>';
-    return '<div class="card c5x-yaw" id="c5xYaw">' +
-      '<h2 style="margin:0 0 6px;color:var(--text)">' + L("Le bon côté du drone", "The right side of the quad") + "</h2>" +
-      '<p style="margin:0">' + L("Un drone émet rarement autant de tous les côtés : un côté, souvent celui de l'antenne du VTX, donne plus de signal. Fais pivoter ton drone sur lui-même (yaw) devant la gate et repère quand le signal est le plus fort. Pour les 4 coins, tourne ce côté vers le centre de la gate.",
-        "A quad rarely transmits equally on every side: one side, often the VTX antenna side, gives more signal. Spin your quad on itself (yaw) in front of the gate and spot where the signal is strongest. For the 4 corners, turn that side towards the centre of the gate.") + "</p>" +
-      '<div class="c5x-yawrow">' +
-      '<svg class="c5x-yawsc" viewBox="0 0 150 160" aria-hidden="true">' +
-      '<line x1="20" y1="18" x2="130" y2="18" stroke="var(--line2)" stroke-width="8" stroke-linecap="round"/>' +
-      '<circle cx="75" cy="18" r="6" fill="var(--accent-fill)" stroke="var(--text)" stroke-width="1.5"/>' +
-      '<text x="75" y="40" text-anchor="middle" font-size="10" fill="var(--muted)">' + L("centre de la gate", "gate centre") + "</text>" +
-      '<line x1="75" y1="46" x2="75" y2="66" stroke="var(--line2)" stroke-width="1.5" stroke-dasharray="3 4"/>' +
-      '<g transform="translate(75 101)"><g id="c5xYawQ">' +
-      '<path d="M0 -12 C-24 -26 -20 -52 0 -56 C20 -52 24 -26 0 -12Z" fill="var(--accent)" opacity=".3"/>' + q + "</g></g></svg>" +
-      '<svg class="c5x-yawgr" viewBox="0 0 200 120" aria-hidden="true">' +
-      '<line x1="0" y1="22" x2="200" y2="22" stroke="var(--ok)" stroke-width="1" stroke-dasharray="4 4" opacity=".7"/>' +
-      '<text x="4" y="16" font-size="10" fill="var(--ok)">' + L("côté fort vers le centre", "strong side to centre") + "</text>" +
-      '<text x="4" y="114" font-size="10" fill="var(--muted)">' + L("côté faible", "weak side") + "</text>" +
-      '<polyline id="c5xYawLine" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" points=""/>' +
-      '<circle id="c5xYawDot" r="4.5" fill="var(--accent)" cx="196" cy="60"/></svg></div>' +
-      '<p class="c5x-yawst" id="c5xYawSt">&nbsp;</p>' +
-      '<div class="c5x-yawlive"><span id="c5xYawLive">' + L("Ton drone : en attente du signal…", "Your quad: waiting for signal…") + '</span>' +
-      '<button class="ghost" id="c5xYawReset">' + L("Remettre à zéro", "Reset") + "</button></div></div>";
-  }
-  function yawSignal(deg) { var r = deg * Math.PI / 180; return 0.5 + 0.5 * Math.cos(r); }   // 1 = côté fort vers le centre
-  function yawStart() {
-    cancelAnimationFrame(yaw.raf); yaw.hist = []; yaw.t0 = 0; yaw.peak = null; yaw.low = null;
-    var rb = $("c5xYawReset"); if (rb) rb.onclick = function () { yaw.peak = null; yaw.low = null; yawLive(yaw.last); };
-    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var PERIOD = reduce ? 14000 : 7000, lastS = -1;
-    function frame(t) {
-      var q = $("c5xYawQ"); if (!q) return;                 // écran quitté : arrêt
-      if (!yaw.t0) yaw.t0 = t;
-      var ph = ((t - yaw.t0) % PERIOD) / PERIOD;
-      // pivote, ralentit quand le côté fort passe face au centre (pour qu'on le voie)
-      var deg = 360 * (ph - Math.sin(2 * Math.PI * ph) / (2 * Math.PI) * 0.55);
-      q.setAttribute("transform", "rotate(" + deg.toFixed(1) + ")");
-      var v = yawSignal(deg) + (Math.sin(t / 97) + Math.sin(t / 41)) * 0.018;
-      yaw.hist.push(v); if (yaw.hist.length > 100) yaw.hist.shift();
-      var pts = yaw.hist.map(function (x, i) { return (196 - (yaw.hist.length - 1 - i) * 1.96).toFixed(1) + "," + (100 - x * 78).toFixed(1); }).join(" ");
-      $("c5xYawLine").setAttribute("points", pts);
-      $("c5xYawDot").setAttribute("cy", (100 - v * 78).toFixed(1));
-      var st = yawSignal(deg) > 0.85 ? 2 : yawSignal(deg) < 0.3 ? 0 : 1;
-      if (st !== lastS) {
-        lastS = st;
-        var e = $("c5xYawSt");
-        e.className = "c5x-yawst" + (st === 2 ? " ok" : "");
-        e.textContent = st === 2 ? L("✓ Côté fort vers le centre : signal au plus haut", "✓ Strong side to the centre: highest signal")
-          : st === 0 ? L("Côté faible vers le centre : le signal baisse", "Weak side to the centre: the signal drops")
-          : L("Le drone pivote…", "The quad turns…");
-      }
-      yaw.raf = requestAnimationFrame(frame);
-    }
-    yaw.raf = requestAnimationFrame(frame);
-  }
-  // Vrai signal du pilote (médiane récente, dBm) : valeur et meilleur niveau atteint.
-  function yawLive(db) {
-    yaw.last = db;
-    var e = $("c5xYawLive"); if (!e) return;
-    if (!Number.isFinite(db)) { e.textContent = L("Ton drone : aucune lecture, vérifie le canal du pilote", "Your quad: no reading, check the pilot's channel"); return; }
-    if (yaw.peak === null || db > yaw.peak) yaw.peak = db;
-    if (yaw.low === null || db < yaw.low) yaw.low = db;
-    // « côté fort » seulement après un tour où le signal a vraiment varié (≥ 3 dB), sinon le premier
-    // relevé serait pris pour le maximum.
-    var turned = yaw.peak - yaw.low >= 3;
-    var f = function (x) { var t = x.toFixed(1); return window.C5LANG === "en" ? t : t.replace(".", ","); };
-    var gap = yaw.peak - db;
-    e.innerHTML = L("Ton drone : ", "Your quad: ") + "<b>" + f(db) + " dB</b> · " + L("meilleur ", "best ") + f(yaw.peak) + " dB" +
-      (!turned ? ' <span class="c5x-yawhint">' + L("Tourne le drone sur lui-même", "Spin the quad on itself") + "</span>"
-        : gap <= 1.5 ? ' <span class="c5x-yawok">' + L("← côté fort", "← strong side") + "</span>" : "");
-  }
 
   window.C5X = {
-    yawDemo: { html: yawHtml, start: yawStart, live: yawLive },
     useColors: function (arr) { colors = arr; arr[0] = pilotOneColor(); },
     hooks: function (h) { hooks = h || {}; },
+    say: function (t, ms) { toast(t, ms || 3000); },
+    linkQuality: linkQuality,
+    linkToast: function () { var q = linkQuality(); if (q) toast(q.text, 3500); },
+    goAntenna: function () {   // niveau de réception de l'en-tête : mène au choix de l'antenne (Réglages › Matériel et firmware)
+      if (hooks.isRunning && hooks.isRunning()) { toast(L("Arrête la séance pour changer d'antenne.", "Stop the session to change the antenna."), 2800); return; }
+      openCat("hw", "c5xAntSec");
+    },   // message visible (utilisé quand la calibration ne peut pas démarrer)
+    nextGateName: function () {   // nom proposé à la fin d'une calibration : « Gate 1 », « Gate 2 »… (jamais un nom déjà pris)
+      var used = {}; gates().forEach(function (g) { used[g.name.trim().toLowerCase()] = 1; });
+      var n = gates().length + 1; while (used["gate " + n]) n++;
+      return "Gate " + n;
+    },
+    algoState: function () { return hooks.algoState ? hooks.algoState() : null; },   // lecture seule (tests)
     sessionEnded: sessionEnded,
     droneOptions: droneOptions, droneName: droneName, openDrones: openDrones,
     gates: gates, saveGate: saveGate, gateName: gateName,
@@ -3701,13 +4305,19 @@
     // Bouton Retour d'Android : ferme d'abord nos écrans. Renvoie true si traité.
     back: function () {
       if ($("c5xPatch")) { var px = $("c5xPatchX"); if (px) px.click(); else updPatchClose(); return true; }   // fenêtre de patch note
+      if ($("c5xFwNew")) { $("c5xFwNew").remove(); return true; }   // fenêtre « nouveau firmware »
       if (window.C5Tuto && C5Tuto.back()) return true;   // tutoriel / aide / proposition
       if (closeSheet()) return true;
       if (window.C5Flash && C5Flash.isOpen()) { C5Flash.close(); return true; }
       var c = document.getElementById("calib");
-      if (c && !c.hidden) { var b = document.getElementById("calCancel"); if (b) b.click(); return true; }
+      if (c && !c.hidden) { if (hooks.calibBack) hooks.calibBack(); return true; }   // calibration : écran précédent, puis fermeture
       if (!$("c5xPrefs").hidden && backToHub()) return true;
-      return closePanels();
+      if (closePanels()) return true;
+      if (hooks.isRunning && hooks.isRunning()) {   // séance en cours : deux Retour fermaient l'appli (AN-26)
+        toast(L("Session en cours : garde le doigt sur « Maintenir pour arrêter » pour la terminer.", "Session running: keep your finger on “Hold to stop” to end it."), 3500);
+        return true;
+      }
+      return false;
     },
     lang: function () { return prefs.voiceLang; },
     pref: function (k) { return prefs[k]; },
@@ -3730,13 +4340,13 @@
     tutoCtx: function () {
       var s = summary() || { pilots: [], thresholds: [] }, q = null;
       try { q = hooks.quick ? hooks.quick() : null; } catch (e) {}
-      var th = s.thresholds && s.thresholds[0], gateTh = !!(s.custom && s.sens !== "auto" && th);
+      var th = s.thresholds && s.thresholds[0], flyN = (s.fly || []).filter(Boolean).length, gateTh = flyN > 0 || !!(s.custom && s.sens !== "auto" && th);
       var dflt = function (p) { return /^(pilote|pilot)\s*\d*$/i.test(String(p.name || "").trim()); };
       return {
         con: homeCon(), ble: linkKind() === "ble", fwMissing: !!(homeCon() && rx.nofw),
         pilots: s.pilots.map(function (p) { return { name: p.name, ch: p.ch }; }),
         defaultPilots: s.pilots.length === 1 && dflt(s.pilots[0]), allDefault: s.pilots.length > 0 && s.pilots.every(dflt),
-        gateTh: gateTh, gateName: gateTh && q && q.gate ? gateName(q.gate) : "", enter: th ? th.enterDb : null, exit: th ? th.exitDb : null,
+        fly: flyN > 0, flyAll: flyN === s.pilots.length, gateTh: gateTh, gateName: gateTh && q && q.gate ? gateName(q.gate) : "", enter: th ? th.enterDb : null, exit: th ? th.exitDb : null,
         sens: s.sens, sensLabel: (window.C5LANG === "en" ? SENS_EN : SENS_FR)[s.sens] || s.sens || "",
         mode: s.mode || "practice", fmtVisible: !!($("c5xHmFmtBox") && !$("c5xHmFmtBox").hidden),
         sessions: history().length, running: !!(hooks.isRunning && hooks.isRunning()),

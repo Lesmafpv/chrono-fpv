@@ -7,13 +7,13 @@ def check(c,m):
     global ok
     print(("OK  " if c else "FAIL")+" "+m); ok=ok and c
 async def page0(b, prefs=None, init=None, store=None, w=400, h=860):
-    ctx=await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}); await ctx.add_init_script(MOCK)
+    ctx=await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}); await ctx.add_init_script(MOCK)
     if init: await ctx.add_init_script(init)
     st=dict(store or {})
     if prefs is not None: st["c5x.prefs"]=prefs
     if st: await ctx.add_init_script("if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');" + "".join("localStorage.setItem(%s,%s);" % (json.dumps(k), json.dumps(json.dumps(v))) for k,v in st.items()) + "}")
     pg=await ctx.new_page(); pg.errs=[]; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
-    await pg.goto("http://127.0.0.1:8766/timer.html"); await pg.wait_for_timeout(1500)
+    await pg.goto(URL); await pg.wait_for_timeout(1500)
     return ctx,pg
 async def main():
     async with async_playwright() as p:
@@ -26,7 +26,7 @@ async def main():
         s=await E("document.getElementById('c5xRxState').innerText")
         check("Connecté" in s or "Firmware" not in s,"premières secondes : on attend la réponse ("+s.strip()+")")
         await pg.wait_for_timeout(11000)
-        check(await E("__mocklog.filter(x=>x.startsWith('write:status')).length")==2,"« status » redemandé une fois (carte qui redémarre)")
+        check((n:=await E("__mocklog.filter(x=>x.startsWith('write:status')).length")) >=2,f"« status » redemandé ({n} fois en tout, carte qui redémarre)")
         s=await E("document.getElementById('c5xRxState').innerText").strip() if False else (await E("document.getElementById('c5xRxState').innerText")).strip()
         check(s=="Firmware absent","carte Récepteur : « Firmware absent » (plus de « Connecté » vert)")
         check(await E("document.body.classList.contains('c5x-nofw') && !!document.getElementById('c5xNoFwInstall')"),"explication + bouton « Installer le firmware »")

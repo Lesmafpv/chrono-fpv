@@ -192,3 +192,25 @@ test("comparateur : deux drones du même pilote", () => {
   const r = D.compare(h, { drone: "d1" }, { drone: "d2" });
   assert.equal(r.diff.best.winner, "b"); assert.equal(r.a.nSessions, 1);
 });
+
+// ---- 1.0 RC, audit lot 2 ----
+const sess2 = (id, mode, laps, extra = {}) => ({ id, date: id, mode, schema: 2, pilots: [{ pid: "p", name: "A", laps, ...extra }] });
+test("3 consécutifs : jamais à cheval sur deux sessions", () => {
+  const h = [sess2(1e12, "practice", [5, 5, 3]), sess2(1e12 + 1e6, "practice", [3, 3, 5])];
+  assert.equal(D.aggregate(D.rows(h, {})).stats.consec3, 11);
+  assert.equal(D.aggregate(D.rows([sess2(1e12, "practice", [5, 5]), sess2(1e12 + 1, "practice", [3])], {})).stats.consec3, null);
+});
+test("tour du départ (course N tours) : hors records et statistiques", () => {
+  const laps = [1.17, 6, 6.2];
+  assert.deepEqual(D.recLaps("race", { laps, goLap: true }), [6, 6.2]);
+  assert.deepEqual(D.recLaps("race", { laps, goLap: false }), laps);
+  assert.deepEqual(D.recLaps("race", { laps, total: 13.37 }), [6, 6.2]);      // session d'avant : total = somme des tours
+  assert.deepEqual(D.recLaps("race", { laps, total: 14.9 }), laps);           // ancienne règle : départ à la gate
+  assert.deepEqual(D.recLaps("practice", { laps, goLap: true }), laps);
+  assert.equal(D.aggregate(D.rows([sess2(1e12, "race", laps, { goLap: true })], {})).stats.best, 6);
+});
+test("session en cours : le tour du départ est retenu jusqu'à l'historique", () => {
+  const snap = D.parseLive(JSON.stringify(D.liveSnapshot({ id: 1, startedAt: 1e12, savedAt: 1e12, mode: "race", lapsToWin: 5, elapsedS: 9, pilots: [{ pid: "p", name: "A", mhz: 5658, laps: [1.2, 6], goLap: true }] })));
+  assert.equal(snap.pilots[0].goLap, true);
+  assert.equal(D.liveToHistory(snap).pilots[0].goLap, true);
+});

@@ -21,9 +21,15 @@ Full legal text: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 Third-party components with their own licences
 ----------------------------------------------------------------------------
 
-- XIAO ESP32-S3 bridge firmware (derived from ExpressLRS): GPL-3.0.
-  Its source code is shipped inside the app
-  (app/src/main/assets/firmwares/pont-xiao-s3-source.zip).
+- XIAO ESP32-S3 bridge firmware (derived from elrs-netpack by yanazoo,
+  https://github.com/yanazoo/elrs-netpack): GPL-3.0.
+  Its source code is in this repository (sources/pont-xiao-s3 and
+  sources/pont-xiao-s3-source.zip).
+- Modified FPVGate C5MK 1.3.1-bp4 receiver firmware: (c) Louis Hitchcock,
+  CC BY-NC-SA 4.0; changes under the same licence
+  (sources/c5mk-1.3.1-bp4.patch).
+- Vosk speech recognition (Alpha Cephei): Apache License 2.0.
+- JNA (Java Native Access): Apache License 2.0 or LGPL 2.1.
 - Fonts (Inter, Space Grotesk, Archivo, Orbitron, Rajdhani, Chakra Petch,
   Barlow Condensed, Share Tech Mono): SIL Open Font License 1.1.
   See app/src/main/assets/fonts/LICENSE-*.txt.

@@ -1,0 +1,73 @@
+Code source du pont XIAO ESP32-S3 (boîtier laptimer 2 cartes, OSD + Bluetooth)
+==============================================================================
+
+Ce dossier est le code source correspondant au firmware
+xiao-s3-pont-ble-complet.bin fourni avec l'appli Chrono FPV (1.1 bêta et suivantes).
+
+Origine
+  elrs-netpack, dossier elrs-espnow-bridge, de yanazoo :
+  https://github.com/yanazoo/elrs-netpack
+  commit 69624afbdb7bad678f0129e9dd37f223570bb8fb (6 décembre 2026)
+  Licence : GNU GPL version 3 (LICENSE-GPL-3.0.txt).
+
+Modifications (voir pont-xiao-s3.patch, aussi déjà appliquées dans elrs-espnow-bridge/)
+  - UART_BAUD réglable à la compilation (921600 bauds pour le boîtier).
+  - BRIDGE_NO_UPLINK : le pont n'écrit jamais vers la C5 (le fil D6 -> GPIO4 reste muet).
+  - BRIDGE_LED_PIN : la LED orange de la XIAO (GPIO21) clignote 40 ms à chaque envoi d'OSD.
+  - Chrono FPV 1.1 : environnement xiao_esp32s3_c5ble (BRIDGE_BLE) : la XIAO relie aussi le
+    téléphone à la C5 en Bluetooth Low Energy (service Nordic UART). Lignes du téléphone envoyées
+    à la C5 avec le préfixe « ~ » (C5MK 1.3.0-bp3, « link UART host »), trames de la C5 renvoyées
+    au téléphone ; mesures RSSI allégées (lib/blethin, testée par test/test_blethin.cpp).
+  - Chrono FPV 1.0 RC (pont v8, pont-v8-chrono-fpv-1.0.patch, déjà appliqué ; tests lib/blethin : 29) :
+    * puissance d'émission Bluetooth automatique (au lieu de +9 dBm fixes, la XIAO étant à quelques
+      centimètres de la C5) : réglée d'après le signal du téléphone pour qu'il la reçoive vers -65 dBm,
+      entre -21 et +9 dBm ; monte vite, descend par paliers ; annonce à +9 dBm hors connexion ;
+      « !txp N » la fixe (dBm, -24 à +20), « !txp auto » revient au réglage automatique ;
+    * entrées de même fréquence fusionnées avant l'envoi (le téléphone complète sa liste à 8 entrées :
+      1 pilote = 8 fois la même fréquence) : la plus forte est gardée avec son heure C5 ; la mesure
+      de la C5 ne change pas ; « !merge 0 » pour revenir aux 8 entrées ;
+    * jusqu'à 500 enregistrements par seconde (fenêtre minimale 2 ms au lieu de 5), plafond du
+      budget 40 000 octets/s, budget adapté au remplissage de la file d'envoi ;
+    * lecture de l'UART par blocs, au plus 2048 octets par tour de boucle ; jusqu'à 4 notifications par tour ;
+    * latence bornée : au-delà d'un quart de file, les enregistrements RSSI attendent la fenêtre suivante ;
+    * en Bluetooth, Wi-Fi (ESP-NOW) allumé seulement quand la C5 envoie de l'OSD (trame MSP), éteint
+      après 20 s sans OSD ; priorité radio au Bluetooth (esp_coex_preference_set) ;
+    * connexion rapide demandée au téléphone (7,5-15 ms) et paquets de 251 octets (data length) ;
+      une notification refusée par la pile est gardée et renvoyée ;
+    * « !info » : « bridge ble 8 … merge envoyées/reçues txp dBm [auto] rssi dBm ».
+  - Nouvel environnement PlatformIO xiao_esp32s3_c5box (RX = D7/GPIO44, TX = D6/GPIO43,
+    Serial1, canal ESP-NOW 1, USB CDC au démarrage).
+
+Compiler
+  cd elrs-espnow-bridge
+  pio run -e xiao_esp32s3_c5ble
+  (test PC : g++ -std=c++14 -I lib/blethin test/test_blethin.cpp && ./a.out)
+
+Fabriquer l'image complète (à écrire à l'adresse 0x0)
+  esptool --chip esp32s3 merge-bin -o xiao-s3-pont-ble-complet.bin \
+    --flash-mode dio --flash-size 8MB \
+    0x0 .pio/build/xiao_esp32s3_c5ble/bootloader.bin \
+    0x8000 .pio/build/xiao_esp32s3_c5ble/partitions.bin \
+    0xe000 <framework-arduinoespressif32>/tools/partitions/boot_app0.bin \
+    0x10000 .pio/build/xiao_esp32s3_c5ble/firmware.bin
+
+Pont v9 : mise à jour par Bluetooth (OTA)
+  - Le téléphone envoie « !ota begin <taille> <sha256> », puis le firmware ; le pont l'écrit dans sa zone
+    inactive et ne l'active que si l'empreinte SHA-256 est la bonne (sinon, ou liaison coupée / 15 s sans
+    données : abandon, le firmware qui tourne n'est pas touché).
+  - Table de partitions : default_8MB.csv (deux zones de 3,3 Mo). Passer de la v8 à la v9 se fait UNE fois par
+    USB avec l'image complète (xiao-s3-pont-ble-complet.bin, adresse 0x0) ; ensuite le fichier « app » seul
+    (.pio/build/xiao_esp32s3_c5ble/firmware.bin) peut être envoyé par Bluetooth.
+  - Modifications : pont-v9-ota-bluetooth.patch (par rapport à la v8) ; logique testable sur PC :
+      g++ -std=c++14 -I lib/otalogic test/test_otalogic.cpp -o t && ./t
+  - Pas de retour arrière automatique à la version précédente : en cas de souci, réécrire par USB.
+
+Pont v9 : mise à jour de la C5 par la liaison UART (« !ota c5 <taille> <sha256> <carte> »)
+  - Le pont est l'hôte du protocole « Firmware update » de FPVGate C5MK (docs/LINK_PROTOCOL.md, firmware 3) : lignes
+    Q / U / E / A avec somme XOR, morceaux binaires 0xA6, un morceau à la fois, renvoi après 300 ms (10 essais).
+    Le firmware reçu du téléphone passe par le tampon et le SHA-256 du pont avant d'être donné à la C5, qui vérifie
+    à son tour taille, SHA-256 et image, puis revient seule à l'ancienne image si elle n'est pas validée en 60 s.
+  - Validation de la nouvelle image : « ~node confirm-standalone » (la C5 ne passe pas en mode S3).
+  - Limite connue : une fois la C5 passée en mode S3 par la requête « Q », elle ignore les lignes « ~ » du pont
+    jusqu'à son redémarrage ; si la mise à jour échoue avant le redémarrage, il faut couper puis remettre son alimentation.
+  - Logique testable sur PC : g++ -std=c++14 -I lib/c5ota test/test_c5ota.cpp -o t && ./t

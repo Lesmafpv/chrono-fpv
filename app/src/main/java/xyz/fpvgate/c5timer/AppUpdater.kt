@@ -83,6 +83,28 @@ class AppUpdater(private val act: Activity, private val emit: (JSONObject) -> Un
         }.start()
     }
 
+    /**
+     * 1.0 bêta 4 : notes d'une version du firmware FPVGate C5MK publiée par Louis Hitchcock (GitHub, lecture
+     * publique), pour la fenêtre « nouveau firmware » du démarrage. Rien n'est téléchargé d'autre.
+     */
+    fun fwNotes(tag: String) {
+        if (!Regex("^v?[0-9A-Za-z._-]{1,32}$").matches(tag)) { emit(JSONObject().put("t", "fwnotes").put("tag", tag).put("ok", false)); return }
+        Thread {
+            val o = JSONObject().put("t", "fwnotes").put("tag", tag)
+            try {
+                val c = http("https://api.github.com/repos/LouisHitchcock/FPVGateC5MK/releases/tags/$tag")
+                c.setRequestProperty("Accept", "application/vnd.github+json")
+                if (c.responseCode != 200) throw Exception("HTTP ${c.responseCode}")
+                val r = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
+                o.put("ok", true).put("name", r.optString("name")).put("body", r.optString("body").take(6000))
+                    .put("published", r.optString("published_at")).put("url", r.optString("html_url"))
+            } catch (e: Exception) {
+                o.put("ok", false).put("msg", e.message ?: e.javaClass.simpleName)
+            }
+            emit(o)
+        }.start()
+    }
+
     fun download(url: String) {
         if (busy) return
         if (!url.startsWith(DL_PREFIX) || !url.endsWith(".apk", ignoreCase = true)) {
@@ -96,7 +118,7 @@ class AppUpdater(private val act: Activity, private val emit: (JSONObject) -> Un
                 val c = http(url)
                 if (c.responseCode != 200) throw Exception("HTTP ${c.responseCode}")
                 val total = c.contentLengthLong
-                if (total > MAX_APK) throw Exception("fichier trop gros")
+                if (total > MAX_APK) throw Exception(tr("fichier trop gros", "file too big"))
                 var done = 0L; var last = 0L
                 c.inputStream.use { inp ->
                     part.outputStream().use { out ->
@@ -105,14 +127,14 @@ class AppUpdater(private val act: Activity, private val emit: (JSONObject) -> Un
                             if (cancelled) throw InterruptedException()
                             val n = inp.read(buf); if (n < 0) break
                             out.write(buf, 0, n); done += n
-                            if (done > MAX_APK) throw Exception("fichier trop gros")
+                            if (done > MAX_APK) throw Exception(tr("fichier trop gros", "file too big"))
                             val now = System.currentTimeMillis()
                             if (now - last > 200) { last = now; emit(JSONObject().put("t", "progress").put("done", done).put("total", total)) }
                         }
                         out.fd.sync()
                     }
                 }
-                if (total > 0 && done != total) throw Exception("téléchargement incomplet")
+                if (total > 0 && done != total) throw Exception(tr("téléchargement incomplet", "incomplete download"))
                 val err = verify(part)
                 if (err != null) { part.delete(); emit(JSONObject().put("t", "error").put("code", err)); return@Thread }
                 part.renameTo(apk)

@@ -8,7 +8,7 @@ def check(c,msg):
     global ok
     print(("OK  " if c else "FAIL")+" "+msg); ok=ok and c
 async def page0(b, prefs=None, w=400, h=860, init=None, store=None, connect=False):
-    ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}, device_scale_factor=1)
+    ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}, device_scale_factor=1)
     await ctx.add_init_script(MOCK)
     if init: await ctx.add_init_script(init)
     st=dict(store or {})
@@ -16,7 +16,7 @@ async def page0(b, prefs=None, w=400, h=860, init=None, store=None, connect=Fals
     if st: await ctx.add_init_script("if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');" + "".join("localStorage.setItem(%s,%s);" % (json.dumps(k), json.dumps(json.dumps(v))) for k,v in st.items()) + "}")
     pg = await ctx.new_page(); pg.errs=[]
     pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("console", lambda m: m.type=="error" and pg.errs.append(m.text))
-    await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500)
+    await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500)
     if connect: await pg.evaluate("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(1300)
     return ctx, pg
 TUTO="JSON.parse(localStorage.getItem('c5x.tuto')||'null')"
@@ -99,12 +99,13 @@ async def main():
             if i<8: await nxt(E,pg,350)
         check("votre récepteur est connecté, en câble USB" in tx[1],"C5 déjà connecté : détecté et dit")
         check("Lesma" in tx[2] and "pas de pilote à sélectionner" in tx[2],"pilote existant : expliqué (nommé, pas de sélection inventée)")
-        check("déjà calibrée, « Gate RG »" in tx[3] and "Pas besoin de recommencer" in tx[3],"calibration déjà faite : signalée, sans demander de recommencer")
+        check("ancienne calibration" in tx[3] and "refaites-la en vol" in tx[3],"gate d'une ancienne calibration : conseille la calibration en vol")
         check("Course, max de tours" in tx[4],"mode réel annoncé (Max de tours)")
-        check("seuils" in tx[6] and "gate calibrée" in tx[6],"réglages : explique les seuils de la gate au lieu de la sensibilité")
+        check("seuils fixes" in tx[6] and "ancienne calibration" in tx[6],"réglages : explique les seuils de la gate au lieu de la sensibilité")
         # appuis bloqués : un tap sur Démarrer pendant le tutoriel ne lance rien
         await E("C5Tuto.start(6)"); await pg.wait_for_timeout(500)
-        bx=await E("(()=>{const r=document.getElementById('c5xStartBar').hidden?document.getElementById('btnStart').getBoundingClientRect():document.querySelector('#c5xStartBar button').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
+        await E("document.getElementById('btnStart').scrollIntoView({block:'center'})"); await pg.wait_for_timeout(300)
+        bx=await E("(()=>{const r=document.getElementById('btnStart').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()")
         await pg.mouse.click(bx[0],bx[1]); await pg.wait_for_timeout(400)
         check(await E("document.getElementById('scrRun').hidden"),"appuis sur l'appli bloqués pendant le tutoriel (Démarrer ne part pas)")
         # une session qui démarre ferme le tutoriel
@@ -180,7 +181,7 @@ async def main():
         check("Premier à N tours" in await E("document.getElementById('c5xTHelp').innerText"),"13. ⓘ Formats de course")
         await E("C5X.back()"); await pg.wait_for_timeout(100)
         await E("C5X.openSettings('timing')"); await pg.wait_for_timeout(400)
-        check(await E("document.querySelectorAll('#c5xPrefsBody .c5x-thelp').length")>=3,"13. ⓘ dans Réglages › Chronométrage (sensibilité, tour min, calibration)")
+        check(await E("document.querySelectorAll('#c5xPrefsBody .c5x-thelp').length")>=2,"13. ⓘ dans Réglages › Chronométrage (sensibilité, calibration ; tour min déplacé)")
         await E("document.querySelector('#c5xPrefsBody .c5x-thelp[data-help=calib]').click()"); await pg.wait_for_timeout(200)
         check(await E("!!document.getElementById('c5xTHelp')"),"   aide de la calibration depuis le menu Calibration")
         await E("C5X.back(); C5X.back(); C5X.back()"); await pg.wait_for_timeout(200)

@@ -8,13 +8,13 @@ def check(c,msg):
     global ok
     print(("OK  " if c else "FAIL")+" "+msg); ok=ok and c
 async def page0(b, prefs=None, w=400, h=860, init=None, keep=None):
-    ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}, device_scale_factor=2)
+    ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}, device_scale_factor=2)
     await ctx.add_init_script(MOCK)
     if init: await ctx.add_init_script(init)
     if prefs is not None: await ctx.add_init_script("if(!sessionStorage.getItem('__p')){sessionStorage.setItem('__p','1');localStorage.setItem('c5x.prefs', %s)}" % json.dumps(json.dumps(prefs)))
     pg = await ctx.new_page(); pg.errs=[]
     pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("console", lambda m: m.type=="error" and pg.errs.append(m.text))
-    await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1800)
+    await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1800)
     return ctx, pg
 CFG="JSON.parse(localStorage.getItem('c5mk.timer')||'{}')"
 async def main():
@@ -46,9 +46,9 @@ async def main():
         # ---- 2. commandes de l'accueil, récepteur connecté
         ctx,pg=await page(b,{"theme":"competition"}); E=pg.evaluate
         await pg.wait_for_timeout(800)
-        n0=await E("document.querySelectorAll('#c5xHpChips .c5x-hchip').length")
+        n0=await E("document.querySelectorAll('#c5xHpChips .c5x-hpr').length")
         await E("document.getElementById('c5xHpAdd').click()"); await pg.wait_for_timeout(300)
-        n1=await E("document.querySelectorAll('#c5xHpChips .c5x-hchip').length")
+        n1=await E("document.querySelectorAll('#c5xHpChips .c5x-hpr').length")
         check(n1==n0+1 and await E(CFG+".pilots.length")==n0+1,f"ajouter un pilote : {n0} -> {n1}")
         for _ in range(4): await E("document.getElementById('c5xHpAdd').click()"); await pg.wait_for_timeout(150)
         check(await E(CFG+".pilots.length")==4 and await E("document.getElementById('c5xHpAdd').hidden"),"4 pilotes max : bouton Ajouter masqué")

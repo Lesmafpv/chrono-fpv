@@ -55,6 +55,7 @@ class FirmwareFlasher(
     @Volatile private var parts: List<Part>? = null
     @Volatile var busy = false; private set
     @Volatile private var current: EspRomFlasher? = null
+    @Volatile private var cancelReq = false
     @Volatile private var permLatch: CountDownLatch? = null
 
     private val permReceiver = object : BroadcastReceiver() {
@@ -115,11 +116,11 @@ class FirmwareFlasher(
                 act.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                     if (c.moveToFirst()) c.getString(0)?.let { name = it }
                 }
-                val bytes = act.contentResolver.openInputStream(uri)?.use { readAll(it) } ?: throw IOException("lecture impossible")
+                val bytes = act.contentResolver.openInputStream(uri)?.use { readAll(it) } ?: throw IOException(tr("lecture impossible", "can't read it"))
                 setImage(name, bytes, false)
             } catch (e: Exception) {
                 image = null
-                ev(JSONObject().put("t", "file").put("error", e.message ?: "erreur"))
+                ev(JSONObject().put("t", "file").put("error", e.message ?: tr("erreur", "error")))
             }
         }
     }
@@ -130,13 +131,13 @@ class FirmwareFlasher(
         while (true) {
             val n = s.read(b); if (n < 0) break
             out.write(b, 0, n)
-            if (out.size() > MAX_FILE) throw IOException("fichier trop gros (plus de 16 Mo)")
+            if (out.size() > MAX_FILE) throw IOException(tr("fichier trop gros (plus de 16 Mo)", "file too big (over 16 MB)"))
         }
         return out.toByteArray()
     }
 
     private fun setImage(name: String, bytes: ByteArray, bundled: Boolean) {
-        if (bytes.isEmpty()) throw IOException("fichier vide")
+        if (bytes.isEmpty()) throw IOException(tr("fichier vide", "empty file"))
         image = bytes; imageName = name; imageBundled = bundled; parts = null; apiMeta = null
         Diag.log("Firmware : ${if (bundled) "intégré" else "fichier"} « $name » (${bytes.size} octets)")
         ev(describeFile(0))
@@ -154,13 +155,13 @@ class FirmwareFlasher(
             try {
                 val idx = JSONArray(act.assets.open("firmwares/index.json").use { String(it.readBytes(), Charsets.UTF_8) })
                 val entry = (0 until idx.length()).map { idx.getJSONObject(it) }.firstOrNull { it.optString("file") == file }
-                    ?: throw IOException("firmware inconnu")
+                    ?: throw IOException(tr("firmware inconnu", "unknown firmware"))
                 val ps = entry.optJSONArray("parts")
                 if (ps != null) {   // paquet en plusieurs fichiers
                     val list = (0 until ps.length()).map { i ->
                         val o = ps.getJSONObject(i)
                         val f = o.getString("file")
-                        if (f.contains("..")) throw IOException("nom invalide")
+                        if (f.contains("..")) throw IOException(tr("nom invalide", "invalid name"))
                         Part(f.substringAfterLast('/'), Integer.decode(o.getString("offset")), act.assets.open("firmwares/$f").use { readAll(it) })
                     }.sortedBy { it.offset }
                     val main = list.maxByOrNull { it.data.size }!!
@@ -169,12 +170,12 @@ class FirmwareFlasher(
                     ev(describeFile(0))
                     return@execute
                 }
-                if (file.contains('/') || !file.endsWith(".bin")) throw IOException("nom invalide")
+                if (file.contains('/') || !file.endsWith(".bin")) throw IOException(tr("nom invalide", "invalid name"))
                 val bytes = act.assets.open("firmwares/$file").use { readAll(it) }
                 setImage(file, bytes, true)
             } catch (e: Exception) {
                 image = null
-                ev(JSONObject().put("t", "file").put("error", e.message ?: "erreur"))
+                ev(JSONObject().put("t", "file").put("error", e.message ?: tr("erreur", "error")))
             }
         }
     }
@@ -228,7 +229,7 @@ class FirmwareFlasher(
                 if (code != 200) throw IOException("HTTP $code")
                 val txt = c.inputStream.use { String(readAll(it), Charsets.UTF_8) }
                 val idx = JSONObject(txt)
-                if (idx.optInt("schema", 0) != 1) throw IOException("format d'index inconnu (schema ${idx.optInt("schema")})")
+                if (idx.optInt("schema", 0) != 1) throw IOException(tr("format d'index inconnu (schema ${idx.optInt("schema")})", "unknown index format (schema ${idx.optInt("schema")})"))
                 apiDir.mkdirs(); idxFile.writeText(txt)
                 ev(o.put("ok", true).put("offline", false).put("index", annotate(idx)))
             } catch (e: Exception) {
@@ -237,7 +238,7 @@ class FirmwareFlasher(
                     val idx = JSONObject(idxFile.readText())
                     ev(o.put("ok", true).put("offline", true).put("index", annotate(idx)))
                 } catch (_: Exception) {
-                    ev(o.put("ok", false).put("error", e.message ?: "réseau indisponible"))
+                    ev(o.put("ok", false).put("error", e.message ?: tr("réseau indisponible", "network unavailable")))
                 }
             }
         }.start()
@@ -247,7 +248,7 @@ class FirmwareFlasher(
     fun apiLoad(version: String, board: String) {
         worker.execute {
             try {
-                if (!safe(version) || !safe(board)) throw IOException("nom invalide")
+                if (!safe(version) || !safe(board)) throw IOException(tr("nom invalide", "invalid name"))
                 val idx = JSONObject(idxFile.readText())
                 val bd = idx.getJSONObject("versions").getJSONObject(version).getJSONObject("boards").getJSONObject(board)
                 val ps = bd.getJSONArray("parts")
@@ -256,22 +257,22 @@ class FirmwareFlasher(
                 val list = (0 until ps.length()).map { i ->
                     val p = ps.getJSONObject(i)
                     val name = p.getString("file"); val want = p.getString("sha256").lowercase()
-                    if (!safe(name)) throw IOException("nom de fichier invalide")
+                    if (!safe(name)) throw IOException(tr("nom de fichier invalide", "invalid file name"))
                     val f = File(apiDir, "$version/$board/$name")
                     var data: ByteArray? = if (f.isFile) f.readBytes() else null
                     if (data != null && sha256(data) != want) { f.delete(); data = null }   // cache abîmé ou périmé
                     if (data == null) {
-                        if (apiKey.isBlank()) throw EspRomFlasher.FlashError("clé API FPVGate manquante : saisis-la dans Réglages › Matériel et firmware, ou connecte-toi une fois avec une version de l'appli qui l'inclut.")
+                        if (apiKey.isBlank()) throw EspRomFlasher.FlashError(tr("clé API FPVGate manquante : saisis-la dans Réglages › Matériel et firmware, ou connecte-toi une fois avec une version de l'appli qui l'inclut.", "FPVGate API key missing: enter it in the firmware update screen, or use a version of the app that includes it."))
                         val base = p.optString("url").ifEmpty { "$API/dl/c5mk/$version/$board/$name" }
                         val url = base + (if (base.contains('?')) "&" else "?") + "src=${q(BuildConfig.FPVGATE_API_SRC)}&cv=${q(appVersion())}"
                         val c = http(url, true)
                         when (val code = c.responseCode) {
                             200 -> {}
-                            401 -> throw EspRomFlasher.FlashError("clé API manquante (401)")
-                            403 -> throw EspRomFlasher.FlashError("clé API refusée (403) : vérifie la clé saisie")
-                            404 -> throw EspRomFlasher.FlashError("fichier introuvable sur le serveur (404)")
-                            502, 503 -> throw EspRomFlasher.FlashError("serveur FPVGate momentanément indisponible ($code), réessaie dans un instant")
-                            else -> throw EspRomFlasher.FlashError("téléchargement refusé (HTTP $code)")
+                            401 -> throw EspRomFlasher.FlashError(tr("clé API manquante (401)", "API key missing (401)"))
+                            403 -> throw EspRomFlasher.FlashError(tr("clé API refusée par le serveur (403)", "API key refused by the server (403)"))
+                            404 -> throw EspRomFlasher.FlashError(tr("fichier introuvable sur le serveur (404)", "file not found on the server (404)"))
+                            502, 503 -> throw EspRomFlasher.FlashError(tr("serveur FPVGate momentanément indisponible ($code), réessaie dans un instant", "FPVGate server temporarily unavailable ($code), try again in a moment"))
+                            else -> throw EspRomFlasher.FlashError(tr("téléchargement refusé (HTTP $code)", "download refused (HTTP $code)"))
                         }
                         val out = java.io.ByteArrayOutputStream(p.optInt("size", 1 shl 16))
                         c.inputStream.use { ins ->
@@ -280,15 +281,15 @@ class FirmwareFlasher(
                                 out.write(buf, 0, n)
                                 val now = System.currentTimeMillis()
                                 if (now - last > 150) { last = now; ev(JSONObject().put("t", "dl").put("file", name).put("p", ((done + out.size()).toDouble() / total).coerceAtMost(1.0))) }
-                                if (out.size() > MAX_FILE) throw IOException("fichier trop gros")
+                                if (out.size() > MAX_FILE) throw IOException(tr("fichier trop gros", "file too big"))
                             }
                         }
                         val got = out.toByteArray()
-                        if (sha256(got) != want) throw EspRomFlasher.FlashError("$name : empreinte SHA-256 différente de l'index. Fichier refusé, rien n'est écrit.")
+                        if (sha256(got) != want) throw EspRomFlasher.FlashError(tr("$name : empreinte SHA-256 différente de l'index. Fichier refusé, rien n'est écrit.", "$name: SHA-256 differs from the index. File refused, nothing is written."))
                         f.parentFile?.mkdirs()
                         val tmp = File(f.path + ".part"); tmp.writeBytes(got); tmp.renameTo(f)
                         data = got
-                        log("$name téléchargé et vérifié (SHA-256)")
+                        log(tr("$name téléchargé et vérifié (SHA-256)", "$name downloaded and checked (SHA-256)"))
                     }
                     done += data.size
                     Part(name, p.getInt("offset"), data)
@@ -301,7 +302,7 @@ class FirmwareFlasher(
                 ev(describeFile(0))
             } catch (e: Exception) {
                 image = null; parts = null; apiMeta = null
-                ev(JSONObject().put("t", "file").put("error", e.message ?: "erreur"))
+                ev(JSONObject().put("t", "file").put("error", e.message ?: tr("erreur", "error")))
             }
         }
     }
@@ -332,7 +333,7 @@ class FirmwareFlasher(
     }
 
     private fun describeFile(offset: Int): JSONObject {
-        val img = image ?: return JSONObject().put("t", "file").put("error", "aucun fichier")
+        val img = image ?: return JSONObject().put("t", "file").put("error", tr("aucun fichier", "no file"))
         parts?.let { list ->
             val info = partsInfo(list)
             val a = JSONArray()
@@ -352,7 +353,13 @@ class FirmwareFlasher(
     fun fileInfo(offset: Int): String = describeFile(offset).toString()
 
     // ---- flashage ------------------------------------------------------------------------------------
-    fun cancel() { current?.cancelled = true }
+    fun cancel() {
+        cancelReq = true
+        current?.cancelled = true
+        permLatch?.countDown()   // n'attend plus la réponse à la demande d'autorisation USB
+    }
+    /** Annulation demandée avant que l'outil de flash existe (préparation, autorisation). */
+    private fun checkCancelled() { if (cancelReq) throw EspRomFlasher.FlashError(EspRomFlasher.CANCELLED_BEFORE) }
 
     /**
      * Restart on the firmware. ESP32-C5 on its own USB: watchdog reset (a plain RTS pulse can leave it
@@ -360,8 +367,8 @@ class FirmwareFlasher(
      */
     private fun restart(f: EspRomFlasher, esp: Boolean, chip: Int?) {
         if (esp && chip == 23) {
-            try { f.watchdogResetC5(); log("Redémarrage complet (chien de garde)"); return }
-            catch (e: Exception) { log("Redémarrage par chien de garde impossible (${e.message}), impulsion RTS") }
+            try { f.watchdogResetC5(); log(tr("Redémarrage complet (chien de garde)", "Full restart (watchdog)")); return }
+            catch (e: Exception) { log(tr("Redémarrage par chien de garde impossible (${e.message}), impulsion RTS", "Watchdog restart failed (${e.message}), RTS pulse")) }
         }
         f.hardReset(esp)
     }
@@ -396,10 +403,10 @@ class FirmwareFlasher(
                 port = p
                 val io = object : EspRomFlasher.Port {
                     override fun write(data: ByteArray) {
-                        try { p.write(data, 1000) } catch (e: IOException) { throw EspRomFlasher.FlashError("écriture USB : ${e.message}") }
+                        try { p.write(data, 1000) } catch (e: IOException) { throw EspRomFlasher.FlashError(tr("écriture USB : ${e.message}", "USB write: ${e.message}")) }
                     }
                     override fun read(buf: ByteArray, timeoutMs: Int): Int =
-                        try { maxOf(0, p.read(buf, maxOf(1, timeoutMs))) } catch (e: IOException) { throw EspRomFlasher.FlashError("lecture USB : ${e.message}") }
+                        try { maxOf(0, p.read(buf, maxOf(1, timeoutMs))) } catch (e: IOException) { throw EspRomFlasher.FlashError(tr("lecture USB : ${e.message}", "USB read: ${e.message}")) }
                     override fun setDtr(on: Boolean) { try { p.dtr = on } catch (_: Exception) {} }
                     override fun setRts(on: Boolean) { try { p.rts = on } catch (_: Exception) {} }
                 }
@@ -424,38 +431,41 @@ class FirmwareFlasher(
 
     fun start(deviceId: Int, offset: Int, force: Boolean) {
         if (busy) return
-        val img = image ?: run { ev(JSONObject().put("t", "error").put("m", "Choisis d'abord un fichier .bin")); return }
+        val img = image ?: run { ev(JSONObject().put("t", "error").put("m", tr("Choisis d'abord un fichier .bin", "Choose a .bin file first"))); return }
         busy = true
+        cancelReq = false
         worker.execute {
             var port: UsbSerialPort? = null
             var esp = false
             try {
                 val d = usb.deviceList.values.firstOrNull { it.deviceId == deviceId }
-                    ?: throw EspRomFlasher.FlashError("la carte n'est plus branchée")
+                    ?: throw EspRomFlasher.FlashError(tr("la carte n'est plus branchée", "the board is no longer plugged in"))
                 esp = d.vendorId == UsbBridge.VID && d.productId == UsbBridge.PID
                 val multi = parts
                 val regions: List<Part> = multi ?: listOf(Part(imageName, offset, img))
                 val info = if (multi != null) partsInfo(multi) else EspRomFlasher.inspectImage(img, offset)
-                if (multi == null && offset % 0x1000 != 0) throw EspRomFlasher.FlashError("l'adresse doit être un multiple de 0x1000")
+                if (multi == null && offset % 0x1000 != 0) throw EspRomFlasher.FlashError(tr("l'adresse doit être un multiple de 0x1000", "the address must be a multiple of 0x1000"))
                 if (multi == null && !force && offset == 0 && !info.complete)
-                    throw EspRomFlasher.FlashError("ce fichier n'est pas une image complète (bootloader + table de partitions). Écrit à 0x0, la carte ne démarrerait plus. Coche « Je sais ce que je fais » pour forcer.")
+                    throw EspRomFlasher.FlashError(tr("ce fichier n'est pas une image complète (bootloader + table de partitions). Écrit à 0x0, la carte ne démarrerait plus. Coche « Je sais ce que je fais » pour forcer.", "this file isn't a full image (bootloader + partition table). Written at 0x0, the board would no longer start. Tick “I know what I'm doing” to force it."))
 
                 track("api_flash_started")
                 // Libère le port : la page lâche la carte.
-                log("Préparation…")
+                log(tr("Préparation…", "Preparing…"))
                 usbBridge.suspendForFlash()
                 Thread.sleep(300)
+                checkCancelled()
 
                 if (!usb.hasPermission(d)) {
-                    log("Autorisation USB demandée…")
+                    log(tr("Autorisation USB demandée…", "Asking for USB permission…"))
                     val latch = CountDownLatch(1); permLatch = latch
                     val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
                     usb.requestPermission(d, PendingIntent.getBroadcast(act, 2, Intent(ACTION_PERM).setPackage(act.packageName), flags))
                     latch.await(60, TimeUnit.SECONDS)
-                    if (!usb.hasPermission(d)) throw EspRomFlasher.FlashError("autorisation USB refusée")
+                    checkCancelled()
+                    if (!usb.hasPermission(d)) throw EspRomFlasher.FlashError(tr("autorisation USB refusée", "USB permission refused"))
                 }
                 val drv: UsbSerialDriver = prober.probeDevice(d) ?: CdcAcmSerialDriver(d)
-                val conn = usb.openDevice(d) ?: throw EspRomFlasher.FlashError("impossible d'ouvrir la carte (utilisée par une autre appli ?)")
+                val conn = usb.openDevice(d) ?: throw EspRomFlasher.FlashError(tr("impossible d'ouvrir la carte (utilisée par une autre appli ?)", "can't open the board (used by another app?)"))
                 val p = drv.ports[0]
                 p.open(conn)
                 p.setParameters(115200, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
@@ -463,17 +473,19 @@ class FirmwareFlasher(
 
                 val io = object : EspRomFlasher.Port {
                     override fun write(data: ByteArray) {
-                        try { p.write(data, 2000) } catch (e: IOException) { throw EspRomFlasher.FlashError("écriture USB : ${e.message}") }
+                        try { p.write(data, 2000) } catch (e: IOException) { throw EspRomFlasher.FlashError(tr("écriture USB : ${e.message}", "USB write: ${e.message}")) }
                     }
                     override fun read(buf: ByteArray, timeoutMs: Int): Int =
-                        try { maxOf(0, p.read(buf, maxOf(1, timeoutMs))) } catch (e: IOException) { throw EspRomFlasher.FlashError("lecture USB : ${e.message}") }
+                        try { maxOf(0, p.read(buf, maxOf(1, timeoutMs))) } catch (e: IOException) { throw EspRomFlasher.FlashError(tr("lecture USB : ${e.message}", "USB read: ${e.message}")) }
                     override fun setDtr(on: Boolean) { try { p.dtr = on } catch (_: Exception) {} }
                     override fun setRts(on: Boolean) { try { p.rts = on } catch (_: Exception) {} }
                 }
                 val f = EspRomFlasher(io, ::log)
                 current = f
+                f.cancelled = cancelReq
+                f.checkCancelled()
 
-                log("Passage en mode téléchargement…")
+                log(tr("Passage en mode téléchargement…", "Switching to download mode…"))
                 if (esp) f.resetUsbJtagToBootloader() else f.resetClassicToBootloader()
                 var ok = f.sync()
                 if (!ok) {   // autre séquence, puis sans reset (BOOT maintenu à la main)
@@ -481,14 +493,14 @@ class FirmwareFlasher(
                     ok = f.sync()
                 }
                 if (!ok) ok = f.sync(10)
-                if (!ok) throw EspRomFlasher.FlashError("la carte ne répond pas en mode téléchargement. Débranche-la, maintiens le bouton BOOT, rebranche-la, relâche BOOT, puis réessaie.")
+                if (!ok) throw EspRomFlasher.FlashError(tr("la carte ne répond pas en mode téléchargement. Débranche-la, maintiens le bouton BOOT, rebranche-la, relâche BOOT, puis réessaie.", "the board doesn't answer in download mode. Unplug it, hold the BOOT button, plug it back in, release BOOT, then try again."))
 
                 val chip = f.readChipId()
-                log("Puce détectée : ${EspRomFlasher.chipName(chip)}")
+                log(tr("Puce détectée : ${EspRomFlasher.chipName(chip)}", "Chip found: ${EspRomFlasher.chipName(chip)}"))
                 ev(JSONObject().put("t", "chip").put("chip", chip ?: JSONObject.NULL).put("name", EspRomFlasher.chipName(chip)))
-                if (chip == null) throw EspRomFlasher.FlashError("puce non reconnue")
+                if (chip == null) throw EspRomFlasher.FlashError(tr("puce non reconnue", "unknown chip"))
                 if (info.chipId != null && info.chipId != chip)
-                    throw EspRomFlasher.FlashError("ce firmware est pour ${EspRomFlasher.chipName(info.chipId)}, la carte est un ${EspRomFlasher.chipName(chip)}. Rien n'a été écrit.")
+                    throw EspRomFlasher.FlashError(tr("ce firmware est pour ${EspRomFlasher.chipName(info.chipId)}, la carte est un ${EspRomFlasher.chipName(chip)}. Rien n'a été écrit.", "this firmware is for ${EspRomFlasher.chipName(info.chipId)}, the board is a ${EspRomFlasher.chipName(chip)}. Nothing was written."))
 
                 var flashSize = info.flashSizeBytes ?: (4 shl 20)
                 val end = regions.maxOf { it.offset + it.data.size }
@@ -498,24 +510,26 @@ class FirmwareFlasher(
                 var done = 0
                 var md5 = ""
                 regions.forEachIndexed { i, r ->
-                    if (regions.size > 1) log("Fichier ${i + 1}/${regions.size} : ${r.name} à 0x%X".format(r.offset))
+                    if (regions.size > 1) log(tr("Fichier ${i + 1}/${regions.size} : ${r.name} à 0x%X", "File ${i + 1}/${regions.size}: ${r.name} at 0x%X").format(r.offset))
                     val base = done
                     md5 = f.writeFlash(r.data, r.offset, flashSize, attach = i == 0) { x ->
                         ev(JSONObject().put("t", "progress").put("p", ((base + x * r.data.size) / total).toDouble()))
                     }
                     done += r.data.size
-                    log("MD5 vérifié : $md5")
+                    log(tr("MD5 vérifié : $md5", "MD5 checked: $md5"))
                 }
-                log("Redémarrage de la carte…")
+                log(tr("Redémarrage de la carte…", "Restarting the board…"))
                 restart(f, esp, chip)
                 val s = (System.currentTimeMillis() - t0) / 1000
                 ev(JSONObject().put("t", "done").put("chipName", EspRomFlasher.chipName(chip)).put("secs", s).put("md5", md5))
                 track("api_flash_complete")
             } catch (e: Exception) {
                 val m = if (e is EspRomFlasher.FlashError) e.message else (e.javaClass.simpleName + " : " + e.message)
+                // Annulé avant l'écriture : la carte est peut-être en mode téléchargement, on la relance sur son firmware.
+                if (m == EspRomFlasher.CANCELLED_BEFORE) current?.let { f -> try { f.cancelled = false; restart(f, esp, f.chipId ?: if (f.sync(3)) f.readChipId() else null) } catch (_: Exception) {} }
                 Diag.log("Firmware : échec : $m")
                 track("api_flash_failed", m)
-                ev(JSONObject().put("t", "error").put("m", m ?: "erreur"))
+                ev(JSONObject().put("t", "error").put("m", m ?: tr("erreur", "error")))
             } finally {
                 try { port?.close() } catch (_: Exception) {}
                 current = null

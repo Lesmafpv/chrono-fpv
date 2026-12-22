@@ -1,0 +1,507 @@
+diff --git a/lib/blethin/blethin.h b/lib/blethin/blethin.h
+index 48cfa3c..3995410 100644
+--- a/lib/blethin/blethin.h
++++ b/lib/blethin/blethin.h
+@@ -52,6 +52,12 @@ struct Thinner {
+     uint32_t drops = 0;          // frames the output refused
+     uint32_t framesIn = 0, recordsIn = 0, recordsOut = 0, crcErrors = 0;
+     uint8_t count = 1;           // pilots in the last record
++    // Chrono FPV (pont v6): the phone pads its pilot list to 8 entries (the C5 keeps its measured
++    // size and rate), so one pilot is the same frequency 8 times. Entries of the same frequency
++    // are merged before sending: the strongest filtered reading is kept, with its own C5 time
++    // (flags OR-ed, clips max). The C5's measurement is unchanged; only copies are left out.
++    bool mergeSame = true;
++    uint8_t outCount = 1;        // entries per record once merged
+ 
+     void byte(uint8_t b)
+     {
+@@ -82,12 +88,15 @@ struct Thinner {
+         h.seq = seq++;
+         h.drops += drops;
+         h.cycleUs = sumUs;
++        RPilot q[kMaxPilots];
++        uint8_t n = merge(p, h.count, q);
++        h.count = n;
+         uint8_t payload[sizeof(RHead) + kMaxPilots * sizeof(RPilot)];
+         memcpy(payload, &h, sizeof h);
+-        memcpy(payload + sizeof h, p, h.count * sizeof(RPilot));
++        memcpy(payload + sizeof h, q, n * sizeof(RPilot));
+         uint8_t frame[sizeof payload + 7];
+-        size_t n = encode('R', payload, (uint16_t)(sizeof h + h.count * sizeof(RPilot)), frame);
+-        if (emit(frame, n)) ++recordsOut;
++        size_t fn = encode('R', payload, (uint16_t)(sizeof h + n * sizeof(RPilot)), frame);
++        if (emit(frame, fn)) ++recordsOut;
+     }
+     bool isOpen() const { return open; }
+ 
+@@ -100,6 +109,20 @@ private:
+     uint32_t startUs = 0, sumUs = 0;
+     uint16_t seq = 0;
+ 
++    // Same-frequency entries merged (first-seen order); returns the entry count.
++    uint8_t merge(const RPilot *in, uint8_t n, RPilot *q) const
++    {
++        uint8_t m = 0;
++        for (uint8_t i = 0; i < n; i++) {
++            int j = -1;
++            if (mergeSame) for (uint8_t k = 0; k < m; k++) if (q[k].mhz == in[i].mhz) { j = k; break; }
++            if (j < 0) { q[m++] = in[i]; continue; }
++            uint8_t fl = q[j].flags | in[i].flags, cl = q[j].clips > in[i].clips ? q[j].clips : in[i].clips;
++            if (in[i].filt > q[j].filt) q[j] = in[i];
++            q[j].flags = fl; q[j].clips = cl;
++        }
++        return m;
++    }
+     bool emit(const uint8_t *f, size_t n)
+     {
+         if (out && out(f, n, ctx)) return true;
+@@ -116,6 +139,7 @@ private:
+         count = h.count;
+         RPilot e[kMaxPilots];
+         memcpy(e, d + sizeof h, h.count * sizeof(RPilot));
++        { RPilot q[kMaxPilots]; outCount = merge(e, h.count, q); }
+         bool same = open && head.count == h.count && !(h.flags & 1);
+         for (int i = 0; same && i < h.count; i++) if (p[i].mhz != e[i].mhz) same = false;
+         if (!same) flush();
+@@ -136,12 +160,14 @@ private:
+ 
+ // Window for a record of `count` pilots: fits `budgetBps` bytes per second
+ // (`rateHz` forces a rate), never more than 200 records per second.
++// Pont v6 : `count` = entries actually sent (merged); never more than 500 records per second.
++constexpr uint32_t kMinWindowUs = 2000;
+ inline uint32_t windowFor(uint8_t count, uint32_t budgetBps, uint32_t rateHz)
+ {
+     if (rateHz) return 1000000UL / rateHz;
+     uint32_t bytes = 7 + sizeof(RHead) + count * sizeof(RPilot);
+     uint32_t us = (uint32_t)((uint64_t)bytes * 1000000ULL / budgetBps);
+-    return us < 5000 ? 5000 : us;
++    return us < kMinWindowUs ? kMinWindowUs : us;
+ }
+ 
+ }  // namespace blethin
+diff --git a/src/main.cpp b/src/main.cpp
+index e1469da..b6b9246 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -479,6 +479,53 @@ static void flushBurst()
+     burstLen = 0;
+ }
+ 
++#ifndef UART_SLICE
++#define UART_SLICE 2048     // octets UART traités au plus par tour de boucle
++#endif
++static uint32_t loopCount = 0;
++
++// ── Wi-Fi à la demande ─────────────────────────────────────────────────────────
++// Chrono FPV (pont v3) : en Bluetooth, le Wi-Fi (ESP-NOW de l'OSD) partage la radio de la XIAO
++// avec le Bluetooth et en mange le débit. Il ne s'allume qu'à l'arrivée d'une trame MSP de la C5
++// (OSD des lunettes activé dans l'appli) et s'éteint après WIFI_IDLE_OFF_MS sans OSD.
++// Sans Bluetooth (boîtier USB), il reste allumé comme avant.
++#define WIFI_IDLE_OFF_MS 20000
++static bool wifiOn = false;
++static uint32_t wifiLastMsp = 0;
++static void wifiUp()
++{
++    if (wifiOn) return;
++    WiFi.mode(WIFI_STA);
++    WiFi.disconnect();
++#if CONFIG_SOC_WIFI_SUPPORT_5G || CONFIG_IDF_TARGET_ESP32C5
++    esp_wifi_set_band_mode(WIFI_BAND_MODE_2G_ONLY);
++#endif
++    esp_wifi_set_max_tx_power(84);  // 84 * 0.25 = 21 dBm (max for ESP32)
++    esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
++    macApplied = false;
++    if (isNonZero(sendAddress)) {       // UID du pilote déjà connu : les lunettes n'acceptent que lui
++        esp_wifi_set_mac(WIFI_IF_STA, sendAddress);
++        memcpy(appliedMac, sendAddress, 6);
++        macApplied = true;
++    }
++    reinitEspNow();
++    wifiOn = true;
++    Serial.printf("[wifi] on, channel %d\n", ESPNOW_CHANNEL);
++}
++#ifdef BRIDGE_BLE
++static void wifiDown()
++{
++    if (!wifiOn) return;
++    flushBurst();
++    if (sniffing) { esp_wifi_set_promiscuous(false); sniffing = false; }
++    esp_now_deinit();
++    WiFi.mode(WIFI_OFF);
++    wifiOn = false;
++    macApplied = false;
++    Serial.println("[wifi] off (no OSD)");
++}
++#endif
++
+ // ── MSP packet handler (packets received from XIAO via UART) ─────────────────
+ 
+ static void handlePacketFromS3(mspPacket_t *pkt)
+@@ -594,12 +641,14 @@ static void handlePacketFromS3(mspPacket_t *pkt)
+ #include <BLE2902.h>
+ #include <esp_mac.h>
+ #include "blethin.h"
++#include "esp_coexist.h"
++#include "esp_bt.h"
+ 
+ #define NUS_SERVICE "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+ #define NUS_RX      "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   // phone -> bridge
+ #define NUS_TX      "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   // bridge -> phone
+ #define BLE_KEEPALIVE_MS 1000     // "~" to the C5 while a phone is connected
+-#define BLE_BUDGET_BPS   12000    // default RSSI budget (bytes/s) towards the phone
++#define BLE_BUDGET_BPS   40000    // plafond du budget RSSI (octets/s) ; le budget réel s'adapte (pont v6 : 12000 avant)
+ #define BLE_TXQ          16384
+ #define BLE_FLUSH_MS     12
+ 
+@@ -608,6 +657,76 @@ static volatile bool bleConnected = false;
+ static volatile uint16_t bleMtu = 23;
+ static uint32_t bleLastKeep = 0, bleLastNotify = 0;
+ static uint32_t bleRateHz = 0;      // 0 = automatic budget
++// Chrono FPV 1.0 (pont v2) : le débit Bluetooth réel est bien plus bas que BLE_BUDGET_BPS
++// (radio partagée avec l'ESP-NOW). Le budget s'adapte à la file d'envoi : il baisse dès
++// qu'elle se remplit, remonte doucement quand elle reste vide. Ainsi les fenêtres
++// s'élargissent au lieu que des enregistrements entiers (et leurs pics) soient jetés.
++#define BLE_BUDGET_MIN   800
++#define BLE_BUDGET_START 4000
++static uint32_t bleBudget = BLE_BUDGET_START;
++static uint32_t bleAdaptAt = 0;
++// Pont v4 : diagnostic et fiabilité de l'envoi (connexion rapide demandée au téléphone, paquets longs,
++// notification refusée par la pile = gardée et renvoyée, jamais perdue).
++static volatile bool bleNotifyFailed = false;
++static uint32_t bleNotifyErrors = 0, bleSentBytes = 0;
++static uint16_t bleConnHandle = 0xFFFF;
++// Pont v7/v8 : puissance d'émission Bluetooth. La XIAO émettait à +9 dBm en permanence, à quelques
++// centimètres de la C5 : trop pour un téléphone à quelques mètres, et suspecté de gêner la mesure.
++// Elle est maintenant réglée automatiquement (bleTxpLoop) ; « !txp N » (dBm, -24 à +20) la fixe.
++static int bleTxpDbm = 9;   // pont v8 : annonce à +9 dBm, puis puissance automatique une fois connecté
++static esp_power_level_t bleTxpLevel(int dbm)
++{
++    if (dbm <= -24) return ESP_PWR_LVL_N24;
++    if (dbm >= 20) return ESP_PWR_LVL_P20;
++    int idx = (dbm + 24 + 1) / 3;                 // -24, -21 … +18 par pas de 3 dB, au plus proche
++    if (idx > 14) idx = 14;
++    return (esp_power_level_t)idx;
++}
++static int bleTxpOf(esp_power_level_t l) { return l >= ESP_PWR_LVL_P20 ? 20 : -24 + 3 * (int)l; }
++// Pont v8 : puissance automatique. La XIAO mesure le signal du téléphone (RSSI de la liaison) ; le
++// trajet radio étant le même dans les deux sens, elle en déduit comment le téléphone l'entend et
++// règle sa puissance pour qu'il la reçoive vers TXP_TARGET_DBM, avec de la marge : peu de puissance
++// téléphone tout près, davantage quand il s'éloigne (jusqu'à TXP_MAX_DBM, l'ancien réglage).
++// Monte vite (liaison qui faiblit), descend doucement. « !txp N » fixe une puissance, « !txp auto » revient.
++#define TXP_MIN_DBM    -21
++#define TXP_MAX_DBM    9
++#define TXP_PHONE_DBM  5      // puissance typique d'un téléphone (estimation)
++#define TXP_TARGET_DBM -65    // niveau visé à la réception du téléphone (sensibilité vers -95 dBm)
++static bool bleTxpAuto = true;
++static float bleRssiAvg = 0;
++static int8_t bleRssiLast = 0;
++static uint32_t bleTxpAt = 0, bleTxpDownAt = 0;
++static bool bleTxpFirst = true;
++static void bleApplyTxp();
++static void bleTxpLoop()
++{
++#if defined(CONFIG_NIMBLE_ENABLED)
++    if (!bleConnected || bleConnHandle == 0xFFFF || millis() - bleTxpAt < 250) return;
++    bleTxpAt = millis();
++    int8_t r;
++    if (ble_gap_conn_rssi(bleConnHandle, &r) != 0 || r == 127) return;
++    bleRssiLast = r;
++    bleRssiAvg = bleRssiAvg == 0 ? r : bleRssiAvg + 0.25f * (r - bleRssiAvg);
++    if (!bleTxpAuto) return;
++    // niveau reçu par le téléphone ≈ notre puissance - (puissance du téléphone - ce que nous recevons)
++    int want = (int)lroundf(TXP_TARGET_DBM + TXP_PHONE_DBM - min(bleRssiAvg, (float)r));
++    if (want < TXP_MIN_DBM) want = TXP_MIN_DBM;
++    if (want > TXP_MAX_DBM) want = TXP_MAX_DBM;
++    if (bleTxpFirst) { bleTxpFirst = false; bleTxpDbm = want + 3; bleApplyTxp(); bleTxpDownAt = millis(); return; }
++    if (want >= bleTxpDbm + 3) { bleTxpDbm = want; bleApplyTxp(); bleTxpDownAt = millis(); }          // monte tout de suite
++    else if (want <= bleTxpDbm - 6 && millis() - bleTxpDownAt > 2000) {                              // descend par paliers de 3 dB
++        bleTxpDbm -= 3; bleApplyTxp(); bleTxpDownAt = millis();
++    }
++#endif
++}
++static void bleApplyTxp()
++{
++    esp_power_level_t l = bleTxpLevel(bleTxpDbm);
++    bleTxpDbm = bleTxpOf(l);
++    esp_ble_tx_power_set_enhanced(ESP_BLE_ENHANCED_PWR_TYPE_DEFAULT, 0, l);
++    esp_ble_tx_power_set_enhanced(ESP_BLE_ENHANCED_PWR_TYPE_ADV, 0, l);
++    if (bleConnHandle != 0xFFFF) esp_ble_tx_power_set_enhanced(ESP_BLE_ENHANCED_PWR_TYPE_CONN, bleConnHandle, l);
++}
+ static bool bleWantAll = false;
+ 
+ // Lines from the phone, assembled in the BLE task, handed to loop().
+@@ -649,7 +768,14 @@ static void bleSay(const char *fmt, ...)
+ }
+ 
+ // ── C5 host frames -> phone (lib/blethin) ──
+-static bool bleOut(const uint8_t *f, size_t n, void *) { return bleConnected ? bleQueue(f, n) : true; }
++// Latence bornée : au-delà d'un quart de file, les enregistrements RSSI ('R') attendent la fenêtre
++// suivante (qui garde le pic) au lieu de s'empiler avec plusieurs secondes de retard.
++static bool bleOut(const uint8_t *f, size_t n, void *)
++{
++    if (!bleConnected) return true;
++    if (n > 2 && f[2] == 'R' && bleQLen > BLE_TXQ / 4) return false;
++    return bleQueue(f, n);
++}
+ static blethin::Thinner thin;
+ 
+ // ── phone lines ──
+@@ -677,9 +803,31 @@ class RxCb : public BLECharacteristicCallbacks {
+         }
+     }
+ };
++class TxCb : public BLECharacteristicCallbacks {
++    void onStatus(BLECharacteristic *, Status s, uint32_t) override
++    {
++        if (s == Status::ERROR_GATT) bleNotifyFailed = true;
++    }
++};
+ class ServerCb : public BLEServerCallbacks {
+-    void onConnect(BLEServer *) override { bleConnected = true; bleQHead = bleQLen = 0; }
+-    void onDisconnect(BLEServer *) override { bleConnected = false; bleMtu = 23; BLEDevice::startAdvertising(); }
++    void onConnect(BLEServer *) override { bleConnected = true; bleQHead = bleQLen = 0; bleBudget = BLE_BUDGET_START; bleRssiAvg = 0; bleTxpFirst = true; }
++#if defined(CONFIG_NIMBLE_ENABLED)
++    // Le téléphone choisit souvent une connexion lente (intervalle long, petits paquets de 27 octets) :
++    // on demande 7,5-15 ms et des paquets de 251 octets.
++    void onConnect(BLEServer *srv, ble_gap_conn_desc *desc) override
++    {
++        bleConnHandle = desc->conn_handle;
++        bleApplyTxp();
++        srv->updateConnParams(desc->conn_handle, 6, 12, 0, 400);
++        ble_gap_set_data_len(desc->conn_handle, 251, 2120);
++    }
++#endif
++    void onDisconnect(BLEServer *) override
++    {
++        bleConnected = false; bleMtu = 23; bleConnHandle = 0xFFFF;
++        if (bleTxpAuto) { bleTxpDbm = TXP_MAX_DBM; bleApplyTxp(); }   // annonce à pleine puissance : le téléphone la retrouve de loin
++        BLEDevice::startAdvertising();
++    }
+ #if defined(CONFIG_NIMBLE_ENABLED)
+     void onMtuChanged(BLEServer *, ble_gap_conn_desc *, uint16_t mtu) override { bleMtu = mtu; }
+ #else
+@@ -699,6 +847,7 @@ static void bleSetup()
+     srv->setCallbacks(new ServerCb());
+     BLEService *svc = srv->createService(NUS_SERVICE);
+     bleTx = svc->createCharacteristic(NUS_TX, BLECharacteristic::PROPERTY_NOTIFY);
++    bleTx->setCallbacks(new TxCb());
+ #if !defined(CONFIG_NIMBLE_ENABLED)
+     bleTx->addDescriptor(new BLE2902());
+ #endif
+@@ -708,6 +857,7 @@ static void bleSetup()
+     BLEAdvertising *adv = BLEDevice::getAdvertising();
+     adv->addServiceUUID(NUS_SERVICE);
+     adv->setScanResponse(true);
++    bleApplyTxp();
+     BLEDevice::startAdvertising();
+     thin.out = bleOut;
+     Serial.printf("[ble] advertising as %s\n", name);
+@@ -715,6 +865,7 @@ static void bleSetup()
+ 
+ static void bleLoop()
+ {
++    bleTxpLoop();
+     // Lines from the phone: '!' for the bridge, the rest to the C5 console.
+     while (bleLHead != bleLTail) {
+         char line[200];
+@@ -723,13 +874,31 @@ static void bleLoop()
+         bleLHead = (bleLHead + 1) % BLE_LINES;
+         portEXIT_CRITICAL(&bleMux);
+         if (line[0] == '!') {
++            if (!strncmp(line, "!merge", 6)) thin.mergeSame = atoi(line + 6) != 0;   // essais : « !merge 0 » envoie les 8 entrées
++            if (!strncmp(line, "!txp", 4)) {
++                const char *v = line + 4; while (*v == ' ') v++;
++                if (!strncmp(v, "auto", 4)) bleTxpAuto = true;
++                else { bleTxpAuto = false; bleTxpDbm = atoi(v); bleApplyTxp(); }
++            }
+             if (!strncmp(line, "!rate", 5)) {
+                 int hz = atoi(line + 5);
+                 bleWantAll = hz < 0; bleRateHz = hz > 0 ? (uint32_t)min(hz, 1000) : 0;
+             }
+-            bleSay("bridge ble 1 rate %s mtu %u in %lu out %lu drops %lu\n",
++            unsigned itvl = 0;
++#if defined(CONFIG_NIMBLE_ENABLED)
++            struct ble_gap_conn_desc d;
++            if (bleConnHandle != 0xFFFF && ble_gap_conn_find(bleConnHandle, &d) == 0) itvl = d.conn_itvl * 125 / 100;
++#endif
++            static uint32_t lpsAt = 0, lpsCount = 0;
++            uint32_t lps = 0, nowMs = millis();
++            if (lpsAt && nowMs > lpsAt) lps = (uint32_t)((uint64_t)(loopCount - lpsCount) * 1000 / (nowMs - lpsAt));
++            lpsAt = nowMs; lpsCount = loopCount;
++            bleSay("bridge ble 8 rate %s mtu %u in %lu out %lu drops %lu budget %lu wifi %d itvl %u nerr %lu sent %lu lps %lu crc %lu merge %d/%d txp %d%s rssi %d\n",
+                    bleWantAll ? "all" : bleRateHz ? String(bleRateHz).c_str() : "auto", bleMtu,
+-                   (unsigned long)thin.recordsIn, (unsigned long)thin.recordsOut, (unsigned long)thin.drops);
++                   (unsigned long)thin.recordsIn, (unsigned long)thin.recordsOut, (unsigned long)thin.drops,
++                   (unsigned long)bleBudget, wifiOn ? 1 : 0, itvl, (unsigned long)bleNotifyErrors,
++                   (unsigned long)bleSentBytes, (unsigned long)lps, (unsigned long)thin.crcErrors,
++                   thin.mergeSame ? (int)thin.outCount : (int)thin.count, (int)thin.count, bleTxpDbm, bleTxpAuto ? " auto" : "", (int)bleRssiLast);
+             continue;
+         }
+         BRIDGE_SERIAL.write('~');
+@@ -743,13 +912,24 @@ static void bleLoop()
+     }
+     // A thinning window that stays open (radio stopped): close it.
+     // Window size follows the pilot count; a window left open (radio stopped) closes.
+-    thin.windowUs = bleWantAll ? 0 : blethin::windowFor(thin.count, BLE_BUDGET_BPS, bleRateHz);
++    if (millis() - bleAdaptAt >= 250) {
++        bleAdaptAt = millis();
++        if (bleQLen > BLE_TXQ / 8)                                    // file qui se remplit : on ralentit
++            bleBudget = max((uint32_t)BLE_BUDGET_MIN, bleBudget * 7 / 10);
++        else if (bleQLen < BLE_TXQ / 64 && bleBudget < BLE_BUDGET_BPS)  // file vide : on remonte doucement
++            bleBudget = min((uint32_t)BLE_BUDGET_BPS, bleBudget + bleBudget / 16 + 50);
++    }
++    thin.windowUs = bleWantAll ? 0 : blethin::windowFor(thin.outCount, bleBudget, bleRateHz);
+     static uint32_t quietSince = 0;
+     static uint32_t lastIn = 0;
+     if (thin.recordsIn != lastIn) { lastIn = thin.recordsIn; quietSince = millis(); }
+     else if (thin.isOpen() && millis() - quietSince > 50) thin.flush();
+     // Notifications: full packets at once, a partial one after BLE_FLUSH_MS.
++    static uint32_t retryAt = 0;
++    for (int burst = 0; burst < 4; burst++) {   // jusqu'à 4 paquets par tour (intervalle de 15 ms)
+     if (!bleConnected || !bleQLen) return;
++    if (retryAt && (int32_t)(millis() - retryAt) < 0) return;
++    retryAt = 0;
+     size_t chunk = bleMtu > 3 ? bleMtu - 3 : 20;
+     if (chunk > 244) chunk = 244;
+     if (bleQLen < chunk && millis() - bleLastNotify < BLE_FLUSH_MS) return;
+@@ -757,10 +937,14 @@ static void bleLoop()
+     uint8_t out[244];
+     for (size_t i = 0; i < n; i++) out[i] = bleQ[(bleQHead + i) % BLE_TXQ];
+     bleTx->setValue(out, n);
++    bleNotifyFailed = false;
+     bleTx->notify();
++    bleLastNotify = millis();
++    if (bleNotifyFailed) { ++bleNotifyErrors; retryAt = millis() + 3; return; }   // pile pleine : même paquet au prochain tour (après BLE_FLUSH_MS ou dès qu'il est plein)
+     bleQHead = (bleQHead + n) % BLE_TXQ;
+     bleQLen -= n;
+-    bleLastNotify = millis();
++    bleSentBytes += n;
++    }
+ }
+ #endif  // BRIDGE_BLE
+ 
+@@ -780,20 +964,16 @@ void setup()
+     BRIDGE_SERIAL.begin(UART_BAUD, SERIAL_8N1, UART_RX_PIN, UART_TX_PIN);
+     Serial.printf("[boot] ESP-NOW bridge (UART RX=GPIO%d TX=GPIO%d)\n", UART_RX_PIN, UART_TX_PIN);
+ 
+-    // WiFi in STA mode but NOT connected to any AP — ESP-NOW only
+-    WiFi.mode(WIFI_STA);
+-    WiFi.disconnect();
+-#if CONFIG_SOC_WIFI_SUPPORT_5G || CONFIG_IDF_TARGET_ESP32C5
+-    // Dual-band chips (ESP32-C5): 2.4 GHz only, as the backpacks.
+-    esp_wifi_set_band_mode(WIFI_BAND_MODE_2G_ONLY);
++    // WiFi in STA mode but NOT connected to any AP — ESP-NOW only.
++    // Bluetooth bridge: Wi-Fi only while the OSD is in use (wifiUp on the first MSP frame).
++#ifndef BRIDGE_BLE
++    wifiUp();
+ #endif
+-    esp_wifi_set_max_tx_power(84);  // 84 * 0.25 = 21 dBm (max for ESP32)
+-    esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE);
+-    Serial.printf("[wifi] channel fixed to %d\n", ESPNOW_CHANNEL);
+-
+-    reinitEspNow();
+ #ifdef BRIDGE_BLE
+     bleSetup();
++    // Radio partagée Wi-Fi (ESP-NOW de l'OSD, quelques paquets) / Bluetooth (flux continu vers
++    // le téléphone) : priorité au Bluetooth.
++    esp_coex_preference_set(ESP_COEX_PREFER_BT);
+ #endif
+     Serial.println("[boot] ready");
+ }
+@@ -801,19 +981,36 @@ void setup()
+ void loop()
+ {
+     // UART → ESP-NOW: read MSP bytes from the host, parse, collect bursts
+-    while (BRIDGE_SERIAL.available())
++    // Pont v5 : lecture par blocs, et au plus UART_SLICE octets par tour. Avant, l'octet par octet ne
++    // suivait pas le flux de la C5 (jusqu'à 92 Ko/s) : la boucle restait coincée ici et le Bluetooth
++    // n'était servi que quelques fois par seconde (latence, file pleine, mesures jetées).
++    static uint8_t rbuf[512];
++    size_t slice = UART_SLICE;
++    while (slice)
+     {
+-        uint8_t b = BRIDGE_SERIAL.read();
++        int avail = BRIDGE_SERIAL.available();
++        if (avail <= 0) break;
++        size_t want = min((size_t)avail, min(sizeof rbuf, slice));
++        size_t got = BRIDGE_SERIAL.read(rbuf, want);
++        if (!got) break;
++        slice -= got;
++        for (size_t i = 0; i < got; i++)
++        {
++            uint8_t b = rbuf[i];
+ #ifdef BRIDGE_BLE
+-        thin.byte(b);
++            thin.byte(b);
+ #endif
+-        if (mspFromS3.processReceivedByte(b))
+-        {
+-            mspPacket_t *pkt = mspFromS3.getReceivedPacket();
+-            handlePacketFromS3(pkt);
+-            mspFromS3.markPacketReceived();
++            if (mspFromS3.processReceivedByte(b))
++            {
++                wifiUp();
++                wifiLastMsp = millis();
++                mspPacket_t *pkt = mspFromS3.getReceivedPacket();
++                handlePacketFromS3(pkt);
++                mspFromS3.markPacketReceived();
++            }
+         }
+     }
++    ++loopCount;
+ 
+     forwardRx();
+     reportLinks();
+@@ -821,6 +1018,9 @@ void loop()
+     bleLoop();
+ #endif
+ 
++#ifdef BRIDGE_BLE
++    if (wifiOn && !burstLen && !linkWatch && millis() - wifiLastMsp > WIFI_IDLE_OFF_MS) wifiDown();
++#endif
+     // A host that never sends the closing SET_SEND_UID: the burst ends when
+     // the UART goes quiet.
+     if (burstLen && millis() - burstLastMs >= BURST_IDLE_MS) flushBurst();
+diff --git a/test/test_blethin.cpp b/test/test_blethin.cpp
+index 51c2a1b..c0f8886 100644
+--- a/test/test_blethin.cpp
++++ b/test/test_blethin.cpp
+@@ -81,7 +81,7 @@ int main() {
+       feed(t, rec(2, 2000, {1}, 7));
+       CHECK(t.drops == 2 && got.size() == 1 && headOf(got[0]).drops == 9); }
+     // 8. window sizes
+-    CHECK(windowFor(1, 12000, 0) == 5000);
++    CHECK(windowFor(1, 12000, 0) == 2750);   // pont v6 : plancher 2 ms (500/s) au lieu de 5 ms
+     CHECK(windowFor(8, 12000, 0) > 10000 && windowFor(8, 12000, 0) < 11500);
+     CHECK(windowFor(1, 12000, 50) == 20000);
+     // 9. a captured record split across arbitrary chunk boundaries
+@@ -89,5 +89,27 @@ int main() {
+       std::vector<uint8_t> all; for (int i = 0; i < 20; i++) { auto r = rec(i, 1000 * i, {(int16_t)i}); all.insert(all.end(), r.begin(), r.end()); }
+       for (size_t i = 0; i < all.size(); i += 7) feed(t, std::vector<uint8_t>(all.begin() + i, all.begin() + std::min(all.size(), i + 7)));
+       CHECK(got.size() == 20 && t.crcErrors == 0); }
+-    printf("blethin: %d checks passed\n", checks);
++        // 13. pont v6: same frequency 8 times (one pilot padded to 8) -> one entry, the strongest
++    { Thinner t; t.out = out; got.clear();
++      std::vector<uint16_t> one(8, 5658);
++      feed(t, rec(1, 1000, {10, 20, 300, 40, 50, 60, 70, 80}, 0, 0, one));
++      CHECK(got.size() == 1 && headOf(got[0]).count == 1 && crcOk(got[0]));
++      RPilot e = pilotOf(got[0], 0);
++      CHECK(e.filt == 300 && e.mhz == 5658 && e.tUs == 1000 + 2 * 100);
++      CHECK(got[0].size() == 7 + sizeof(RHead) + sizeof(RPilot)); }
++    // 14. two pilots padded (a,b,a,b,...) -> two entries, order kept, each its own peak
++    { Thinner t; t.out = out; got.clear();
++      std::vector<uint16_t> two = {5658, 5695, 5658, 5695, 5658, 5695, 5658, 5695};
++      feed(t, rec(1, 5000, {1, 2, 3, 400, 5, 6, 700, 8}, 0, 0, two));
++      CHECK(headOf(got[0]).count == 2);
++      CHECK(pilotOf(got[0], 0).mhz == 5658 && pilotOf(got[0], 0).filt == 700);
++      CHECK(pilotOf(got[0], 1).mhz == 5695 && pilotOf(got[0], 1).filt == 400); }
++    // 15. merge off (sweep-like distinct list unaffected anyway): 8 entries kept
++    { Thinner t; t.out = out; t.mergeSame = false; got.clear();
++      std::vector<uint16_t> one(8, 5658);
++      feed(t, rec(1, 1000, {1, 2, 3, 4, 5, 6, 7, 8}, 0, 0, one));
++      CHECK(headOf(got[0]).count == 8); }
++    // 16. window size follows the merged size: 1 pilot is 4x smaller than 8 entries
++    { CHECK(windowFor(1, 12000, 0) < windowFor(8, 12000, 0) / 3); CHECK(windowFor(1, 1000000, 0) == kMinWindowUs); }
++printf("blethin: %d checks passed\n", checks);
+ }

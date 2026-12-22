@@ -131,7 +131,7 @@
     $("c5xTReplay").disabled = !sp; $("c5xTPause").disabled = !sp;
     $("c5xTQuit").innerHTML = ic("x"); $("c5xTQuit").setAttribute("aria-label", L("Quitter le tutoriel", "Quit the tour"));
     $("c5xTPrev").textContent = L("Précédent", "Previous"); $("c5xTPrev").disabled = tut.i === 0;
-    $("c5xTNext").textContent = tut.i < tut.steps.length - 1 ? L("Suivant", "Next") : tut.main ? L("Terminer", "Finish") : L("Installer maintenant", "Install now");
+    $("c5xTNext").textContent = tut.i < tut.steps.length - 1 ? L("Suivant", "Next") : (tut.main || tut.kind === "voice") ? L("Terminer", "Finish") : L("Installer maintenant", "Install now");
   }
   function refreshNote() {
     var n = $("c5xTNote"); if (!n) return;
@@ -160,6 +160,7 @@
 
   // Écran de l'étape : navigation seulement (onglets), jamais d'action.
   function goScreen(name) {
+    if (name === "stay") return;   // tutoriel des commandes vocales : reste dans les réglages
     var hist = $("c5xHistory"), tabs = function (t) { var b = document.querySelector('#c5xTabs button[data-tab="' + t + '"]'); if (b) b.click(); };
     if (name === "history") { if (!hist || hist.hidden) tabs("hist"); }
     else {
@@ -210,7 +211,7 @@
     setTimeout(function () {
       if (!tut) return;
       var c = ctx(), text = step.text(c, lang());
-      $("c5xTStep").textContent = (tut.main ? L("Étape ", "Step ") : L("Firmware · ", "Firmware · ")) + (tut.i + 1) + " / " + n;
+      $("c5xTStep").textContent = (tut.main ? L("Étape ", "Step ") : tut.kind === "voice" ? L("Commandes vocales · ", "Voice commands · ") : L("Firmware · ", "Firmware · ")) + (tut.i + 1) + " / " + n;
       $("c5xTProg").style.width = ((tut.i + 1) / n * 100) + "%";
       $("c5xTTitle").textContent = step.title[lang()];
       reader = new Reader(text, mark);
@@ -234,14 +235,16 @@
     if (!tut) return;
     if (reader) reader.stop();
     reader = null;
-    var main = tut.main;
+    var main = tut.main, kind = tut.kind;
     if (main) { st.state = state; save(); }
     tut = null; ov.hidden = true; document.body.classList.remove("c5x-tuto-open");
+    if (kind === "voice") return;   // reste dans les réglages, là où il a été ouvert
     goScreen("home"); window.scrollTo(0, 0);
     if (!main) setTimeout(propose, 1500);   // proposition du tutoriel éventuellement mise de côté
   }
   function quit() { close("paused"); }   // progression gardée : « Reprendre » dans les réglages
   function finish() {
+    if (tut && tut.kind === "voice") { close(); return; }
     if (tut && !tut.main) { close(); try { C5X.fwInstall(); } catch (e) {} return; }   // l'utilisateur a touché « Installer maintenant »
     st.step = 0; close("done");
   }
@@ -253,6 +256,18 @@
     closeHelp(); closePropose();
     build(); voiceFailed = false;
     tut = { i: 0, steps: C.FW_STEPS, main: false };
+    ov.hidden = false; document.body.classList.add("c5x-tuto-open");
+    go(0);
+    return true;
+  }
+
+  // Tutoriel des commandes vocales (1.0 bêta 4) : à la fin de l'installation du modèle, ou depuis la section.
+  function voiceGuide() {
+    if (running()) return false;
+    if (tut) { if (!tut.main) return false; quit(); }
+    closeHelp(); closePropose();
+    build(); voiceFailed = false;
+    tut = { i: 0, steps: C.VOICE_STEPS, main: false, kind: "voice" };
     ov.hidden = false; document.body.classList.add("c5x-tuto-open");
     go(0);
     return true;
@@ -302,7 +317,7 @@
     var q = function (s) { return document.querySelector(s); };
     addHelp(q("#c5xHomeMode > .c5x-hlbl"), "mode"); addHelp(q("#c5xHmFmtBox > .c5x-hlbl"), "format");
     addHelp(q("#c5xHsPreset > .c5x-hlbl"), "sens"); addHelp(q("#c5xHsGate > .c5x-hlbl"), "gate");
-    addHelp(q("#c5xHomeSensBox .c5x-hrow > .c5x-hlbl"), "minlap");
+    addHelp(q("#c5xHomeMinRow > .c5x-hlbl"), "minlap");
     addHelp(q("#lapsBox > h2"), "laps"); addHelp(q("#timeBox > h2"), "laps");
     addHelp(q("#c5xHistory > .c5x-top h1"), "history");
   }
@@ -386,7 +401,7 @@
   else setTimeout(init, 0);
 
   window.C5Tuto = {
-    start: start, quit: quit, fwGuide: fwGuide, isOpen: function () { return !!tut; },
+    start: start, quit: quit, fwGuide: fwGuide, voiceGuide: voiceGuide, isOpen: function () { return !!tut; },
     ttsEvent: function (id, type) { if (reader && reader.event(id, type)) return; if (helpReader) helpReader.event(id, type); },
     back: function () { if (hb) { closeHelp(); return true; } if (pr) { closePropose(); return true; } if (tut) { quit(); return true; } return false; },
     settingsHtml: settingsHtml, bindSettings: bindSettings, showHelp: showHelp,

@@ -71,24 +71,25 @@
     },
     calib: function (c, l) {
       var fr = l !== "en", out = [];
-      out.push(fr ? "La calibration apprend à l'appli la force du signal de votre drone autour de votre gate, pour compter les passages dans la gate et pas ceux d'à côté."
-        : "Calibration teaches the app how strong your quad's signal is around your gate, so it counts passes through the gate and not the ones beside it.");
-      out.push(fr ? "Faites-la à la première utilisation, ou quand vous changez de gate, d'antenne ou d'emplacement du récepteur."
-        : "Do it the first time, or when you change gate, antenna or receiver position.");
-      out.push(fr ? "Un drone émet souvent plus d'un côté : pour les quatre coins, tournez le côté qui émet le plus vers le centre de la gate. L'écran de calibration vous montre comment le trouver."
-        : "A quad often transmits more on one side: for the four corners, turn the side that transmits the most towards the centre of the gate. The calibration screen shows you how to find it.");
-      if (c.gateTh) {
-        out.push(fr ? "Votre gate est déjà calibrée" + (c.gateName ? ", « " + c.gateName + " »" : "") + ", avec une entrée à " + num(c.enter, l) + " décibels et une sortie à " + num(c.exit, l) + " décibels. Pas besoin de recommencer."
-          : "Your gate is already calibrated" + (c.gateName ? ", “" + c.gateName + "”" : "") + ", with entry at " + num(c.enter, l) + " decibels and exit at " + num(c.exit, l) + " decibels. No need to do it again.");
+      out.push(fr ? "La calibration se fait en volant. Vous faites cinq tours normaux, et l'appli apprend à reconnaître votre gate."
+        : "Calibration is done in flight. You fly five normal laps, and the app learns to recognise your gate.");
+      out.push(fr ? "Sur un petit circuit, un autre endroit peut passer tout près de la gate et donner presque le même signal. L'appli apprend aussi à l'ignorer, pour éviter les faux tours."
+        : "On a small track, another spot can run very close to the gate and give almost the same signal. The app also learns to ignore it, to avoid false laps.");
+      if (c.fly) {
+        out.push(fr ? (c.flyAll ? "Votre gate est déjà calibrée" + (c.gateName ? ", « " + c.gateName + " »" : "") + ". Pas besoin de recommencer." : "Un pilote au moins est déjà calibré. Calibrez les autres à leur tour, un seul drone allumé à la fois.")
+          : (c.flyAll ? "Your gate is already calibrated" + (c.gateName ? ", “" + c.gateName + "”" : "") + ". No need to do it again." : "At least one pilot is already calibrated. Calibrate the others in turn, one quad powered at a time."));
+      } else if (c.gateTh) {
+        out.push(fr ? "Pour l'instant, la détection utilise les seuils d'une ancienne calibration : refaites-la en vol, elle distingue mieux la gate." : "Right now, detection uses thresholds from an old calibration: do it again in flight, it tells the gate apart better.");
       } else if (c.sens === "auto") {
         out.push(fr ? "Pour l'instant, la sensibilité Auto ajuste les seuils toute seule en vol." : "Right now, Auto sensitivity adjusts the thresholds by itself in flight.");
       } else {
         out.push(fr ? "Pour l'instant, la détection utilise le préréglage de sensibilité " + c.sensLabel + "." : "Right now, detection uses the " + c.sensLabel + " sensitivity preset.");
       }
-      out.push(fr ? "Pour la lancer, touchez cette carte, récepteur connecté et drone allumé : l'appli vous guide position par position, à deux mètres de la gate puis dans les coins."
-        : "To start it, tap this card with the receiver connected and the quad powered: the app guides you position by position, two metres from the gate, then in the corners.");
-      out.push(fr ? "À la fin, elle propose une entrée et une sortie en décibels. Si une mesure ne colle pas, elle explique pourquoi et vous pouvez recommencer."
-        : "At the end it suggests an entry and an exit in decibels. If a reading doesn't fit, it explains why and you can start again.");
+      out.push(fr ? "Posez d'abord le récepteur à sa place définitive. Puis touchez cette carte, lancez l'enregistrement, volez vos cinq tours en comptant vos passages dans la gate, et posez-vous."
+        : "First put the receiver in its final place. Then tap this card, start the recording, fly your five laps while counting your passes through the gate, and land.");
+      out.push(fr ? "Donnez votre nombre de passages : l'appli montre ceux qu'elle a trouvés, vos temps au tour, et dit si la gate se détache bien. Sinon, elle conseille quoi changer."
+        : "Enter your number of passes: the app shows the ones it found, your lap times, and says whether the gate stands out well. If not, it suggests what to change.");
+      out.push(fr ? "Refaites-la si vous changez de circuit, de gate, d'antenne, ou si vous déplacez le récepteur." : "Do it again if you change track, gate or antenna, or if you move the receiver.");
       return out.join(" ");
     },
     mode: function (c, l) {
@@ -119,8 +120,10 @@
     },
     gate: function (c, l) {
       var fr = l !== "en";
-      return fr ? "Avec une gate calibrée, ce sont ses seuils qui détectent les passages : l'encadré affiche son entrée et sa sortie, et la sensibilité ne s'applique pas. Le bouton « Utiliser une sensibilité à la place » revient aux préréglages ; pour retrouver la gate, choisissez-la dans la carte Session."
-        : "With a calibrated gate, its thresholds detect the passes: the box shows its entry and exit, and sensitivity doesn't apply. The “Use a sensitivity instead” button goes back to the presets; to get the gate back, pick it in the Session card.";
+      if (c.gateTh && !c.fly) return fr ? "Pour l'instant, ce sont des seuils fixes qui détectent les passages (ancienne calibration, ou réglés à la main) : l'encadré affiche l'entrée et la sortie, et la sensibilité ne s'applique pas. Une calibration en vol distingue mieux la gate. Le bouton « Utiliser une sensibilité à la place » revient aux préréglages."
+        : "Right now, fixed thresholds detect the passes (an old calibration, or set by hand): the box shows the entry and exit, and sensitivity doesn't apply. An in-flight calibration tells the gate apart better. The “Use a sensitivity instead” button goes back to the presets.";
+      return fr ? "Avec une gate calibrée en vol, l'appli compare chaque passage à ce qu'elle a appris : la gate compte, les autres endroits du circuit sont ignorés, et la sensibilité ne s'applique pas. Le bouton « Utiliser une sensibilité à la place » revient aux préréglages ; pour retrouver la gate, choisissez-la dans la carte Session."
+        : "With a gate calibrated in flight, the app compares each pass with what it learned: the gate counts, the other spots on the track are ignored, and sensitivity doesn't apply. The “Use a sensitivity instead” button goes back to the presets; to get the gate back, pick it in the Session card.";
     },
     minlap: function (c, l) {
       var fr = l !== "en";
@@ -192,8 +195,8 @@
       title: { fr: "L'installateur intégré", en: "The built-in installer" },
       text: function (c, l) {
         return l === "en"
-          ? "This button opens the built-in installer. The firmware is already inside the app: no computer and no internet needed. Before choosing, look for a modified, “custom” firmware for your board: it often adds features the official version doesn't have. Here, “Modified FPVGate C5MK” brings the OSD in the goggles, the antenna choice and Bluetooth. Check that your board is selected, for example Waveshare ESP32-C5-Zero, then start the installation. If the installer doesn't find the board: unplug it, hold its BOOT button, plug it back in, then let go."
-          : "Ce bouton ouvre l'installateur intégré. Le firmware est déjà dans l'appli : pas besoin d'ordinateur ni d'Internet. Avant de choisir, regardez s'il existe un firmware modifié, dit « custom », pour votre carte : il comporte souvent des ajouts absents de la version officielle. Ici, « FPVGate C5MK modifié » apporte l'OSD dans les lunettes, le choix d'antenne et le Bluetooth. Vérifiez que votre carte est choisie, par exemple Waveshare ESP32-C5-Zero, puis lancez l'installation. Si l'installateur ne trouve pas la carte : débranchez-la, maintenez son bouton BOOT, rebranchez-la, puis relâchez le bouton.";
+          ? "This button opens the built-in installer: no computer needed. The official firmware downloads once from fpvgate.xyz, then stays on the phone. Before choosing, look for a modified, “custom” firmware for your board: it often adds features the official version doesn't have. Here, “Modified FPVGate C5MK (Bluetooth)” adds the Bluetooth link of the 2-board box; for everything else, take the latest official version. Check that your board is selected, for example Waveshare ESP32-C5-Zero, then start the installation. If the installer doesn't find the board: unplug it, hold its BOOT button, plug it back in, then let go."
+          : "Ce bouton ouvre l'installateur intégré : pas besoin d'ordinateur. Le firmware officiel se télécharge une fois depuis fpvgate.xyz, puis reste dans le téléphone. Avant de choisir, regardez s'il existe un firmware modifié, dit « custom », pour votre carte : il comporte souvent des ajouts absents de la version officielle. Ici, « FPVGate C5MK modifié (Bluetooth) » ajoute la liaison Bluetooth du boîtier 2 cartes ; pour tout le reste, prenez la dernière version officielle. Vérifiez que votre carte est choisie, par exemple Waveshare ESP32-C5-Zero, puis lancez l'installation. Si l'installateur ne trouve pas la carte : débranchez-la, maintenez son bouton BOOT, rebranchez-la, puis relâchez le bouton.";
       } },
     { id: "fw-after", screen: "home", target: function () { return ["#c5xRxCard"]; },
       title: { fr: "Pendant et après", en: "During and after" },
@@ -201,6 +204,62 @@
         return l === "en"
           ? "During the installation, don't unplug the board and keep the screen on. At the end, the board restarts and the app connects again: the Receiver card then shows Connected, with the firmware version. You can then calibrate your gate. Tap “Install now” when you're ready."
           : "Pendant l'installation, ne débranchez pas la carte et gardez l'écran allumé. À la fin, la carte redémarre et l'appli se reconnecte : la carte Récepteur affiche alors Connecté, avec la version du firmware. Vous pourrez ensuite calibrer votre gate. Touchez « Installer maintenant » quand vous êtes prêt.";
+      } },
+  ];
+
+  // 1.0 bêta 4 : tutoriel des commandes vocales, lancé à la fin de l'installation du modèle (et rejouable
+  // depuis Réglages › Affichage et voix). Les mots suivent la langue de reconnaissance choisie.
+  function vw() {
+    var en = false;
+    try { en = typeof C5Voice !== "undefined" && C5Voice.state().lang === "en"; } catch (e) {}
+    return en ? { go2: "Chrono resume", again: "Chrono restart" } : { go2: "Chrono reprise", again: "Chrono reprendre" };
+  }
+  var VOICE_STEPS = [
+    { id: "v-how", screen: "stay", target: function () { return ["#c5vSec"]; },
+      title: { fr: "Les commandes vocales sont prêtes", en: "Voice commands are ready" },
+      text: function (c, l) {
+        return l === "en"
+          ? "You can now drive the timer by voice, without touching the phone. Each command starts with the word “Chrono”, then the order, in that order: say “Chrono pause”, not “pause” alone. Recognition runs on the phone, with no internet. The app only listens during a session, and for a few minutes after a stop by voice. Keep the phone near you, one or two metres away: right by the gate, the quads' noise gets in the way. And wait for the app to finish speaking: it doesn't listen while it talks."
+          : "Vous pouvez maintenant piloter le chrono à la voix, sans toucher le téléphone. Chaque commande commence par le mot « Chrono », puis l'ordre, dans cet ordre : dites « Chrono pause », pas « pause » tout seul. La reconnaissance se fait sur le téléphone, sans Internet. L'appli n'écoute que pendant une session, et quelques minutes après un arrêt à la voix. Gardez le téléphone près de vous, à un ou deux mètres : juste à côté de la gate, le bruit des drones gêne. Et attendez que l'appli ait fini de parler : elle n'écoute pas pendant qu'elle parle.";
+      } },
+    { id: "v-pause", screen: "stay", target: function () { return ["#c5vSec"]; },
+      title: { fr: "Pause et reprise", en: "Pause and resume" },
+      text: function (c, l) {
+        var w = vw();
+        return l === "en"
+          ? "During a practice session, say “Chrono pause” to change batteries: passes are ignored and the lap in progress isn't counted. A PAUSE banner shows on screen. To carry on, say “Chrono go” or “" + w.go2 + "”, or tap “Resume”: the next pass starts a new lap. In a race, there's no pause: the app tells you so."
+          : "Pendant une session d'entraînement, dites « Chrono pause » pour changer de batterie : les passages sont ignorés et le tour en cours n'est pas compté. Un bandeau PAUSE s'affiche. Pour repartir, dites « Chrono go » ou « " + w.go2 + " », ou touchez « Reprendre » : le prochain passage lance un nouveau tour. En course, il n'y a pas de pause : l'appli vous le dit.";
+      } },
+    { id: "v-stop", screen: "stay", target: function () { return ["#c5vSec"]; },
+      title: { fr: "Arrêter la session", en: "Stopping the session" },
+      text: function (c, l) {
+        return l === "en"
+          ? "To stop, say “Chrono stop” twice, within six seconds. The first time, the app asks for confirmation and the session goes on: this avoids a stop by mistake. The second time, the session stops and is saved. You can also stop as usual by holding the “Hold to stop” button. These two ways of stopping don't do the same thing afterwards: that's the next step."
+          : "Pour arrêter, dites « Chrono stop » deux fois, en moins de six secondes. La première fois, l'appli demande confirmation et la session continue : ça évite un arrêt par erreur. La deuxième fois, la session s'arrête et elle est enregistrée. Vous pouvez aussi arrêter comme d'habitude en maintenant le bouton « Maintenir pour arrêter ». Ces deux façons d'arrêter n'ont pas la même suite : c'est l'étape suivante.";
+      } },
+    { id: "v-again", screen: "stay", target: function () { return ["#c5vSec"]; },
+      title: { fr: "Après un arrêt à la voix", en: "After a stop by voice" },
+      text: function (c, l) {
+        var w = vw();
+        return l === "en"
+          ? "After a stop by voice, with “Chrono stop” said twice, the app keeps listening for five minutes on the results screen. Say “" + w.again + "”: a new session starts with the same settings and the same pilots. A banner shows the time left, and its Stop button ends the listening sooner. Leaving the results screen ends it too."
+          : "Après un arrêt à la voix, avec « Chrono stop » dit deux fois, l'appli écoute encore cinq minutes sur l'écran des résultats. Dites « " + w.again + " » : une nouvelle session démarre, avec les mêmes réglages et les mêmes pilotes. Un bandeau affiche le temps restant, et son bouton Arrêter coupe l'écoute plus tôt. Quitter l'écran des résultats la coupe aussi.";
+      } },
+    { id: "v-touch", screen: "stay", target: function () { return ["#c5vSec"]; },
+      title: { fr: "Après un arrêt au doigt", en: "After a stop by touch" },
+      text: function (c, l) {
+        var w = vw();
+        return l === "en"
+          ? "After a stop by touch, with the “Hold to stop” button, listening ends at once: “" + w.again + "” then does nothing. To start again, tap “Go again” on the results screen. And during a pause, “" + w.again + "” simply resumes, like “Chrono go”."
+          : "Après un arrêt au doigt, avec le bouton « Maintenir pour arrêter », l'écoute s'arrête tout de suite : « " + w.again + " » ne fait alors plus rien. Pour repartir, touchez « Recommencer » sur l'écran des résultats. Et pendant une pause, « " + w.again + " » reprend simplement, comme « Chrono go ».";
+      } },
+    { id: "v-test", screen: "stay", target: function () { return ["#c5vTest", "#c5vSec"]; },
+      title: { fr: "Essayez", en: "Try it" },
+      text: function (c, l) {
+        var w = vw();
+        return l === "en"
+          ? "To check the phone understands you, tap “Test” and say “Chrono pause”: the app shows what it heard, without starting anything. To sum up: “Chrono pause”, “Chrono go”, “Chrono stop” twice, then “" + w.again + "” after a stop by voice. You can replay this tour from this section at any time. Have a good flight!"
+          : "Pour vérifier que le téléphone vous comprend, touchez « Tester » et dites « Chrono pause » : l'appli affiche ce qu'elle a entendu, sans rien déclencher. En résumé : « Chrono pause », « Chrono go », « Chrono stop » deux fois, puis « " + w.again + " » après un arrêt à la voix. Vous pouvez revoir ce tutoriel depuis cette section à tout moment. Bon vol !";
       } },
   ];
 
@@ -213,7 +272,7 @@
     format: { title: { fr: "Formats de course", en: "Race formats" }, text: T.format },
     laps: { title: { fr: "Tours et durée", en: "Laps and race time" }, text: T.laps },
     sens: { title: { fr: "Sensibilité", en: "Sensitivity" }, text: T.sens },
-    gate: { title: { fr: "Seuils de la gate", en: "Gate thresholds" }, text: T.gate },
+    gate: { title: { fr: "Gate calibrée", en: "Calibrated gate" }, text: T.gate },
     minlap: { title: { fr: "Tour minimum", en: "Minimum lap" }, text: T.minlap },
     history: { title: { fr: "Historique", en: "History" }, text: T.history },
   };
@@ -223,7 +282,7 @@
     return String(text).split(/(?<=[.!?…])\s+(?=[A-ZÀ-ÖØ-Þ«“0-9])/).map(function (s) { return s.trim(); }).filter(Boolean);
   }
 
-  var api = { STEPS: STEPS, FW_STEPS: FW_STEPS, HELP: HELP, sentences: sentences };
+  var api = { STEPS: STEPS, FW_STEPS: FW_STEPS, VOICE_STEPS: VOICE_STEPS, HELP: HELP, sentences: sentences };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.C5TutoContent = api;
 })(this);

@@ -23,6 +23,14 @@
   else root.C5Coach = factory();
 })(this, function () {
   "use strict";
+  // 1.0 RC : textes du coach en français ou en anglais selon la langue de l'appli (window.C5LANG).
+  // Par défaut (et dans les tests Node) : français.
+  function isEn() { try { return typeof window !== "undefined" && window.C5LANG === "en"; } catch (e) { return false; } }
+  function tr(fr, en) { return isEn() ? en : fr; }
+  function data() {   // c5-data.js : fichier voisin (page ou Node)
+    if (typeof module === "object" && module.exports && typeof require === "function") return require("./c5-data.js");
+    return typeof C5Data !== "undefined" ? C5Data : null;
+  }
 
   var STATE_VERSION = 1;
   var K = {
@@ -75,8 +83,11 @@
       });
       if ((s.rx.checks || []).some(function (c) { return c.level === "warn" && (c.i == null || c.i === pi) && (c.k === "linkLoss" || c.k === "fails" || c.k === "noData"); })) { radio = true; radioWhy.push("link"); }
     }
-    var med = quantile(laps, 0.5);
-    if (laps.length >= 4 && med) laps.forEach(function (t, i) { if (!flags[i] && (t >= K.outlierHi * med || t <= K.outlierLo * med)) flags[i] = "atypical"; });
+    // « départ » : tour 1 d'une course « Premier à N tours », parti du GO et non de la gate (même règle que c5-data.js)
+    var D = data(), st1 = D && D.startLap ? D.startLap(s.mode, p) : false;
+    if (st1 && laps.length) flags[0] = "start";
+    var med = quantile(st1 ? laps.slice(1) : laps, 0.5);
+    if (laps.length >= (st1 ? 5 : 4) && med) laps.forEach(function (t, i) { if (!flags[i] && (t >= K.outlierHi * med || t <= K.outlierLo * med)) flags[i] = "atypical"; });
     var valid = laps.filter(function (t, i) { return !flags[i]; });
     return { sid: s.id, date: s.date, mode: s.mode, status: s.status || "completed", track: s.track || "", trackName: s.trackName || "",
              pid: p.pid, name: p.name, dk: droneKey(p), droneName: p.droneName || "", ctx: ctxKey(s.track, droneKey(p)),
@@ -213,11 +224,30 @@
 
   // ---- textes des constats (ton : coach, honnête ; formulation selon la confiance) ----------
   function hedge(conf, sure, maybe) { return conf === "low" ? maybe : sure; }
-  function s2(x) { return (Math.round(x * 100) / 100).toFixed(2).replace(".", ","); }
-  function pc(x) { return Math.round(x * 100) + " %"; }
-  var REG_LABEL = { very: "très régulier", good: "régulier", irregular: "irrégulier", very_irregular: "très irrégulier" };
+  function s2(x) { var t = (Math.round(x * 100) / 100).toFixed(2); return isEn() ? t : t.replace(".", ","); }
+  function pc(x) { return Math.round(x * 100) + (isEn() ? "%" : " %"); }
+  function pr0(x) { return Math.round(x) + (isEn() ? "%" : " %"); }
+  var REG_LABEL_FR = { very: "très régulier", good: "régulier", irregular: "irrégulier", very_irregular: "très irrégulier" };
+  var REG_LABEL_EN = { very: "very consistent", good: "consistent", irregular: "inconsistent", very_irregular: "very inconsistent" };
   function findingText(f) {
     var d = f.data, c = f.conf;
+    if (isEn()) switch (f.k) {
+      case "radioCaveat": return "Reception problems were detected during this session" + (d.excluded ? " (" + d.excluded + " lap" + (d.excluded > 1 ? "s" : "") + " left out of the analysis)" : "") + ": it is less representative, and any slowdown is not blamed on your flying.";
+      case "fewData": return "Not enough valid laps (" + d.n + ") to analyse this session.";
+      case "firstSession": return "First session on this track with this drone: it becomes your reference point.";
+      case "newPb": return "New record on this track with this drone: " + s2(d.best) + " s (−" + s2(d.d) + " s).";
+      case "meanImproved": return hedge(c, "Your average lap is improving", "Your average lap seems to be improving") + ": −" + s2(d.d) + " s compared with your previous comparable sessions.";
+      case "meanWorse": return hedge(c, "Your average lap is slower", "Your average lap seems slower") + " than usual (+" + s2(d.d) + " s).";
+      case "meanWorseRadio": return "Slower average lap (+" + s2(d.d) + " s), but with reception problems: to be confirmed.";
+      case "regBetter": return hedge(c, "You are more consistent", "You seem more consistent") + " than usual (variation " + pc(d.cv) + " vs " + pc(d.ref) + ").";
+      case "regWorse": return hedge(c, "Your lap times are more spread out", "Your lap times seem more spread out") + " than usual (variation " + pc(d.cv) + " vs " + pc(d.ref) + ").";
+      case "hardToRepeat": return "Your best lap is clearly faster than your median lap (" + pc(d.gap) + ") and only " + pc(d.good) + " of your laps come close: you can fly a very good lap, but you still struggle to repeat it.";
+      case "unusual": return (d.dir === "tight" ? "Unusually consistent session" : "Unusually spread-out session") + " compared with your usual sessions (variation " + pc(d.cv) + " vs " + pc(d.usual) + " on average)" + (d.radio ? ", with reception problems" : "") + ".";
+      case "progressTrend": return hedge(c, "Steady progress", "Likely progress") + " over your last " + d.n + " comparable sessions: about −" + s2(d.perSession) + " s per session on your median lap.";
+      case "declineTrend": return hedge(c, "Your lap times are slowing down", "Your lap times seem to be slowing down") + " over your last " + d.n + " comparable sessions (+" + s2(d.perSession) + " s per session).";
+      case "stagnation": return "Your performance is stable, but no new record for " + d.sessions + " comparable sessions.";
+      case "regTrend": return hedge(c, "Your consistency is improving", "Your consistency seems to be improving") + " over " + d.n + " sessions.";
+    }
     switch (f.k) {
       case "radioCaveat": return "Des problèmes de réception ont été détectés pendant cette session" + (d.excluded ? " (" + d.excluded + " tour" + (d.excluded > 1 ? "s" : "") + " écarté" + (d.excluded > 1 ? "s" : "") + " de l'analyse)" : "") + " : elle est moins représentative, une baisse éventuelle n'est pas attribuée au pilotage.";
       case "fewData": return "Pas assez de tours valides (" + d.n + ") pour analyser cette session.";
@@ -248,6 +278,22 @@
   function conclusion(an) {
     if (!an) return "";
     var has = function (k) { return an.findings.some(function (f) { return f.k === k; }); };
+    if (isEn()) {
+      if (!an.cur.usable) return "Session too short to draw a conclusion.";
+      if (has("firstSession")) return "First session in this context: these times become your starting point." + (has("hardToRepeat") ? " Your best lap is already much faster than your usual lap: consistency will be your first lever." : "");
+      if ((has("newPb") || has("progressTrend")) && (has("regWorse") || has("hardToRepeat")))
+        return "Your best lap is improving, but your lap times are still inconsistent. You seem able to fly very good laps, but you still struggle to repeat them.";
+      if (has("regTrend") || (has("regBetter") && !has("regWorse")))
+        return "Your consistency is improving. Keep favouring repeatable lines rather than chasing the record every lap.";
+      if (has("stagnation"))
+        return "Your performance is stable, but no new record has been set recently. A precise progress goal can help you break through a plateau.";
+      if (has("declineTrend")) return "Your lap times have been slowing down for a few comparable sessions. First check whether something changed (drone, batteries, track, settings) before pushing the pace.";
+      if (has("meanWorse") && has("radioCaveat")) return "Slower session, but disturbed by reception: it does not change your profile.";
+      if (has("newPb")) return "New record! Check next session whether you can get close to it consistently.";
+      if (has("meanImproved")) return "Your average lap is improving compared with your previous comparable sessions.";
+      if (has("radioCaveat")) return "Session disturbed by reception: take its numbers with caution.";
+      return "Session in line with your previous comparable sessions.";
+    }
     if (!an.cur.usable) return "Session trop courte pour en tirer une conclusion.";
     if (has("firstSession")) return "Première session dans ce contexte : on garde ces temps comme point de départ." + (has("hardToRepeat") ? " Ton meilleur tour est déjà bien plus rapide que ton tour habituel : la régularité sera ton premier levier." : "");
     if ((has("newPb") || has("progressTrend")) && (has("regWorse") || has("hardToRepeat")))
@@ -292,7 +338,7 @@
     var byTrack = {}, byDrone = {};
     ps.forEach(function (x) {
       if (!x.usable || x.radio) return;
-      var t = byTrack[x.track] || (byTrack[x.track] = { track: x.track, name: x.trackName || "Sans piste", cvs: [], laps: 0, sessions: 0 });
+      var t = byTrack[x.track] || (byTrack[x.track] = { track: x.track, name: x.trackName || tr("Sans piste", "No track"), cvs: [], laps: 0, sessions: 0 });
       t.cvs.push(x.m.cv); t.laps += x.m.n; t.sessions++;
       if (x.track === (ctx || "").split("|")[0]) {
         var d = byDrone[x.dk] || (byDrone[x.dk] = { dk: x.dk, name: x.droneName, laps: [], sessions: 0, cvs: [] });
@@ -357,7 +403,19 @@
     if (pr.recent && pr.pb && pr.recent.fastShare >= 0.2 && recent.length >= 3) S.push({ k: "fastLaps", conf: conf(), data: { share: pr.recent.fastShare } });
     return { strengths: S, weaknesses: W };
   }
-  var SW_TEXT = {
+  var SW_TEXT_EN = {
+    regular: function (d) { return "Good consistency: " + Math.round(d.share * d.n) + " of your last " + d.n + " sessions have a variation under 7%."; },
+    repeatable: function () { return "Good at repeating your best times (at least 40% of your laps within 3% of your best, in most sessions)."; },
+    progressing: function (d) { return "Steady progress: about −" + s2(d.perSession) + " s per session on your median lap."; },
+    stableSessions: function (d) { return "Stable performance from one session to the next (" + pc(d.v) + " variation between sessions)."; },
+    fastLaps: function (d) { return "Frequent fast laps: " + pc(d.share) + " of your recent laps are within 2% of your record."; },
+    dispersed: function (d) { return "Very spread-out lap times in " + Math.round(d.share * d.n) + " of your last " + d.n + " sessions (variation ≥ 15%)."; },
+    dispersedOnce: function (d) { return "Isolated very spread-out session(s) (" + d.count + " of " + d.n + "): a one-off for now, not a trend."; },
+    hardToRepeat: function () { return "Hard to repeat your best laps: your best lap is often far from your usual lap."; },
+    stagnating: function (d) { return "Progress has stalled: no new record for " + d.sessions + " comparable sessions."; },
+    variableSessions: function (d) { return "Performance varies from one session to the next (" + pc(d.v) + " variation between sessions)."; },
+  };
+  var SW_TEXT_FR = {
     regular: function (d) { return "Bonne régularité : " + Math.round(d.share * d.n) + " de tes " + d.n + " dernières sessions ont une variation sous 7 %."; },
     repeatable: function () { return "Bonne capacité à reproduire tes meilleurs temps (au moins 40 % de tes tours à 3 % de ton meilleur, sur la plupart des sessions)."; },
     progressing: function (d) { return "Progression constante : environ −" + s2(d.perSession) + " s par session sur ton tour médian."; },
@@ -465,9 +523,18 @@
     }
     return res;
   }
-  var GOAL_NAME = { regularity: "Régularité", progression: "Progression", constance: "Constance", record: "Record", endurance: "Endurance" };
-  var LEVEL_NAME = { easy: "facile", medium: "intermédiaire", hard: "ambitieux" };
+  var GOAL_NAME_FR = { regularity: "Régularité", progression: "Progression", constance: "Constance", record: "Record", endurance: "Endurance" };
+  var GOAL_NAME_EN = { regularity: "Consistency", progression: "Progress", constance: "Tight laps", record: "Record", endurance: "Endurance" };
+  var LEVEL_NAME_FR = { easy: "facile", medium: "intermédiaire", hard: "ambitieux" };
+  var LEVEL_NAME_EN = { easy: "easy", medium: "intermediate", hard: "ambitious" };
   function goalText(g) {
+    if (isEn()) switch (g.type) {
+      case "regularity": return g.n + " laps in a row within ± " + s2(g.tol) + " s of your reference lap (" + s2(g.center) + " s).";
+      case "progression": return "An average lap of " + s2(g.target) + " s or better over at least " + g.minLaps + " laps (your reference: " + s2(g.ref.mean) + " s).";
+      case "constance": return g.n + " laps in a row with no more than " + s2(g.range) + " s between the fastest and the slowest.";
+      case "record": return "A lap in " + s2(g.target) + " s or better (your record: " + s2(g.pb) + " s).";
+      case "endurance": return "At least " + g.laps + " laps, with a last third no more than " + Math.round(g.fade * 100) + "% slower than the first.";
+    }
     switch (g.type) {
       case "regularity": return g.n + " tours de suite à ± " + s2(g.tol) + " s de ton tour de référence (" + s2(g.center) + " s).";
       case "progression": return "Un temps moyen de " + s2(g.target) + " s ou mieux sur au moins " + g.minLaps + " tours (ta référence : " + s2(g.ref.mean) + " s).";
@@ -478,6 +545,17 @@
     return "";
   }
   function measuredText(g, e) {
+    if (isEn()) {
+      if (e.measured == null) return "not measurable in this session";
+      switch (g.type) {
+        case "regularity": return "best streak: " + e.measured + " lap" + (e.measured > 1 ? "s" : "");
+        case "progression": return "average lap: " + s2(e.measured) + " s";
+        case "constance": return "smallest spread over " + g.n + " laps: " + s2(e.measured) + " s";
+        case "record": return "best lap: " + s2(e.measured) + " s";
+        case "endurance": return e.measured.fade == null ? e.measured.laps + " laps (not enough)" : e.measured.laps + " laps, last third " + (e.measured.fade > 0 ? "+" : "") + Math.round(e.measured.fade * 100) + "%";
+      }
+      return "";
+    }
     if (e.measured == null) return "pas mesurable sur cette session";
     switch (g.type) {
       case "regularity": return "meilleure série : " + e.measured + " tour" + (e.measured > 1 ? "s" : "");
@@ -506,7 +584,7 @@
   // ---- programmes ----------------------------------------------------------------------------
   // 4 séances ; chaque séance a des consignes et un objectif mesurable (calculé au moment où la
   // séance commence, sur les données à jour). Séance 4 : bilan contre le point de départ.
-  var PROGRAMS = {
+  var PROGRAMS_FR = {
     regularity: { name: "Améliorer la régularité", steps: [
       { type: "regularity", level: "easy", laps: 10, tips: ["Réalise au moins 10 tours.", "Ne cherche pas à battre ton record.", "Garde la même trajectoire à chaque tour, même un peu plus lente."] },
       { type: "constance", level: "easy", laps: 10, tips: ["Réalise au moins 10 tours.", "Essaie de réduire l'écart entre ton tour le plus rapide et le plus lent.", "Repère les portions où tu varies le plus et simplifie-les."] },
@@ -527,8 +605,31 @@
       { type: "regularity", level: "easy", laps: 12, tips: ["Travaille la régularité sur la deuxième moitié de la session.", "Change de batterie avant que la puissance ne baisse."] },
       { type: "endurance", level: "medium", laps: 0, tips: ["Session un peu plus longue.", "Dernier tiers au même rythme que le premier."] },
       { type: "eval", laps: 10, tips: ["Vole normalement, au moins 10 tours.", "Le coach compare avec ta situation au début du programme."] } ] },
+  };  var PROGRAMS_EN = {
+    regularity: { name: "Improve your consistency", steps: [
+      { type: "regularity", level: "easy", laps: 10, tips: ["Fly at least 10 laps.", "Don't try to beat your record.", "Keep the same line every lap, even if it's a bit slower."] },
+      { type: "constance", level: "easy", laps: 10, tips: ["Fly at least 10 laps.", "Try to reduce the gap between your fastest and slowest lap.", "Spot the sections where you vary most and simplify them."] },
+      { type: "regularity", level: "medium", laps: 12, tips: ["Add a little speed on the sections you have mastered.", "Stay consistent: if a lap goes wrong, go back to your base line."] },
+      { type: "eval", laps: 10, tips: ["Fly normally, at least 10 laps.", "The coach compares with where you were at the start of the programme."] } ] },
+    progression: { name: "Get faster", steps: [
+      { type: "constance", level: "easy", laps: 10, tips: ["First settle your line: 10 consistent laps.", "Make a mental note of where you slow down most."] },
+      { type: "progression", level: "easy", laps: 10, tips: ["Speed up on one section of the track at a time.", "Keep the rest of the lap the same."] },
+      { type: "progression", level: "medium", laps: 12, tips: ["Extend the speed-up to a second section.", "If you crash, go back to the pace of the previous session."] },
+      { type: "eval", laps: 10, tips: ["Fly normally, at least 10 laps.", "The coach compares with where you were at the start of the programme."] } ] },
+    constance: { name: "Repeat your good laps", steps: [
+      { type: "constance", level: "easy", laps: 10, tips: ["Aim for laps all close to each other, not the fastest one.", "After a very good lap, fly exactly the same one again."] },
+      { type: "regularity", level: "medium", laps: 10, tips: ["Use your usual lap as a reference and stay around it.", "Breathe between laps, keep the same heat rhythm."] },
+      { type: "constance", level: "medium", laps: 12, tips: ["Same exercise over more laps.", "Add a little speed only if your laps stay grouped."] },
+      { type: "eval", laps: 10, tips: ["Fly normally, at least 10 laps.", "The coach compares with where you were at the start of the programme."] } ] },
+    endurance: { name: "Hold the pace over time", steps: [
+      { type: "endurance", level: "easy", laps: 0, tips: ["Fly a session as long as usual, at a pace you can hold.", "Keep some energy for the end."] },
+      { type: "regularity", level: "easy", laps: 12, tips: ["Work on consistency in the second half of the session.", "Change battery before the power drops."] },
+      { type: "endurance", level: "medium", laps: 0, tips: ["A slightly longer session.", "Last third at the same pace as the first."] },
+      { type: "eval", laps: 10, tips: ["Fly normally, at least 10 laps.", "The coach compares with where you were at the start of the programme."] } ] },
   };
-  PROGRAMS.record = PROGRAMS.progression;
+  function PROGRAMS_() { return isEn() ? PROGRAMS_EN : PROGRAMS_FR; }
+
+  PROGRAMS_FR.record = PROGRAMS_FR.progression; PROGRAMS_EN.record = PROGRAMS_EN.progression;
   function snapshot(ref) { return ref ? { median: r2(ref.median), mean: r2(ref.mean), cv: ref.sd && ref.mean ? r3(ref.sd / ref.mean) : null, pb: r2(ref.pb), laps: ref.laps } : null; }
 
   // ---- état du coach (persistant, versionné) -------------------------------------------------
@@ -582,7 +683,7 @@
 
   // Démarre un programme dans un contexte.
   function startProgram(state, history, pid, ctx, kind, now) {
-    var P = PROGRAMS[kind]; if (!P) return null;
+    var P = PROGRAMS_()[kind]; if (!P) return null;
     var ps = pilotSessions(history, pid), pst = pilotState(state, pid);
     var ref = reference(ps, ctx, null);
     pst.program = { kind: kind, name: P.name, ctx: ctx, started: now, step: 0, baseline: snapshot(ref), history: [], status: "active" };
@@ -591,7 +692,7 @@
   }
   function armStep(pst, ps, now) {
     var pr = pst.program; if (!pr || pr.status !== "active") return;
-    var st = PROGRAMS[pr.kind].steps[pr.step];
+    var st = PROGRAMS_()[pr.kind].steps[pr.step];
     pr.stepAttempts = 0;
     pst.goals = pst.goals.filter(function (g) { return !(g.program && g.status === "active"); });
     if (st.type === "eval") { pr.goal = null; return; }
@@ -611,28 +712,31 @@
       if (w.length < 5) return null;
       var slower = w.filter(function (d) { return d > 0.02; }).length / w.length;
       if (slower < 0.7) return null;
-      return { id: "warmup", text: "Tu es généralement plus rapide et plus régulier après quelques tours d'échauffement (3 premiers tours ≈ " + Math.round(quantile(w, 0.5) * 100) + " % plus lents, sur " + Math.round(slower * w.length) + " de " + w.length + " sessions).", support: slower, n: w.length, value: r3(quantile(w, 0.5)) };
+      return { id: "warmup", text: tr("Tu es généralement plus rapide et plus régulier après quelques tours d'échauffement (3 premiers tours ≈ " + Math.round(quantile(w, 0.5) * 100) + " % plus lents, sur " + Math.round(slower * w.length) + " de " + w.length + " sessions).",
+        "You are usually faster and more consistent after a few warm-up laps (first 3 laps ≈ " + Math.round(quantile(w, 0.5) * 100) + "% slower, in " + Math.round(slower * w.length) + " of " + w.length + " sessions)."), support: slower, n: w.length, value: r3(quantile(w, 0.5)) };
     },
     fade: function (L) {
       var f = L.map(function (x) { return x.m.fade; }).filter(isNum);
       if (f.length < 4) return null;
       var share = f.filter(function (d) { return d > 0.03; }).length / f.length;
       if (share < 0.7) return null;
-      return { id: "fade", text: "Tes temps baissent souvent en fin de session longue (dernier tiers ≈ " + Math.round(quantile(f, 0.5) * 100) + " % plus lent sur " + Math.round(share * f.length) + " de " + f.length + " sessions).", support: share, n: f.length, value: r3(quantile(f, 0.5)) };
+      return { id: "fade", text: tr("Tes temps baissent souvent en fin de session longue (dernier tiers ≈ " + Math.round(quantile(f, 0.5) * 100) + " % plus lent sur " + Math.round(share * f.length) + " de " + f.length + " sessions).",
+        "Your times often drop at the end of a long session (last third ≈ " + Math.round(quantile(f, 0.5) * 100) + "% slower in " + Math.round(share * f.length) + " of " + f.length + " sessions)."), support: share, n: f.length, value: r3(quantile(f, 0.5)) };
     },
     trackStable: function (L) {
       var by = {};
-      L.forEach(function (x) { (by[x.track] = by[x.track] || { name: x.trackName || "Sans piste", cvs: [] }).cvs.push(x.m.cv); });
+      L.forEach(function (x) { (by[x.track] = by[x.track] || { name: x.trackName || tr("Sans piste", "No track"), cvs: [] }).cvs.push(x.m.cv); });
       var t = Object.keys(by).map(function (k) { return { k: k, name: by[k].name, cvs: by[k].cvs.filter(isNum) }; }).filter(function (x) { return x.cvs.length >= 3; });
       if (t.length < 2) return null;
       t.forEach(function (x) { x.med = quantile(x.cvs, 0.5); });
       t.sort(function (a, b) { return a.med - b.med; });
       if (t[0].med > t[t.length - 1].med * 0.7) return null;
-      return { id: "trackStable:" + t[0].k, text: "Tes performances sont plus stables sur la piste « " + t[0].name + " » (variation " + Math.round(t[0].med * 100) + " % contre " + Math.round(t[t.length - 1].med * 100) + " % sur « " + t[t.length - 1].name + " »).", support: 1 - t[0].med / t[t.length - 1].med, n: t[0].cvs.length + t[t.length - 1].cvs.length, value: r3(t[0].med) };
+      return { id: "trackStable:" + t[0].k, text: tr("Tes performances sont plus stables sur la piste « " + t[0].name + " » (variation " + Math.round(t[0].med * 100) + " % contre " + Math.round(t[t.length - 1].med * 100) + " % sur « " + t[t.length - 1].name + " »).",
+        "Your performance is more stable on the “" + t[0].name + "” track (variation " + Math.round(t[0].med * 100) + "% vs " + Math.round(t[t.length - 1].med * 100) + "% on “" + t[t.length - 1].name + "”)."), support: 1 - t[0].med / t[t.length - 1].med, n: t[0].cvs.length + t[t.length - 1].cvs.length, value: r3(t[0].med) };
     },
     droneBetter: function (L) {
       var by = {};
-      L.forEach(function (x) { var k = x.track + "|" + x.dk; (by[k] = by[k] || { track: x.track, trackName: x.trackName, dk: x.dk, name: x.droneName || "Sans drone", laps: [], s: 0 }); by[k].laps = by[k].laps.concat(x.valid); by[k].s++; });
+      L.forEach(function (x) { var k = x.track + "|" + x.dk; (by[k] = by[k] || { track: x.track, trackName: x.trackName, dk: x.dk, name: x.droneName || tr("Sans drone", "No drone"), laps: [], s: 0 }); by[k].laps = by[k].laps.concat(x.valid); by[k].s++; });
       var best = null;
       var groups = Object.keys(by).map(function (k) { return by[k]; }).filter(function (g) { return g.s >= 3; });
       groups.forEach(function (a) { groups.forEach(function (b) {
@@ -641,7 +745,8 @@
         if (w && w.z <= -K.zSig * 1.5 && -w.rel >= 0.02 && (!best || w.rel < best.w.rel)) best = { a: a, b: b, w: w };
       }); });
       if (!best) return null;
-      return { id: "drone:" + best.a.track + ":" + best.a.dk, text: "Sur « " + (best.a.trackName || "cette piste") + " », tu es plus rapide avec « " + best.a.name + " » qu'avec « " + best.b.name + " » (tour moyen −" + s2(-best.w.d) + " s, " + best.a.s + " et " + best.b.s + " sessions).", support: Math.min(1, -best.w.z / 6), n: best.a.s + best.b.s, value: r2(-best.w.d) };
+      return { id: "drone:" + best.a.track + ":" + best.a.dk, text: tr("Sur « " + (best.a.trackName || "cette piste") + " », tu es plus rapide avec « " + best.a.name + " » qu'avec « " + best.b.name + " » (tour moyen −" + s2(-best.w.d) + " s, " + best.a.s + " et " + best.b.s + " sessions).",
+        "On “" + (best.a.trackName || "this track") + "”, you are faster with “" + best.a.name + "” than with “" + best.b.name + "” (average lap −" + s2(-best.w.d) + " s, " + best.a.s + " and " + best.b.s + " sessions)."), support: Math.min(1, -best.w.z / 6), n: best.a.s + best.b.s, value: r2(-best.w.d) };
     },
     regThenRecord: function (L) {
       // Records battus après une session plus régulière que d'habitude, comparé au taux de base.
@@ -655,7 +760,8 @@
       if (pbAfterReg + pbAfterOther < 4 || regSessions < 4 || other < 4) return null;
       var a = pbAfterReg / regSessions, b = pbAfterOther / other;
       if (a < 2 * b || a - b < 0.2) return null;
-      return { id: "regThenRecord", text: "Tu bats plus souvent ton record juste après une session régulière (" + Math.round(a * 100) + " % des cas, contre " + Math.round(b * 100) + " % sinon).", support: a - b, n: regSessions + other, value: r2(a - b) };
+      return { id: "regThenRecord", text: tr("Tu bats plus souvent ton record juste après une session régulière (" + Math.round(a * 100) + " % des cas, contre " + Math.round(b * 100) + " % sinon).",
+        "You beat your record more often right after a consistent session (" + Math.round(a * 100) + "% of cases, vs " + Math.round(b * 100) + "% otherwise)."), support: a - b, n: regSessions + other, value: r2(a - b) };
     },
   };
   function observe(ps) {
@@ -696,6 +802,17 @@
       fade: { obs: "Tes temps baissent souvent en fin de session.", why: "La fatigue ou la batterie peuvent coûter du temps sur les derniers tours.", act: "Objectif « endurance » : garde un rythme que tu peux tenir, change de batterie avant la baisse de puissance.", meas: "Écart entre le dernier et le premier tiers de la session." },
       readyForSpeed: { obs: "Tu es régulier et tu reproduis bien tes bons tours.", why: "C'est le bon moment pour chercher de la vitesse sans perdre ta régularité.", act: "Objectif « record » : vise un tour légèrement plus rapide que ton meilleur, en gardant tes séries groupées.", meas: "Meilleur tour du contexte et part de tours rapides." },
       default: { obs: "Ton niveau est stable dans ce contexte.", why: "Une petite cible de progression permet de mesurer tes progrès.", act: "Objectif « progression » : baisser légèrement ton temps moyen.", meas: "Ton temps moyen par session, comparé à ta référence." },
+    };
+    if (isEn()) T = {
+      few: { obs: "You still have few sessions in this context (" + pr.sessions + ").", why: "The coach needs a few comparable sessions to learn your usual level and suggest fair goals.", act: "Fly 2 or 3 sessions of at least 10 laps on the same track with the same drone, at your own pace.", meas: "Once your profile shows “medium” confidence, goals are based on your real times." },
+      dispersed: { obs: "Your lap times are very spread out in most of your recent sessions" + (pr.regCv ? " (variation ≈ " + pc(pr.regCv) + ")" : "") + ".", why: "As long as laps vary a lot, your records depend on luck: a repeatable line lowers your average lap more surely than a one-off lap.", act: "Consistency session: aim for your usual lap" + (med ? " (" + s2(med) + " s)" : "") + ", not your record, and keep the same line.", meas: "Your variation per session should drop; the “consistency” goal counts your streaks of laps close to your reference." },
+      irregular: { obs: "Your recent consistency is average" + (pr.regCv ? " (variation ≈ " + pc(pr.regCv) + ")" : "") + ".", why: "Tighter laps make your progress measurable and your records repeatable.", act: "Chain laps at the same pace, keeping the same line.", meas: "Variation per session under 7%; lap streaks in the “consistency” goal." },
+      hardToRepeat: { obs: "Your best lap is often much faster than your usual lap, and few laps come close.", why: "You already have the level for those good laps: being able to repeat them is what will improve your average lap.", act: "After every very good lap, try to fly exactly the same one on the next lap; work on streaks of grouped laps.", meas: "Share of your laps within 3% of your best (shown in the report) and the “tight laps” goal." },
+      variableSessions: { obs: "Your level changes a lot from one session to the next.", why: "Uneven sessions make it hard to know what works.", act: "Keep the same conditions for a few sessions (same drone, same settings, 3 warm-up laps) and aim for grouped laps.", meas: "Variation between sessions (profile) going down; “tight laps” goal." },
+      stagnating: { obs: "Your times are stable but without a new record for several comparable sessions.", why: "A plateau is easier to break with a precise target than by chasing the record every lap.", act: "“Progress” goal: lower your average lap by a small amount calculated from your laps, speeding up one section of the track at a time.", meas: "Your average lap per session, compared with your reference." },
+      fade: { obs: "Your times often drop at the end of the session.", why: "Fatigue or the battery can cost time on the last laps.", act: "“Endurance” goal: keep a pace you can hold, change battery before the power drops.", meas: "Gap between the last and the first third of the session." },
+      readyForSpeed: { obs: "You are consistent and you repeat your good laps well.", why: "It's the right time to look for speed without losing your consistency.", act: "“Record” goal: aim for a lap slightly faster than your best, keeping your streaks grouped.", meas: "Best lap in this context and share of fast laps." },
+      default: { obs: "Your level is stable in this context.", why: "A small progress target lets you measure your progress.", act: "“Progress” goal: lower your average lap slightly.", meas: "Your average lap per session, compared with your reference." },
     };
     var t = T[rt.why] || T["default"];
     var conf = rt.why === "few" ? "low" : ((sw.weaknesses.concat(sw.strengths).filter(function (x) { return x.k === rt.why; })[0] || {}).conf || pr.conf);
@@ -739,7 +856,7 @@
       // programme
       var pr = pst.program;
       if (pr && pr.status === "active" && pr.ctx === x.ctx && x.usable) {
-        var stp = PROGRAMS[pr.kind].steps[pr.step];
+        var stp = PROGRAMS_()[pr.kind].steps[pr.step];
         var entry = { at: s.date, sid: sid, step: pr.step };
         if (stp.type === "eval") {
           var ref = reference(ps, pr.ctx, null);
@@ -778,11 +895,11 @@
   }
 
   return {
-    VERSION: STATE_VERSION, K: K, GOAL_TYPES: GOAL_TYPES, LEVELS: LEVELS, PROGRAMS: PROGRAMS, GOAL_NAME: GOAL_NAME, LEVEL_NAME: LEVEL_NAME, REG_LABEL: REG_LABEL, OBSERVERS: OBSERVERS,
+    VERSION: STATE_VERSION, K: K, GOAL_TYPES: GOAL_TYPES, LEVELS: LEVELS, get PROGRAMS() { return PROGRAMS_(); }, get GOAL_NAME() { return isEn() ? GOAL_NAME_EN : GOAL_NAME_FR; }, get LEVEL_NAME() { return isEn() ? LEVEL_NAME_EN : LEVEL_NAME_FR; }, get REG_LABEL() { return isEn() ? REG_LABEL_EN : REG_LABEL_FR; }, OBSERVERS: OBSERVERS,
     stats: { mean: mean, sd: sd, quantile: quantile, slope: slope, welch: welch },
     prepare: prepare, metrics: metrics, pilotSessions: pilotSessions, contexts: contexts, confidence: confidence, regClass: regClass,
     analyseSession: analyseSession, findingText: findingText, conclusion: conclusion, contradictions: contradictions,
-    profile: profile, strengths: strengths, SW_TEXT: SW_TEXT, reference: reference, makeGoal: makeGoal, evaluate: evaluate, goalText: goalText, measuredText: measuredText,
+    profile: profile, strengths: strengths, get SW_TEXT() { return isEn() ? SW_TEXT_EN : SW_TEXT_FR; }, reference: reference, makeGoal: makeGoal, evaluate: evaluate, goalText: goalText, measuredText: measuredText,
     recommendType: recommendType, recommendation: recommendation, observe: observe,
     emptyState: emptyState, migrateState: migrateState, pilotState: pilotState, setGoal: setGoal, startProgram: startProgram, onSession: onSession, rebuild: rebuild,
   };

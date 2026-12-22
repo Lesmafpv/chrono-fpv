@@ -12,7 +12,317 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ---
 
-## 1.0 bêta 3 — non publiée (développée sous le nom provisoire « 1.1.1 bêta »)
+## 1.0 — première version officielle, 22/12/2026 (versionName `1.0`, versionCode 44)
+
+- **Code de l'appli identique à la 1.0 RC1** (version de test `interface29`) : seuls le numéro de version et la notice du firmware C5 changent. Détection, chronométrage, protocoles, clé API, clé de signature et identifiant d'application inchangés.
+- Essais physiques déclarés par l'utilisateur en décembre 2026 : mode Bluetooth du boîtier 2 cartes, mise à jour par Bluetooth, calibration en vol (antenne blindée et antenne intégrée ; d'autres essais sont prévus, la fonction reste en bêta).
+- Non essayé sur le matériel : le boîtier imprimé à 2 cartes et le boîtier autonome.
+- **Dépôt** : tout le code depuis la bêta 3 est publié sur `main` (la bêta 4 n'y était pas), avec les sources du pont XIAO (`sources/pont-xiao-s3`) et le patch du firmware C5 (`sources/c5mk-1.3.1-bp4.patch`). README réécrit, LICENSE complétée (elrs-netpack, Vosk, JNA).
+- **Site** : page réorganisée (principe, fonctions en onglets, trois boîtiers en 3D avec statut et câblage, STL des boîtiers 1 et 2 cartes), captures de la 1.0, page anglaise générée par `tools/site_en.py`.
+- Version web (`docs/app/`) : inchangée, elle recevra la 1.0 plus tard.
+
+## 1.0 RC1 — Release Candidate (versionName `1.0-rc1`, versionCode 43) — non publiée seule, devenue la 1.0
+
+### Essai physique du Bluetooth (22/12/2026, déclaré par l'utilisateur)
+- Mode Bluetooth du boîtier 2 cartes (C5-Zero + XIAO ESP32-S3) essayé sur son matériel : fonctionne. Mise à jour des firmwares par Bluetooth : validée. Le mode n'est plus présenté comme expérimental dans les notes de version. Aucun changement de code.
+
+### Corrections de l'audit, lots 1 et 2 (22/12/2026, branche `ui-reorg`, non publiée)
+Suite à l'audit du 21/12 (verdict B, numéros AN-xx du rapport). Protocoles, détection, seuils, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone ni en vol** : tests automatisés avec récepteur simulé, et émulateur Android 11 pour AN-01.
+**Lot 1, données**
+- **AN-01** : au démarrage, la copie de secours de l'historique est relue **avant** la migration. Avant, si le stockage de la page avait été vidé, la migration écrivait une liste vide par-dessus la copie et tout était perdu. Une copie illisible est mise de côté (`history-copy-unreadable-…`).
+- **AN-02** : `saveHistory` vérifie ses écritures. Stockage de la page plein : la liste complète reste en mémoire et dans la copie native, `history()`, la sauvegarde complète et le tour minimum à N % s'en servent, un message s'affiche. Aucune écriture possible : message, session en direct conservée, nouvel essai toutes les 30 s.
+- **AN-04** : après une restauration, la copie native suit (ou est marquée périmée, `c5x.mirrorStale`) : les anciennes sessions ne reviennent plus.
+- **AN-08** : identifiants neutralisés à l'affichage, textes des bilans de réception importés nettoyés (`rxSafe`), et sauvegarde refusée si un identifiant contient un caractère HTML.
+- **AN-40** : `backup()` rend son résultat ; archive au-delà de 300 sessions, « Tout effacer », suppression / séparation / fusion de fiches ne se font plus si la copie de sécurité échoue.
+- **AN-41** : `stop()` ne supprime la session en direct qu'après un enregistrement réussi ; un vieux bilan de réception abîmé n'empêche plus d'enregistrer.
+**Lot 2, chronométrage** (accord de l'utilisateur le 22/12)
+- **AN-03** : reprise d'une course après fermeture : le GO est recalé sur la première mesure reçue (`Session.resumeAt`), jamais sur 0 ; un pilote déjà arrivé garde son temps.
+- **AN-07** : « Premier à N tours » : le tour 1 (du GO au premier passage) compte toujours pour la course, son temps total et le classement, mais plus pour les records, les 3 consécutifs, la moyenne, la régularité, le coach et le tour minimum à N %. Il est affiché « départ ». Champ `goLap` dans l'historique ; les anciennes courses terminées sont reconnues quand le temps total est la somme des tours.
+- **AN-11** : fin du temps décidée sur l'heure du passage et non sur celle de son annonce.
+- **AN-12** : un passage avant le GO ou pendant une pause n'arme plus le tour minimum ; 1 s reste bloquée contre le double comptage du même franchissement.
+- **AN-14** (1re partie) : « 3 consécutifs » de la Vue générale et du Comparateur jamais à cheval sur deux sessions. Reste à faire : les pauses et reprises.
+- Tests : 185 JS (dont 8 nouveaux), `t90` (données) et `t91` (chronométrage, `simmock.js`), scénarios de l'audit rejoués ; précision inchangée (1 357 passages sur 1 357 en 2 h simulées, σ 3,9 ms).
+
+### « Pic lissé (bêta) » corrigé, AN-06 (22/12/2026, branche `ui-reorg`, non publiée)
+Le détecteur Classique (par défaut) n'est pas modifié. **Aucun essai en vol.**
+- Mesures gardées : une par milliseconde au plus (la plus haute). Avant, un pilote seul en USB (≈ 8 240 mesures/s) remplissait la mémoire en 2,4 s et le sommet du passage n'y était plus.
+- Sécurité « garé » : les 8 s se comptent depuis l'ouverture de la bosse. Sans bosse ouverte, le creux de référence suit le point le plus bas des 2 dernières secondes, sans couper une montée en cours.
+- Hauteur minimale adaptative : oubliée à Démarrer et après 60 s (ou 3 tours) sans passage accepté ; une bosse très forte avant le vol ne masque plus les passages plus faibles.
+- Mesuré en simulation, avant → après : 1 pilote USB 51 → 72 passages sur 72 ; tours de 18 à 24 s 526 → 560 sur 560 ; tours de 35 à 50 s 531 → 560 sur 560. **Contrepartie : un peu plus de faux passages** sur signal très bruité (11 → 16 pour 560 tours de 35 à 50 s ; Classique : 0). Écart de datation inchangé (≈ 70 ms sur signal bruité ; Classique ≈ 5 ms).
+- Tests : 3 nouveaux dans `peak.test.mjs`, qui échouent sur l'ancien code ; vraie page (t08, t10 de l'audit), `t78`.
+
+### Calibration de la gate en vol (22/12/2026, branche `ui-reorg`, à la demande de l'utilisateur)
+Remplace l'ancienne calibration (drone tenu à la main dans les coins), qui ne voyait ni les vrais tours ni les branches du circuit proches de la gate. **Aucun essai sur téléphone ni en vol : chiffres issus de vols simulés.**
+- **Écrans** (`c5-flyui.js`) : consignes, enregistrement de 5 tours normaux, nombre de passages annoncé par le pilote, courbe du vol avec les passages reconnus, temps des tours, verdict (bien reconnue / marge moyenne / difficile) et conseils, nom de la gate. Si le compte semble faux, un autre nombre est proposé.
+- **Calcul** (`c5-flycal.js`) : cherche la suite de bosses la plus forte et la plus régulière, puis apprend la force de la gate, et la force et le moment dans le tour des autres endroits.
+- **Détection avec une gate calibrée** (`FlyDetector`, accord de l'utilisateur le 22/12) : `PassDetector` découpe le signal, un filtre décide si la bosse est la gate ou un autre endroit (`rejected: "elsewhere"`, compté dans l'analyse de réception). Temps minimum : celui du réglage, plafonné à 60 % du tour appris. Signal resté haut plus de 4 s (drone allumé ou posé) : nouveau niveau de fond (8 s avec `PassDetector`). **Sans gate calibrée en vol, `PassDetector`, les préréglages et l'Auto sont inchangés.**
+- Réglages : modèle par pilote (`p.fly`), `cfg.flyOn` ; choisir une sensibilité ou des seuils à la main l'arrête, choisir la gate dans la liste la remet. Un modèle abîmé est ignoré. Les anciennes gates restent utilisables, marquées « ancienne calibration ».
+- « Envoyer le signal du vol » : fichier JSON (temps, niveaux, résultat, sans nom de pilote) pour vérifier la méthode sur un vrai circuit.
+- Tutoriel et aides réécrits pour cette méthode, français et anglais.
+- Simulation, 100 circuits type RaceGOW, branche à 45-70 cm de la gate, séances de 20 tours : 78 % de séances sans aucune erreur (1,9 % de passages manqués, 0,7 % de faux) ; avec un blindage de 8 dB sur les côtés : 97 %. Ancienne calibration, même méthode de mesure : 15 % et 48 %. Annonce du passage et précision des temps au moins aussi bonnes qu'avant (écart médian 7 à 11 ms).
+- Limites : une branche à moins de 40 cm sans blindage reste difficile (60 %) ; un signal très agité aussi (35 %). Drone allumé moins de 3 s avant de voler : les 1 à 2 premiers passages peuvent être perdus (comme avant).
+- Retirés : `c5-calib.js`, `calib.test.mjs`, l'animation « bon côté du drone », `t24`, `t68`.
+- Tests : `flycal.test.mjs` (9, vols simulés `flysim.mjs`), `t95` (vraie page, vols rejoués) ; `t8`, `t59`, `t79`, `t86`, `t93`, `t94`, `tuto.test.mjs` adaptés. `t61` attendait 2 envois de « status » : la relecture du firmware en fait plus depuis une correction précédente, attente mise à jour.
+
+### « Pic lissé » retiré de l'appli (22/12/2026, branche `ui-reorg`, à la demande de l'utilisateur)
+- Le détecteur ne fonctionne pas correctement pour le moment : l'option « Algorithme de détection » et la comparaison ne sont plus affichées, Classique est utilisé partout. Un ancien réglage ou une sauvegarde restaurée avec « Pic lissé » revient à Classique ; les autres réglages sont gardés.
+- Le code (`PeakDetector`) et ses tests restent en réserve, inactifs : `PEAK_OPTION` dans `timer.html`, `peak.test.mjs`, `reserve_pic_lisse.py`. Le détecteur Classique n'est pas modifié.
+- Tests : `t78` réécrit (option absente, réglages anciens), `t83` adapté.
+
+### Corrections de l'audit, lot 5 (22/12/2026, branche `ui-reorg`, non publiée, demandées par l'utilisateur)
+Chronométrage, détection, seuils, protocoles, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone ni en vol.**
+- **AN-21** : une seule écoute à la fois (`ListenGate`) ; démarrer, arrêter, démarrer pendant le chargement du modèle ne laisse plus un second micro ouvert.
+- **AN-22** : boucle d'écoute de l'appli (`ListenLoop`, `MicListener`) à la place de celle de Vosk : micro refusé, perdu ou muet, l'écoute se ferme proprement, le pilote est prévenu, nouvel essai toutes les 5 s. La reconnaissance (Vosk, phrases, modèle) ne change pas.
+- **AN-23** : le service déclare le micro dès le départ de la session, puis au démarrage réel de l'écoute et au retour dans l'appli (avant : un seul contrôle à 2,5 s). Micro refusé par Android en arrière-plan : le chrono continue sans l'écoute.
+- **AN-27** : file d'annonces (`c5-say.js`) : phrase commencée jamais coupée, une annonce en attente par pilote, arrivées jamais perdues, texte court (« Léo, 8,9 ») quand d'autres pilotes attendent, retard limité à 6 s. Simulation de l'audit, 4 pilotes à 0,8 s d'écart : 16 → 30 annonces dites sur 30 ; course : 7 → 13 sur 13.
+- **AN-32** : partie Android en anglais (`Tr.kt` : messages, dialogues, notification, journal d'écriture des firmwares, raisons envoyées par le pont), calibration, sauvegarde, sessions réparées, notes de version. Le rapport de diagnostic reste en français (support).
+- **AN-36** : au tout premier lancement, langue du téléphone (français, sinon anglais). Une installation existante garde sa langue.
+- Notes de version en anglais : la première ligne de la liste ne perd plus sa puce.
+- Tests : `t94` (nouveau), `say.test.mjs` (6), `VoiceLogicTest` (7) : 194 JS, 33 Kotlin, lint 0 erreur, régression UI. Anciens tests réglés sur un téléphone français (AN-36). Émulateur Android 11 : premier lancement en anglais et notification dans les deux langues ; vrai modèle vocal anglais, 15 démarrages et arrêts rapides, une seule écoute, aucun plantage ; modèle chargé en plus de 45 s, micro toujours actif en arrière-plan. Reconnaissance d'une vraie voix et micro pris par une autre appli : à essayer sur téléphone.
+
+### Corrections de l'audit, lot 4 (22/12/2026, branche `ui-reorg`, non publiée, demandées par l'utilisateur)
+Détection, seuils, calcul des tours, protocoles, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone ni en vol.**
+- **AN-13** : courses, pas de GO sans mesure récente (moins de 1,5 s) du récepteur. Contrôle avant les feux (2,5 s au plus) puis au GO (les feux attendent 5 s au plus) ; sinon départ annulé avec message, rien n'est enregistré. L'entraînement ne change pas.
+- **AN-15** : à plusieurs pilotes, la calibration propose la gate du pilote ou un nom neuf (`p.gateProfile`), elle n'écrase plus celle du pilote précédent. Le passage d'Auto à Moyenne des autres pilotes est annoncé avant d'appliquer (le comportement lui-même ne change pas).
+- **AN-18** : WebView de 80 à 91, avertissement une fois par version ; moins de 80, écran d'explication (`c5-oldwebview.js`, JavaScript ancien). Les défauts d'affichage de ces versions ne sont pas corrigés.
+- **AN-19** : en mode Bluetooth, débrancher une carte USB n'envoie plus « disconnect » à la page (`UsbBridge.active`).
+- **AN-24** : clé FPVGate refusée (401, 403) : champ de saisie, lien, et retour à la clé de l'appli.
+- **AN-28, 29, 30** : paysage à 3 et 4 pilotes sans chevauchement (écart en direct masqué) ; « Grand chrono » en Plein soleil et Classique dans l'écran ; bouton « OK » lisible en OLED.
+- **AN-31** : autorisation Bluetooth (Position sur Android 11 et moins) refusée : chemin à suivre et bouton vers les réglages de l'appli.
+- **AN-34** : police à 130 %, boutons à la ligne dans l'historique et en séance ; sensibilité sur 3 colonnes jusqu'à 440 px. Écrans trop larges (banc de l'audit) : 116 → 38 à 412 px, 127 → 97 à 360 px. Reste : badge « MàJ » (3 à 19 px) et résumé du coach à 360 px, noms de 16 caractères très larges.
+- **AN-35** : annonces suivies par identifiant (`SpeechQueue`), refus et erreurs du moteur vocal pris en compte, et contrôle toutes les 10 s : la musique et le micro ne restent plus bloqués.
+- Tests : `t93` (nouveau, 66 vérifications ; 34 échecs relevés sur l’ancien code), 2 tests Kotlin (`SpeechQueueTest`), 188 JS, 26 Kotlin, lint 0 erreur, régression UI. Émulateur Android 11 (WebView 83) : AN-18 vérifié, AN-31 message vérifié et demande envoyée (pas d'appli Réglages dans cette image). AN-19 et AN-35 : code relu et compilé, à essayer sur téléphone.
+
+### Corrections de l'audit, lot 3 (22/12/2026, branche `ui-reorg`, non publiée, acceptées par l'utilisateur le 22/12)
+Protocoles, détection, seuils, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone, aucun flashage réel.**
+- **AN-09** : au branchement USB, Android prévient deux fois ; les deux ouvertures automatiques se croisaient et la seconde fermait le port. Une ouverture automatique attend celle en cours, et réessaie une fois si elle a échoué. Le bouton Connecter n'est jamais bloqué.
+- **AN-10** : liste des programmes du Coach illisible (classe CSS `.c5x-prog` partagée avec une barre de progression) ; classe `.c5x-pgm`.
+- **AN-16** : taille du texte, langue, clavier ou manette branchés : l'écran n'est plus recréé pendant une séance, une écoute vocale ou une mise à jour de firmware. Hors séance, il l'est pour appliquer la nouvelle taille ou langue.
+- **AN-20** : « Annuler » pendant la préparation du flashage USB arrête vraiment avant l'effacement ; message « Rien n'a été écrit », carte relancée sur son firmware. Pendant l'écriture : comme avant (la carte est à réécrire).
+- **AN-25** : « Mettre à jour un firmware » ne s'ouvre plus pendant une session.
+- **AN-26** : la touche Retour ne ferme plus l'appli pendant une session ; un message explique comment l'arrêter.
+- Tests : `t92` (nouveau ; échoue sur l’ancien code, 7 vérifications), 2 nouveaux tests Kotlin (annulation avant et pendant l'écriture, simulateur de puce), 188 JS, 24 Kotlin, lint 0 erreur, régression UI (20 scripts). AN-16 vérifié dans la vraie appli sur émulateur Android 11.
+
+### Mise à jour du pont XIAO par Bluetooth, 10e lot (20/12/2026, branche `ui-reorg`, non publiée)
+Ajout seulement : le flash USB (XIAO et C5), le chronométrage, la détection, les protocoles de la C5, la clé API, la clé de signature et l'identifiant d'application sont inchangés. **Aucun essai sur matériel réel** (ni XIAO ni téléphone) : seuls les calculs, la compilation et l'interface simulée sont testés.
+- **Pont v9** (source dans `sources/pont-xiao-s3-source.zip`, patch `pont-v9-ota-bluetooth.patch`) : commande `!ota begin <taille> <sha256>`, réception du firmware par blocs de 4 Ko écrits dans la zone inactive (`Update`), accusés `OTA ack`, activation seulement si le SHA-256 est le bon, puis redémarrage. Abandon sans toucher au firmware qui tourne : empreinte différente, 15 s sans données, liaison coupée, erreur d'écriture. Pendant l'envoi : plus de mesures ni de lignes vers la C5. `!info` annonce « bridge ble 9 … ota 1 ».
+- **Table de partitions** du pont : `default_8MB.csv` (deux zones de 3,3 Mo) au lieu de `huge_app` (une zone). Passer de la v8 à la v9 demande **une écriture par USB** avec l'image complète (incluse, remplace la v8 dans « Mettre à jour un firmware ») ; les réglages enregistrés dans le pont peuvent alors être remis à zéro. Pas de retour arrière automatique vers l'ancienne version : seules les vérifications d'intégrité protègent ; en cas de souci, réécriture par USB.
+- **Appli** : `OtaLogic.kt` (logique testée) + `BleBridge.otaStart/otaCancel/otaInfo` ; pendant l'envoi la page ne reçoit ni n'envoie rien (fenêtre de 12 Ko non accusés, MTU ≥ 100 exigé, délais de 4 s pour « OTA ready » et 20 s sans accusé) ; échec ou annulation = liaison coupée puis rouverte. Firmware app-seul inclus : `firmwares/xiao-s3-pont-ble-v9-app.bin`.
+- **Page** (Réglages › Matériel et firmware › Mettre à jour un firmware) : bloc « Pont XIAO en Bluetooth » visible seulement dans l'appli, en mode Bluetooth, avec le firmware inclus ; confirmation en deux appuis, barre de progression, Annuler.
+- **Mise à jour de la C5 par la XIAO (TX/RX seulement, sans fils BOOT/RESET)** : le firmware FPVGate C5MK 1.3.1 (firmware 3) sait déjà recevoir une image par sa liaison UART (docs/LINK_PROTOCOL.md « Firmware update », deux zones d'application, vérification taille + SHA-256 + image, retour automatique à l'ancienne image si la nouvelle n'est pas validée en 60 s). Le pont v9 joue le rôle d'hôte (`!ota c5 <taille> <sha256> <carte>`, bibliothèque `lib/c5ota`) : requête d'état Q (contrôle du firmware ≥ 3 et de la carte), `U`, morceaux de 250 octets acquittés un à un (renvoi après 300 ms, 10 essais), `E`, redémarrage, validation par `~node confirm-standalone`. L'image C5 incluse (`1.3.1-bp4+c5zero`) est celle du flasheur USB ; le C5 n'est modifié en rien (aucun flash USB de la C5 nécessaire). Bouton « Mettre à jour la C5 » dans le même bloc ; liaison rouverte après la réussite.
+- **Limite connue (C5 en 1.3.1-bp4)** : la requête Q fait passer la C5 en mode « S3 », où elle ignore les lignes `~` du pont jusqu'à son redémarrage. Si la mise à jour échoue avant le redémarrage (carte refusée, fils, coupure), la C5 garde son firmware mais il faut couper puis remettre son alimentation. Une correction côté C5 (accepter `~` en mode S3) demanderait un nouveau firmware C5 flashé une fois par USB : non faite.
+- Tests : `test_otalogic.cpp` (17 contrôles PC, SHA-256 et transferts), `test_c5ota.cpp` (fausse C5 : tailles variées, acquittement perdu, morceau abîmé, mauvaise carte, firmware < 3, C5 muette, refus à la vérification, annulation, image qui ne répond pas), `OtaLogicTest` (Kotlin), `t87` (FR/EN, pont et C5) ; build du pont `pio run -e xiao_esp32s3_c5ble` réussi.
+- Essai sur matériel (20/12/2026, retour de l'utilisateur) : mise à jour de la C5 par la XIAO réussie ; reconnexion à refaire à la main → cause trouvée (la fermeture automatique du port par la page annulait la reconnexion programmée) et corrigée (`close()` ignoré dans les 4 s après une coupure en reconnexion) ; ligne « Firmware » vide dans Réglages › Matériel (réponse à `status` perdue) → la page redemande `status` toutes les 3 s (6 fois) tant que la version est inconnue ; phrase « mise à jour de la C5 toujours en USB » mise à jour. Non encore essayés sur matériel après correction.
+- **Voyant de qualité de la liaison Bluetooth** (en-tête, à droite des barres de réception, Bluetooth seulement) : vert = excellente, vert clair = bonne, jaune = moyenne, orange = faible, rouge = mauvaise ; basé sur le signal du téléphone vu par le pont (≥ −60, −70, −80, −90 dBm) avec un ou deux niveaux en moins si des envois sont perdus ou refaits, des notifications échouent, des mesures sont abandonnées ou le débit est saturé (depuis la dernière mesure, ≈ 6 s) ; toucher le voyant affiche le détail. `!info` est maintenant demandé toutes les 6 s même hors de la page Matériel. Test `t88`.
+- **Pastille d'en-tête réorganisée (20/12)** : les barres de réception sont collées à l'étiquette d'antenne (IPEX / INT) ; le voyant de qualité Bluetooth passe dans un encart séparé libellé « BT » (voyant + texte), après un séparateur, pour ne plus être pris pour l'indicateur d'antenne. Mêmes couleurs et même info-bulle ; toujours masqué en USB. Test `t88` complété.
+- **Ligne « Firmware » encore vide (essai du 20/12)** : la réponse à `status` (≈ 1 Ko en deux trames) est jetée par la C5 quand le flux de mesures occupe sa file d'envoi (`hostMirror` refuse une trame qui ne tient pas). À partir de la 3e relance, en Bluetooth et hors séance, l'appli envoie `scan off`, `status` (350 ms plus tard) puis `scan on` (1,5 s) ; jamais pendant une séance ni en USB. Cause non confirmée sur matériel. Test `t89`.
+- **Ligne « Antenne » vide** : la réponse à `ant` pouvait se perdre à la connexion (même cause que le firmware) → `ant` redemandé toutes les 3 s (6 fois au plus) tant que le réglage est inconnu ; l'étiquette INT/IPEX de l'en-tête apparaît alors aussi.
+
+### Conseils FPVGate pour la C5, 9e lot (19/12/2026, branche `ui-reorg`, non publiée)
+Texte seul, d'après la section « ESP32-C5 / C5MK gates » de la documentation de calibration FPVGate (lue sous forme de résumé : la page ne donne ni distances ni valeurs de seuil fixes). Aucun changement de chronométrage, de détection, de RSSI, de seuils, de calculs de calibration, de protocole, de clé API ni de clé de signature. Aucun essai sur téléphone réel.
+- **Temps de tour minimum** : la ligne de conseil est remplacée par une case « Régler à N % de votre meilleur tour » (N réglable de 50 à 95 % par pas de 5, 70 % par défaut comme dans la documentation FPVGate, mémorisé) (comme « Annoncer les temps à voix haute »), décochée par défaut. Cochée, le temps de tour minimum prend N % du record de la piste choisie (tous pilotes ; sans piste choisie, record de toutes les séances), par le réglage existant ; elle suit le changement de piste et de record. Un réglage à la main (−, + ou saisie) la décoche. Sans record, rien n'est modifié. L'historique n'est lu qu'en lecture seule.
+- **Assistant « Calibrer la gate »** : note « gate libre pendant les mesures, au moins 3 passages de contrôle par pilote à puissance de course, puis manche d'essai » et bloc dépliable « Plusieurs pilotes : vérifier les canaux voisins » (un quad à la fois, canaux plus espacés comme IMD6, ou puissance VTX en pit plus basse).
+- Non repris : l'échelle 0–255 de la page et le maintien de sortie de 300 ms (côté firmware) : l'appli règle ses seuils en dB et son calcul de calibration est inchangé.
+- Tests : `t86` ajouté (FR/EN, historique de test, réglage inchangé) ; `t85`, `t84`, `t83`, `t81`, `t77`, `t59`, `t51` repassés ; 177 tests JS OK ; build, signature et lint (0 erreur) vérifiés.
+
+### Harmonisation visuelle de la page Chrono, 8e lot (19/12/2026, branche `ui-reorg`, non publiée)
+Présentation seulement : menus, boutons, paramètres et interactions inchangés. Aucun essai sur téléphone réel.
+- Les intitulés « Paramètres de session », « Mode de session » et « Calibrer la gate ou utiliser un preset » ont la même présentation : police de « Mode de session » (14 px, graisse 600), même petite flèche devant (icône existante), couleur d'accent comme l'état « Lesma (R1) · 1 drone » des Réglages (suit le thème et l'accent personnalisé). Fichiers : `c5-extras.js` (classe et icône), `c5-themes.css` (règle commune).
+- Tests : `t85` ajouté (6 thèmes, 320 et 400 px).
+
+### Modifications ciblées, 7e lot (19/12/2026, branche `ui-reorg`, non publiée)
+Aucun changement de chronométrage, de détection, de protocole du pont XIAO, de clé API ni de clé de signature. Aucun essai sur téléphone réel.
+- **Code source du pont XIAO retiré de l'APK** : `pont-xiao-s3-source.zip` n'est plus dans les ressources (déplacé dans le dépôt : `sources/`, hors APK) ; boutons « Enregistrer le code source du pont XIAO » retirés (À propos et Mettre à jour un firmware) ; méthode native `flashSaveSource` retirée ; textes de licence (appli et `firmwares/LICENCES.txt`) renvoient vers le dépôt GitHub (GPL-3.0 du pont inchangée). Le firmware du pont (`xiao-s3-pont-ble-complet.bin`) et toute la communication Bluetooth restent. APK : 15 182 835 → 15 125 931 octets. **À faire côté GitHub : pousser le dossier `sources/` pour que le lien des licences soit valide.**
+- **Calibrage de la gate en bêta** : badge « BÊTA » (réutilise le style du badge de l'en-tête) sur la carte « Calibrer la gate » de l'accueil et dans l'assistant, avec une courte mention « Fonction bêta : encore en cours de développement, elle peut évoluer. » Fonctionnement inchangé.
+- **Conseil « Petit circuit et petites gates (type RaceGOW) » remis** : texte d'origine récupéré dans Git (commit ebba0cc, retiré en b30d787), même emplacement (Réglages › Matériel et firmware › Antenne de la C5-Zero), même affichage (quand l'antenne externe IPEX est choisie). Le conseil d'origine dit de laisser la prise IPEX sans antenne pour un petit circuit et de brancher une antenne 5,8 GHz pour un grand : il n'est pas présenté comme universel.
+- Tests : `t51` réécrit (conseil visible/masqué), `t84` ajouté.
+
+### Corrections de bugs, 6e lot (18/12/2026, branche `ui-reorg`, non publiée)
+Aucun changement de chronométrage, de détection, de calculs ni de conseils du coach ; clé API, enregistrement des pilotes et thèmes inchangés. Aucun essai sur téléphone réel.
+- **Boutons de « Mode de session » sans couleur** : cause probable (reproduite en simulant un WebView sans `color-mix()`) : l'état sélectionné de Entraînement/Course, des formats de course (et, en thème Personnalisé, de la sensibilité et de l'algorithme) était écrit avec `color-mix()` dans la même déclaration que `var()`. Sur un WebView ancien, la déclaration est acceptée puis annulée au calcul : le bouton garde la classe « on » (la valeur est bien prise) mais n'a plus de fond. Correction : fond uni d'abord (toujours valide), dégradé et halo ajoutés seulement si `@supports` connaît `color-mix()`. Rendu inchangé sur un WebView récent. Fichier : `c5-themes.css`. La version du WebView du téléphone n'a pas pu être vérifiée.
+- **Boutons « Mode de session » : 2e correction, cause confirmée par tes captures** : le dernier bouton touché restait sombre (fond sombre, texte sombre, halo présent). Sur téléphone l'état « survol » (:hover/:focus) reste collé sur le dernier bouton touché, et la règle générale `button:hover` (fond sombre) recouvrait la couleur du bouton choisi. Correction : l'état choisi l'emporte toujours (variantes :hover/:focus/:active + `!important`) dans `c5-themes.css`. Reproduit à l'identique en simulant ce survol collé (t83 échoue sans la correction, passe avec).
+- **Coach FPV : un seul pilote proposé** : la liste ne prenait que les pilotes des emplacements actifs et ceux ayant déjà une session ; les fiches enregistrées sans session (ex. pilote 2) manquaient. Correction : la liste ajoute tout le registre des pilotes (`c5x.pilots`, même source que le reste de l'appli). Le coach lit déjà ses données par identifiant permanent du pilote : chaque sélection charge son historique, sans mélange. Nouveau pilote et renommage apparaissent sans autre action. Fichier : `c5-extras.js`.
+- Tests : `t83` ajouté (échoue sans les corrections, passe avec) ; `base.py` : option `nocolormix` pour simuler un WebView ancien.
+
+### Corrections de bugs et ajustements, 5e lot (18/12/2026, branche `ui-reorg`, non publiée)
+Aucun changement de détection, de RSSI, de seuils, de protocole, de clé de signature ni d'identifiant d'application. Aucun essai en vol ni sur matériel réel.
+- **Bluetooth** : la cause était que le mode n'était appliqué que si la recherche trouvait la carte XIAO (sélection confondue avec connexion). Maintenant un toucher sélectionne le mode Bluetooth tout de suite et lance la recherche ; sans boîtier, le message « Mode Bluetooth impossible : … » reste affiché (il précise que le mode reste sélectionné), l'aide « Comment brancher le récepteur ? » montre les étapes Bluetooth sans connexion, et le retour en USB reste possible. Même comportement dans Réglages › Matériel et firmware (le message y est désormais aussi affiché en mode Bluetooth). Boutons de connexion inchangés.
+- **Départ de course « Premier à N tours »** : la cause était que le chrono de chaque pilote ne démarrait qu'au premier passage dans la gate (« holeshot » non compté), pas au GO. Maintenant il démarre exactement au GO (compte à rebours 3-2-1 comme feux de départ) : le premier passage après le GO est un passage normal qui termine le tour 1 (temps compté depuis le GO). Les passages avant le GO restent ignorés. Entraînement et modes chronométrés inchangés ; pilote repris après un redémarrage : comportement inchangé. Texte d'aide du mode mis à jour. **Conséquence à connaître : N tours = N passages après le GO (avant : N+1 passages).**
+- **Onglet** « Pilotes et drones » → « Pilotes / Drones / Pistes » (anglais « Pilots / Drones / Tracks »), nom seul.
+- **Bouton « Démarrer »** : la barre fixe du 4e lot est retirée à la demande. Le bouton d'origine est de nouveau tout en bas du contenu de la page Chrono, dans le flux normal (ni fixe, ni flottant), invisible à l'arrivée, visible en fin de défilement ; son fonctionnement est inchangé. t81 (section 5), t77 et t59 adaptés.
+- Tests : `t54` adapté, `t82` ajouté, test moteur « course » mis à jour (177 tests JS OK).
+
+### Évolutions interface, 4e lot (18/12/2026, branche `ui-reorg`, non publiée)
+Interface seulement : aucun changement de chronométrage, de pilotes, de sessions, de calculs, ni de la couleur d'accent. Aucun essai sur téléphone réel.
+- **Thème « Compétition » → « Personnalisé »** : nom changé partout (liste des thèmes, description, anglais « Custom »). L'identifiant interne reste `competition` : les préférences déjà enregistrées restent valides. Style, polices et dégradé d'origine conservés.
+- **Couleur du fond** : dans Réglages › Affichage et voix, sous le choix du thème (visible seulement avec « Personnalisé »), une pastille « Fond » de même style que celle de l'accent (même composant, même enregistrement dans `c5x.prefs`, clé `bgColor`). Un second champ couleur est nécessaire : le premier reste dédié à l'accent, dont le fonctionnement n'est pas modifié. La couleur s'applique pendant le choix. Elle donne la teinte d'un fond foncé (luminosité bornée pour garder le texte clair lisible, contraste ≥ 9 sur toutes les couleurs essayées) et le halo du dégradé ; les surfaces, bordures et textes en dérivent. Bouton « Par défaut » pour revenir à l'aspect d'origine (aucune variable ajoutée tant qu'aucune couleur n'est choisie). Valeur invalide ignorée. La couleur des barres système suit le fond (au choix de la couleur ; au démarrage, comme pour les autres thèmes, c'est l'appli Android qui pose la couleur des barres).
+- **Bouton « Démarrer » fixe** : la barre Démarrer, qui n'apparaissait qu'à certains moments de la page, est maintenant toujours affichée en bas de l'écran Chrono, au-dessus des onglets, et ne bouge pas au défilement. Elle actionne le bouton d'origine (même logique, même message sans récepteur) ; celui-ci est masqué quand la barre est là, pour éviter le doublon. Barre absente hors de l'écran Chrono, pendant la séance, pendant la calibration. Marge ajoutée en bas de page.
+- « Personnalisé » tient sur une ligne dans le choix du thème (taille adaptée à la largeur).
+- Tests : `t81` ajouté.
+
+### Évolutions interface, 3e lot (18/12/2026, branche `ui-reorg`, non publiée)
+Aucun changement de chronométrage, de détection, de RSSI, de seuils, de protocole, de clé de signature ni d'identifiant d'application. Aucun essai en vol ni sur matériel réel.
+- **Pilotes (écran Chrono)** : toucher le pilote sélectionné (ou le crayon) ouvre un champ pour renommer l'emplacement ; seul le nom change, l'identifiant et la fiche restent (le renommage se reporte à la fiche, comme dans Réglages › Pilotes). Nom vide ou déjà pris par un autre emplacement : refusé. « Ajouter un pilote » propose les fiches enregistrées pas encore sur la séance (même identifiant, même historique) ou un pilote générique « Pilote N » ; une fiche déjà sur la séance n'est jamais proposée ni ajoutée deux fois. Pilote 1 reste le premier, l'ordre est conservé. Nouveaux points d'entrée `renamePilot` et `addPilot` (timer.html).
+- **Aide « Comment brancher le récepteur ? »** : étapes USB (d'origine) ou Bluetooth selon le mode de connexion choisi, changement automatique.
+- **Doublon « Outils de diagnostic »** retiré de Réglages › Matériel et firmware (le bouton et son texte). Aucun outil supprimé : la page de l'onglet « Outils de diagnostic » est inchangée.
+- **Libellé** « Tour minimum (s) » → « Temps de tour minimum (s) » (Mode de session). Texte seul.
+- **Fiches pilotes** : suppression avec icône, confirmation (nombre de sessions affiché, annulation auto après 8 s), copie de sécurité avant suppression. Impossible pour une fiche « au chrono ». L'historique n'est pas touché ; les sessions gardent le nom du pilote : `pilotName` retombe sur le nom enregistré dans la session quand la fiche n'existe plus (avant : « ? »). Pas de changement de structure des données.
+- **Pistes** déplacées de Réglages › Chronométrage vers Réglages › Pilotes et drones (rubrique unique, descriptif adapté, mêmes données `c5x.tracks`). Ajout d'un bouton « Utiliser » pour choisir la piste depuis cette page. La description de la catégorie Chronométrage ne cite plus le temps de tour minimum (déplacé au lot précédent).
+- **Clé API firmware** : seuls la saisie, l'état « clé enregistrée » et le lien « Demander une clé » quittent Réglages › Matériel et firmware. Inchangés : `BuildConfig.FPVGATE_API_KEY`, `FirmwareFlasher.kt`, `flashSetApiKey` / `flashBuiltinKey`, `C5Flash.apiKey/setApiKey`. Une clé personnelle déjà enregistrée reste utilisée.
+- **Niveau de réception / antenne** (barres et badge INT/IPEX de l'en-tête) : un toucher ouvre Réglages › Matériel et firmware, positionné sur « Antenne de la C5-Zero » (navigation interne, `C5X.goAntenna`) ; refusé avec un message pendant une séance. Affichage et mesures inchangés.
+- Tests : `t80` ajouté ; `t52`, `t72`, `t77`, `t79` adaptés au doublon retiré.
+
+### Amélioration de l'interface et des fonctions (18/12/2026, branche `ui-reorg`, non publiée)
+Aucun changement de chronométrage, de détection, de RSSI, de seuils ni de protocole. Aucun test en vol ni sur matériel réel.
+- **Contour lumineux** : le liseré gauche est remplacé par un contour complet (4 côtés, coins réguliers) sur toutes les cartes de la page Chrono (cartes d'accueil, Paramètres de session, Récepteur, signal, couloirs de séance). Couleurs et halo conservés ; halo retiré au thème « soleil ».
+- **Gates** : une gate n'était enregistrée que si on tapait un nom en fin de calibration, d'où la liste vide. Un nom par défaut « Gate N » est maintenant proposé (jamais un nom déjà pris) ; effacer le nom = ne pas enregistrer. Le menu indique « Aucune gate enregistrée » ou « seuils personnalisés » au lieu de rester muet.
+- **Calibrer une gate** : `openCalib()` échouait en silence (récepteur non connecté, séance en cours, recherche en cours). La procédure existante est conservée ; tous les points d'entrée donnent maintenant un message visible (`calibrateGo`, `C5X.say`).
+- **Navigation** : tout écran ouvert depuis le Chrono (Pilotes, Récepteur, Drone, Piste, calibration…) ramène au Chrono avec la flèche et le bouton du bas ; la navigation interne des Réglages est inchangée.
+- **Pilotes** : liste sur la page Chrono (ajout, sélection, suppression). Suppression avec icône dédiée, confirmation (annulation auto après 8 s), impossible pour le dernier pilote ou en séance. Le pilote est retiré de la séance seulement : historique et records conservés. Le drone affiché suit le pilote sélectionné. Suppression depuis Réglages › Pilotes : inchangée (sans confirmation).
+- **Tour minimum** : déplacé dans « Mode de session » (même comportement, même valeur enregistrée) ; retiré de Réglages › Chronométrage (note de renvoi).
+- Tests : `t79` ajouté ; `t56`, `t59`, `t77` adaptés. 177 JS, Kotlin, lint 0 erreur, suite UI complète OK (sauf `t8`, déjà en échec avant).
+
+### Réorganisation de l'interface (18/12/2026, branche `ui-reorg`, non publiée)
+
+### Détecteur « Pic lissé » en option, bêta (18/12/2026, branche `ui-reorg`, non publiée)
+Le détecteur **classique (`PassDetector`) n'est pas modifié** et reste le réglage par défaut. Aucun changement de protocole ni de matériel.
+- Nouvelle classe `PeakDetector` (timer.html, même interface que `PassDetector`) : lissage du signal sur 0,2 s, passage = bosse d'au moins `promMin` dB au-dessus du point bas précédent, confirmée quand le signal est retombé de 40 % de sa hauteur (2 dB minimum). `promMin` = au moins la moitié de l'entrée de la sensibilité, ramenée dans [3 ; 12] dB, et au moins 40 % de la médiane des 5 derniers passages. Heure du passage = milieu du haut de la bosse moins le retard du lissage. Pas de rejet « trop long » ; un signal haut pendant plus de 8 s (drone garé) repart de zéro. Même règle de tour minimum.
+- Réglage « Algorithme de détection : Classique / Pic lissé (bêta) » dans la sensibilité (page Chrono et Réglages › Chronométrage), enregistré dans la configuration (`algo`).
+- Mode comparaison (`algoCompare`) : l'autre algorithme tourne en parallèle sur les mêmes mesures, sans jamais compter de tour ; la carte du graphique RSSI affiche les passages de chacun et ceux qu'ils ont en commun (heures à 0,8 s près).
+- Tests : `peak.test.mjs` (9 tests sur signaux simulés : signal propre, signal bruité de type relevé réel, entrée à 22 dB, bruit seul, tour minimum, drone garé, interface, sensibilité) ; `t78.py` (réglage, persistance, comparaison, séance simulée, tailles et langues).
+- Résultats sur signaux **simulés** (pas de vol) : entrée à 22 dB, le classique retrouve 15 passages sur 20, le pic lissé 19 à 20 sur 20. Limite connue : sur un signal très bruité (écart type 5 dB), la sensibilité Moyenne peut donner un faux passage de temps en temps et la Haute beaucoup ; la Basse n'en donne pas. **Rien n'a été essayé en vol.**
+Aucun changement de chronométrage, de détection de passage, de RSSI, de seuils ni de protocole. Éléments **déplacés**, pas dupliqués : identifiants, états et données conservés.
+- **Page Chrono** : les cartes « Session » et « Pilotes » sont fusionnées en « Paramètres de session » (Drone, Gate, Piste, Pilotes). « Mode de session » vient ensuite (la case « Voix » est à sa fin). Sous lui, une section « Calibrer la gate ou utiliser un preset » regroupe le calibrage manuel, la sensibilité (presets, seuils) et le tour minimum, puis le graphique RSSI. « Historique des sessions » reste en fin de page.
+- **Record perso** : la carte n'est plus affichée sur la page Chrono. Elle reste dans le document (masquée) pour que le calcul et les données des records continuent de servir au Coach, à l'historique et aux résultats.
+- **Réglages › Outils de diagnostic** (nouvelle page, depuis le hub ou depuis Matériel et firmware, avec retour à « Matériel et firmware ») : Diagnostic USB, état de la liaison (mesures transmises, MTU, reconnexions), sélecteur de puissance Bluetooth, niveau de la C5, test Wi-Fi OSD. « Matériel et firmware » garde récepteur, antenne, firmware et boîtier.
+- Conseil « Petit circuit et petites gates » supprimé (il n'était affiché qu'à un endroit).
+- Tests : `t51` (absence du conseil), `t52`, `t72`, `t75`, `t76` adaptés ; `t77` ajouté (ordre des sections, Record perso, Historique, Outils de diagnostic, 5 thèmes x 5 tailles). `t8` échoue aussi sans ce changement (id obsolète, script de captures).
+
+Mission « audit, corrections et finalisation en vue de la V1.0 ». Rien de supprimé ; chronométrage, détection des tours,
+RSSI, seuils, UUID, protocole NUS / UART et trames **inchangés**. **Aucun essai sur matériel réel** (C5, XIAO, téléphone).
+
+### Bluetooth (`BleBridge.kt`, nouveau `BleLogic.kt`) — défauts confirmés à la lecture du code
+- **MTU jamais remis à 23** entre deux connexions (une valeur négociée restait pour le boîtier suivant). Remis à 23 à chaque
+  ouverture et fermeture ; plus grand seulement si `onMtuChanged` réussit ; si le téléphone ne répond jamais à la demande de
+  MTU, la connexion continue avec 23 après 2 s (avant : échec au bout de 12 s).
+- **Écritures GATT non vérifiées** : `onCharacteristicWrite` ignorait le statut ; une écriture sans réponse bloquait tous les
+  envois suivants ; une pile occupée faisait réessayer sans fin toutes les 20 ms. Maintenant : statut vérifié, délai de 3 s,
+  3 essais par morceau, pile occupée 1 s au plus, perte comptée (`txFailed`), notée au journal et signalée (message au plus
+  toutes les 30 s), envois en attente comptés s'ils sont abandonnés à la fermeture.
+- **`onScanFailed` absent dans la liste des boîtiers** : la fenêtre affichait « aucun boîtier trouvé » ; l'échec de
+  `startScan` donnait « Aucun boîtier choisi ». Les 6 codes d'erreur sont expliqués (`BleLogic.scanError`).
+- **Statut de `onServicesDiscovered` ignoré** et retour de `setCharacteristicNotification` / `discoverServices` non vérifiés :
+  vérifiés, message clair.
+- **Reconnexion** : un seul essai réel après une perte (l'échec de l'essai n'en programmait pas d'autre). Maintenant
+  progressive (1,5 s, 1,5 s, 3 s, 5 s, 10 s, 15 s puis 30 s), abandon après 30 min, relance manuelle « Rechercher le boîtier
+  maintenant » ; Bluetooth du téléphone coupé : attente sans redemander de l'activer à chaque essai, reprise dès qu'il revient
+  (récepteur `ACTION_STATE_CHANGED`) ; une ouverture en cours au moment de la coupure est rejetée (avant : promesse en attente).
+- **Android 8 à 11, localisation coupée** : la recherche ne trouvait rien sans le dire ; le message l'explique.
+- État du lien exposé à la page (`bleState()`, `__c5bleState`) : idle, scan, connecting, open, reconnecting, btoff, error, lost.
+
+### Interface
+- Accueil, carte Récepteur : recherche, connexion, reconnexion (essai, prochain essai), Bluetooth coupé, erreur, boîtier
+  introuvable, nom du boîtier ; « Liaison muette » si la liaison est ouverte mais sans mesure depuis 10 s (C5 éteinte derrière
+  la XIAO). Écran de course inchangé.
+- Réglages › Matériel : état USB ; en Bluetooth, état détaillé, version du pont XIAO, diagnostic (MTU, reconnexions, envois
+  répétés et perdus).
+- Coach : 4 onglets (Vue d'ensemble, Analyse, Objectifs, Progression) au lieu de 6 ; le programme est sous Objectifs,
+  l'historique des recommandations sous Analyse. Rien de retiré.
+- Historique › Vue générale : un pilote, toutes pistes → tableau « Par piste » (record, médiane, sessions, régularité).
+- Badge « RC » et note « Release Candidate » ; une RC reçoit les versions de test suivantes comme une bêta.
+
+### Animation d'ouverture (demande de l'utilisateur, ajoutée à la RC1)
+- Vidéo de 3 s fournie par l'utilisateur, intégrée **à l'identique** à sa demande (`res/raw/intro.mp4`, même empreinte
+  SHA-256 que l'original) : 1080×1920, 60 i/s, H.264 High niveau 4.2, son AAC stéréo, 11,5 Mo → APK +11,5 Mo environ.
+  (Une version 720p 30 i/s sans son, 0,68 Mo, a été proposée puis écartée par l'utilisateur.)
+- Son : en média ; la musique des autres applis baisse pendant les 3 s puis reprend (focus audio transitoire « peut baisser »).
+- `IntroView.kt` : lecture matérielle (MediaPlayer + TextureView), recadrage centré plein écran, noir jusqu'à la première
+  image, fondu de 250 ms vers la page qui s'est chargée derrière. Impossible à passer (appuis et Retour ignorés). Jamais
+  bloquante : erreur de lecture (téléphone qui ne décode pas ce format), appli mise en arrière-plan ou 6 s → retirée.
+- Début de la vidéo invisible sur téléphone (retour de l'utilisateur : léger lag au démarrage) : la lecture démarrait
+  pendant l'animation d'ouverture de la fenêtre Android, avec un fondu d'entrée de 120 ms, et pendant le chargement de la
+  page et du moteur de voix. Maintenant : première image décodée et affichée en pause, départ seulement quand la fenêtre
+  est ouverte (`onEnterAnimationComplete`, sinon 700 ms), sans fondu ; page et moteur de voix chargés 350 ms après le
+  départ de la vidéo (ou tout de suite sans animation).
+- Saccade au passage de la 2e gate (retour de l'utilisateur) : la page et le moteur de voix se chargent maintenant
+  **après** la vidéo (la page s'ouvre ~1 s plus tard) ; image réencodée à débit réduit à sa demande (« version 1 ») :
+  toujours 1080×1920, 60 i/s, High 4.2, son d'origine copié tel quel, 11 Mbit/s (pointes 14) au lieu de 30,
+  4,4 Mo au lieu de 11,5 (SSIM 0,976 avec l'original). APK : 22,3 → 15,2 Mo environ.
+- Son de l'animation baissé de 35 % puis de 15 points de plus (demande de l'utilisateur) : `MediaPlayer.setVolume(0.50)`, fichier inchangé.
+- Réglages › Affichage et voix › « Au démarrage » : case « Animation d'ouverture », pour les démarrages suivants
+  (préférence native `ui/intro`). Test `tests-ui/t73.py` (FR/EN, 320 px) : OK.
+- **Non essayé sur un vrai téléphone.** Le 1080p 60 i/s High 4.2 demande un décodeur matériel récent : à vérifier sur un
+  téléphone modeste (si le décodage échoue, l'animation est simplement sautée).
+
+### Anglais (demande de l'utilisateur, avant les captures anglaises du site)
+- **Nom de l'appli en anglais** : l'en-tête affichait « LAP TIMER » / « FPV LAP TIMER IN YOUR BROWSER » (titres de la page
+  d'origine, traduits seulement en français). `timer.html` : « Chrono FPV » ; `c5-i18n.js` : paires adaptées.
+- **Coach traduit** : tous les textes du moteur (`c5-coach.js` : constats, synthèse, forces et axes de travail, objectifs,
+  mesures, programmes et conseils, observations, recommandations) existent en anglais (`tr(fr, en)`, langue de l'appli) ;
+  nombres « 4.31 s » / « 7% » en anglais. Calculs, seuils et structure des programmes inchangés (test). Objectifs affichés
+  recalculés dans la langue courante (`goalTxt`) ; les recommandations et observations déjà enregistrées restent dans la
+  langue où elles ont été écrites. Test `coach-en.test.mjs` (4 tests). Script de captures : `tests-ui/captures_appli.py`.
+
+### Android et projet
+- `usb.host` plus obligatoire (manifeste) ; sans effet sur l'installation de l'APK, utile pour une boutique.
+- Sauvegarde Android : le modèle vocal (~42 Mo) et le cache des firmwares sont exclus ; avant, ils dépassaient le quota de
+  25 Mo et la sauvegarde Google de l'appli (historique compris) était abandonnée.
+- Gradle Wrapper 8.14.3 (`./gradlew`), vérifié ici (téléchargement et lancement).
+- Tests d'interface sans chemins absolus (`tests-ui/base.py` : `HERE`, `project_file`, `C5_PORT`, `CHRONO_ROOT`) ; index de
+  l'API firmware figé dans `tests-ui/c5idx.json`.
+
+### Tests
+Voir `VERSION_HISTORY.md` (1.0 RC1) : JS, Kotlin, interface avant/après, firmware.
+
+## 1.0 bêta 4 — publiée le 16/12/2026 (versionName `1.0-beta4`, versionCode 42)
+
+### Nouvelles fonctionnalités
+- **« Chrono reprendre » / « Chrono restart »** (demande de l'utilisateur : après « Chrono stop » dit deux fois, rien ne
+  permettait de relancer à la voix). Seulement après un arrêt par « Chrono stop » (arrêt au doigt : écoute coupée tout de suite,
+  relance au doigt), l'écoute continue tant que l'écran des résultats est affiché, 5 minutes au plus (`WAIT_MS`), avec un bandeau « Dites « Chrono reprendre » pour relancer une
+  session · écoute encore N min » et un bouton « Arrêter ». La commande fait comme le bouton « Recommencer » (même réglage,
+  mêmes pilotes) ; si le départ est refusé (récepteur débranché…), la voix le dit. Pendant une pause, elle reprend (comme
+  « go ») ; en plein vol, elle est ignorée. Quitter les résultats coupe l'écoute. L'annonce d'arrêt dit maintenant
+  « Session arrêtée. Dites chrono reprendre pour en relancer une. »
+- **Nouveau firmware FPVGate C5MK signalé au démarrage** (demande de l'utilisateur : jusqu'ici seul un petit badge « MàJ »
+  apparaissait, et seulement avec un firmware officiel). La liste fpvgate.xyz, déjà chargée au démarrage, donne la dernière
+  version ; si elle dépasse `prefs.fwSeen`, une fenêtre l'annonce une fois : version, date et notes de Louis (GitHub,
+  `releases/tags/vX`, lecture publique, via `AppUpdater.fwNotes` ; 6 s au plus, sinon sans notes), puis un conseil selon la C5 :
+  à jour, « tu peux la mettre à jour » + bouton « Mettre à jour la C5 » (installateur), ou firmware modifié (pas de bouton :
+  l'officiel n'a pas le Bluetooth ; dit si la version modifiée de l'appli est déjà basée dessus ou suivra). La fenêtre attend
+  8 s que la C5 donne sa version et se met à jour si elle arrive après. Référence : 1.3.0 pour une appli déjà utilisée (la
+  1.3.1 sera donc annoncée), la version du jour pour une première installation. Jamais pendant une session, un tutoriel,
+  une calibration, l'installateur ou la fenêtre de mise à jour de l'appli. Textes « firmware modifié » corrigés
+  (« (Bluetooth) », « sans le Bluetooth du boîtier »). Tests : `tests-ui/t71.py` (16 vérifications, FR/EN, 320 px).
+- **Firmware C5 1.3.1-bp4** (demande de l'utilisateur, après analyse de la 1.3.1 de Louis Hitchcock). La 1.3.1 officielle
+  intègre nos commandes `bp` et `ant` (durcies : `bp err hex`, `ant err save`), des compteurs d'erreurs UART, un compteur
+  `heard` dans les lignes S, des mises à jour par la gate qui reviennent en arrière si l'hôte ne confirme pas, la libération
+  des anciennes broches TX après une mise à jour, les commandes `I` (numéro de série) et `H` (santé), et une variante
+  C5-Zero sur GPIO11/12. Protocole USB de l'appli et filtre de détection inchangés. Notre « link UART host » (Bluetooth) a
+  été reporté sur la 1.3.1 (3 conflits additifs dans `node.cpp`, résolus en gardant les deux) : tests PC du dépôt OK
+  (dont 7 scénarios UART host), image C5-Zero compilée (pioarduino 55.03.35 / ESP-IDF 5.5.1 ; PlatformIO Core 6.1.18,
+  la 6.2 casse le build avec SCons 4.11), marge SRAM 1 568 octets (officielle 2 528). Branche locale `c5-131-bp` du dépôt
+  firmware, non poussée. Dans l'appli : `firmwares/fpvgate-c5mk-1.3.1-bp4-c5zero/` remplace le bp3, libellé « FPVGate C5MK
+  modifié (Bluetooth) », patch source `c5mk-1.3.1-bp4.patch`. La 1.3.1 officielle arrive par l'API fpvgate.xyz (déjà
+  « dernière »). Textes corrigés : conseil « firmware custom », tutoriel firmware (le firmware officiel se télécharge une
+  fois), notices OSD / antenne / Bluetooth (« 1.3.1 ou plus récent »). Non testé sur le matériel.
+- **Tutoriel des commandes vocales** (demande de l'utilisateur) : 6 étapes lues à voix haute (`VOICE_STEPS`, même
+  lecteur que le tutoriel principal), lancées à la fin de l'installation du modèle et rejouables (« Comment ça marche ?
+  (tutoriel) » dans la section). Contenu : mot d'appel « Chrono » + ordre, écoute seulement en session ; pause et reprise ;
+  « Chrono stop » deux fois en 6 s ou bouton « Maintenir pour arrêter » ; après un arrêt à la voix, 5 min d'écoute et
+  « Chrono reprendre » ; après un arrêt au doigt, écoute coupée et « Recommencer » ; essai avec « Tester ». Les mots suivent
+  la langue de reconnaissance (« Chrono restart » en anglais). Le tutoriel reste dans les réglages. Tests : `tuto.test.mjs`
+  (+1), `tests-ui/t70.py` (22 vérifications, FR/EN, 320 px, paysage).
+- Android : le service au premier plan (micro compris) n'est plus arrêté à la fin de la session quand l'écoute continue
+  (`voiceWait`) ; seule sa notification change (« En attente de « Chrono reprendre » »). Le relancer depuis l'arrière-plan
+  serait refusé par Android 12+. La page reste active écran éteint pendant l'attente.
+- Grammaires Vosk : « chrono reprendre » (FR) et « chronos restart » (EN). Essais synthétiques (voix espeak, sans bruit) :
+  FR 15/15 commandes reconnues ; une phrase piège sur 18, « le chrono reprend », est prise pour « chrono reprendre » (elle ne
+  peut relancer qu'après un arrêt, pendant l'attente). EN 13/15 (la voix britannique rate « resume » et « restart »).
+- Tests : `voice.test.mjs` (+2), `tests-ui/t69.py` (relance, pièges, pause, bouton Arrêter, arrêt au doigt = pas
+  d'écoute, résultats quittés, récepteur débranché, anglais, 320 px), `t65.py` adapté ; t55, t56, t57, t59 relancés : OK.
+
+## 1.0 bêta 3 — publiée le 15/12/2026 (développée sous le nom provisoire « 1.1.1 bêta »)
 
 Nom de publication décidé le 15/12/2026 : **1.0 bêta 3** (`versionName` `1.0-beta3`, tag `v1.0-beta3`,
 APK `Chrono-FPV-1.0-beta3.apk`). versionCode 41 (la 1.0 bêta 2 publiée a le 39) : la mise à jour dans l'appli
@@ -361,3 +671,9 @@ Audit préalable : 3 problèmes reproduits par des tests avant toute correction 
 
 ## 3.10 — 12/12/2026 (développement)
 - État de référence du dépôt.
+
+## Version web (PWA) — `docs/app/` — publiée sur le site le 19/12/2026 (essai)
+- **Réalisé** : copie de la page du chrono (`timer.html` + scripts/CSS/polices) dans `docs/app/`, avec `manifest.webmanifest`, `sw.js` (cache hors ligne), `c5-web.js` (bandeau d'information fermable, inactif dans l'APK) et icônes. `noindex` pour ne pas concurrencer le site. Sources de l'APK inchangées ; firmwares et archives de boîtier non copiés.
+- **Perdu par rapport à l'APK** : mise à jour des firmwares, commandes vocales hors ligne (Vosk), reconnexion Bluetooth automatique, minuteur en arrière-plan. Récepteur : WebUSB / Web Serial / Web Bluetooth, Chrome ou Edge uniquement.
+- **Testé (automatisé, Chromium sans pont natif)** : page chargée sans erreur JavaScript, service worker actif, 47 fichiers en cache, rechargement hors ligne OK, bandeau fermable. **Non testé** : récepteur réel, téléphone, vol.
+- Rien n'est poussé sur GitHub : la mise en ligne attend ta validation.

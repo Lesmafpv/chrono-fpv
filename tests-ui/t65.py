@@ -57,7 +57,7 @@ async def main():
         await E(HEAR,"chrono stop"); await pg.wait_for_timeout(300)
         check(await E("!document.getElementById('scrRun').hidden") and await E("__mocklog.some(x=>x.startsWith('tuto:Arrêter la session ? Redites chrono stop'))"),"1er « chrono stop » : demande de confirmation, la session continue")
         await E(HEAR,"chrono stop"); await pg.wait_for_timeout(1200)
-        check(await E("document.getElementById('scrRun').hidden") and await E("__mocklog.includes('voicestop')"),"2e « chrono stop » : session arrêtée, écoute coupée")
+        check(await E("document.getElementById('scrRun').hidden") and await E("__mocklog.includes('voicewait:true')"),"2e « chrono stop » : session arrêtée, écoute gardée pour « chrono reprendre » (1.0 bêta 4)")
         h=await E("JSON.parse(localStorage.getItem('c5x.history')||'[]').slice(-1)[0]||{}")
         check(h.get("pauses")==2,"historique : la session note ses 2 pauses")
         check(not pg.errs,"aucune erreur "+str(pg.errs)); await ctx.close()

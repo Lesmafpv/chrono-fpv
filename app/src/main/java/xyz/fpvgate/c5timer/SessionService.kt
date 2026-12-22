@@ -26,6 +26,16 @@ class SessionService : Service() {
         const val EXTRA_TITLE = "title"
         const val EXTRA_MIC = "mic"
         @Volatile var running = false; private set
+        /** Le service en cours a déclaré le micro (écoute possible écran éteint). */
+        @Volatile var withMic = false; private set
+        @Volatile private var instance: SessionService? = null
+
+        /**
+         * 1.0 bêta 4 : après l'arrêt d'une session, le service reste au premier plan (micro compris) pendant
+         * l'écoute de « Chrono reprendre ». Seule la notification change : pas de nouveau démarrage du service,
+         * qu'Android refuse souvent quand l'appli est en arrière-plan.
+         */
+        fun setWaiting(waiting: Boolean, title: String) { instance?.let { s -> s.ui(waiting, title) } }
 
         /** [mic] : commandes vocales actives, le service déclare aussi le micro (Android 14 : écoute en arrière-plan). */
         fun start(ctx: Context, title: String, mic: Boolean = false): Boolean = try {
@@ -42,14 +52,20 @@ class SessionService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val title = intent?.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: "Session en cours"
+        val title = intent?.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() } ?: tr("Session en cours", "Session running")
         val n = notification(title)
         try {
             val mic = intent?.getBooleanExtra(EXTRA_MIC, false) == true &&
                 checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
             val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or (if (mic && Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
-            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, n, type)
-            else startForeground(NOTIF_ID, n)
+            if (Build.VERSION.SDK_INT >= 29) {
+                try { startForeground(NOTIF_ID, n, type); withMic = mic }
+                catch (e: Exception) {   // micro refusé (appli déjà en arrière-plan) : le chrono, lui, doit continuer
+                    if (!mic) throw e
+                    Diag.log("Arrière-plan : micro refusé par Android ($e), chrono gardé sans l'écoute")
+                    startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE); withMic = false
+                }
+            } else { startForeground(NOTIF_ID, n); withMic = mic }
         } catch (e: Exception) {
             Diag.log("Arrière-plan : service refusé par Android ($e)")
             stopSelf(); return START_NOT_STICKY
@@ -63,6 +79,7 @@ class SessionService : Service() {
         }
         if (!running) Diag.log("Arrière-plan : chrono actif ($title)")
         running = true
+        instance = this
         return START_NOT_STICKY
     }
 
@@ -70,17 +87,24 @@ class SessionService : Service() {
         try { wake?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
         wake = null
         if (running) Diag.log("Arrière-plan : fin")
-        running = false
+        running = false; withMic = false
+        if (instance === this) instance = null
         super.onDestroy()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) { stopSelf(); super.onTaskRemoved(rootIntent) }
 
-    private fun notification(title: String): Notification {
+    private fun ui(waiting: Boolean, title: String) {
+        try {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIF_ID, notification(title, waiting))
+        } catch (_: Exception) {}
+    }
+
+    private fun notification(title: String, waiting: Boolean = false): Notification {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Chrono en cours", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Affichée pendant une session : le chrono continue quand tu changes d'appli."
+        if (Build.VERSION.SDK_INT >= 26)   // (déjà créée : seuls le nom et la description suivent la langue)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Chrono en cours", "Lap timer running"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = tr("Affichée pendant une session : le chrono continue quand tu changes d'appli.", "Shown during a session: the timer keeps running when you switch apps.")
                 setShowBadge(false)
             })
         val open = PendingIntent.getActivity(this, 0,
@@ -88,8 +112,8 @@ class SessionService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
         return b.setSmallIcon(R.drawable.ic_stat_chrono)
-            .setContentTitle("Chrono en cours · $title")
-            .setContentText("Les tours sont comptés même si tu changes d'appli.")
+            .setContentTitle(if (waiting) title else tr("Chrono en cours · $title", "Lap timer running · $title"))
+            .setContentText(if (waiting) tr("Écoute des commandes vocales (5 min au plus).", "Listening for voice commands (5 min at most).") else tr("Les tours sont comptés même si tu changes d'appli.", "Laps are counted even if you switch apps."))
             .setContentIntent(open)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)

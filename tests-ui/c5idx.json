@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "latest": "v1.3.0",
+  "docs": "https://fpvgate.xyz/firmware/API.md",
+  "versions": {
+    "v1.3.0": {
+      "release_notes": null,
+      "boards": {
+        "c5mkaio": {
+          "name": "Seeed XIAO ESP32-C5 (C5MK AIO / D6-D7)",
+          "chip": "esp32c5",
+          "parts": [
+            {
+              "file": "bootloader.bin",
+              "offset": 8192,
+              "offset_hex": "0x2000",
+              "size": 19856,
+              "sha256": "dd2d6c35ed11e88ca1052d622f046f71096031d59aa70b005607f0ba7c5c387f",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/c5mkaio/bootloader.bin"
+            },
+            {
+              "file": "partitions.bin",
+              "offset": 32768,
+              "offset_hex": "0x8000",
+              "size": 3072,
+              "sha256": "1b86379629900670bd43147c3a873a424695a67765fd1bdb28b1bffc21be137a",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/c5mkaio/partitions.bin"
+            },
+            {
+              "file": "ota_data_initial.bin",
+              "offset": 61440,
+              "offset_hex": "0xf000",
+              "size": 8192,
+              "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/c5mkaio/ota_data_initial.bin"
+            },
+            {
+              "file": "firmware.bin",
+              "offset": 131072,
+              "offset_hex": "0x20000",
+              "size": 810592,
+              "sha256": "52ce4d8b679ce6707d7732012b6d8b28d7f0b7c2b61fb10cfc20c402285153d9",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/c5mkaio/firmware.bin"
+            }
+          ],
+          "app_version": "1.3.0+c5mkaio",
+          "uart": {
+            "rx": "D7 / GPIO12",
+            "tx": "D6 / GPIO11"
+          }
+        },
+        "c5zero": {
+          "name": "Waveshare ESP32-C5-Zero",
+          "chip": "esp32c5",
+          "parts": [
+            {
+              "file": "bootloader.bin",
+              "offset": 8192,
+              "offset_hex": "0x2000",
+              "size": 19904,
+              "sha256": "53ef4ccdcae74ba0ca3cc816f9e2ca8dd6eba3c3c85673503eeae4c349a9a629",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/c5zero/bootloader.bin"
+            },
+            {
+              "file": "partitions.bin",
+              "offset": 32768,
+              "offset_hex": "0x8000",
+              "size": 3072,
+              "sha256": "1b86379629900670bd43147c3a873a424695a67765fd1bdb28b1bffc21be137a",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/c5zero/partitions.bin"
+            },
+            {
+              "file": "ota_data_initial.bin",
+              "offset": 61440,
+              "offset_hex": "0xf000",
+              "size": 8192,
+              "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/c5zero/ota_data_initial.bin"
+            },
+            {
+              "file": "firmware.bin",
+              "offset": 131072,
+              "offset_hex": "0x20000",
+              "size": 832736,
+              "sha256": "556a22f193333ba73b6c0741da68670ed6562fda3022a9967c15e5c9b38e1603",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/c5zero/firmware.bin"
+            }
+          ],
+          "app_version": "1.3.0+c5zero"
+        },
+        "xiaoc5": {
+          "name": "Seeed XIAO ESP32-C5 (Legacy D4/D5)",
+          "chip": "esp32c5",
+          "parts": [
+            {
+              "file": "bootloader.bin",
+              "offset": 8192,
+              "offset_hex": "0x2000",
+              "size": 19904,
+              "sha256": "ac058a1a80c91abe81ba3d21a92a16938e5058d1652cb8ec02c0ffd11d408f19",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/xiaoc5/bootloader.bin"
+            },
+            {
+              "file": "partitions.bin",
+              "offset": 32768,
+              "offset_hex": "0x8000",
+              "size": 3072,
+              "sha256": "1b86379629900670bd43147c3a873a424695a67765fd1bdb28b1bffc21be137a",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/xiaoc5/partitions.bin"
+            },
+            {
+              "file": "ota_data_initial.bin",
+              "offset": 61440,
+              "offset_hex": "0xf000",
+              "size": 8192,
+              "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/xiaoc5/ota_data_initial.bin"
+            },
+            {
+              "file": "firmware.bin",
+              "offset": 131072,
+              "offset_hex": "0x20000",
+              "size": 819968,
+              "sha256": "8ffdf9346c424edf271b65cfde3af0f7c8ec0c6a0365e3a6c6162675eee623fa",
+              "url": "https://api.fpvgate.xyz/dl/c5mk/v1.3.0/xiaoc5/firmware.bin"
+            }
+          ],
+          "app_version": "1.3.0+xiaoc5",
+          "uart": {
+            "rx": "D4 / GPIO23",
+            "tx": "D5 / GPIO24"
+          }
+        }
+      }
+    }
+  },
+  "download": "https://api.fpvgate.xyz/dl/c5mk/<version>/<board>/<file>?src=<your tool>"
+}

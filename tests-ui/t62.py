@@ -7,13 +7,13 @@ def check(c,m):
     global ok
     print(("OK  " if c else "FAIL")+" "+m); ok=ok and c
 async def page0(b, init, store=None, prefs=None):
-    ctx=await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}); await ctx.add_init_script(MOCK)
+    ctx=await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}); await ctx.add_init_script(MOCK)
     await ctx.add_init_script(init)
     st=dict(store or {"c5x.tuto":{"state":"done"}})
     if prefs: st["c5x.prefs"]=prefs
     await ctx.add_init_script("if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');" + "".join("localStorage.setItem(%s,%s);" % (json.dumps(k), json.dumps(json.dumps(v))) for k,v in st.items()) + "}")
     pg=await ctx.new_page(); pg.errs=[]; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
-    await pg.goto("http://127.0.0.1:8766/timer.html"); await pg.wait_for_timeout(1500)
+    await pg.goto(URL); await pg.wait_for_timeout(1500)
     return ctx,pg
 ST="document.getElementById('c5xRxState').innerText.trim()"
 async def main():

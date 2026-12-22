@@ -1,0 +1,611 @@
+diff --git a/home/claude/xiao-ble/elrs-espnow-bridge/lib/blethin/blethin.h b/elrs-espnow-bridge/lib/blethin/blethin.h
+new file mode 100644
+index 0000000..48cfa3c
+--- /dev/null
++++ b/elrs-espnow-bridge/lib/blethin/blethin.h
+@@ -0,0 +1,147 @@
++// Chrono FPV Bluetooth bridge: the C5's host frames on the UART, made fit for
++// Bluetooth. Portable (tested on a PC: test/test_blethin.cpp).
++//  - finds A5 5A frames (CRC-16/X-25) in the UART stream, which also carries
++//    MSP frames and node text;
++//  - passes every frame through, except RSSI records ('R'), which are thinned:
++//    per window each pilot keeps its highest filtered reading (a pass peak is
++//    never lost), records are renumbered (no false "lost" count on the phone)
++//    and the bridge's own drops are added to the header's drop counter.
++// GPL-3.0, like the rest of the bridge.
++#pragma once
++#include <stdint.h>
++#include <string.h>
++#include <stddef.h>
++
++namespace blethin {
++
++#pragma pack(push, 1)
++struct RHead { uint16_t seq; uint8_t count; uint8_t flags; uint32_t drops; uint32_t cycleUs; };
++struct RPilot { uint32_t tUs; int16_t raw; int16_t filt; uint16_t mhz; uint8_t gain; uint8_t clips; uint8_t flags; uint8_t pad; };
++#pragma pack(pop)
++static_assert(sizeof(RHead) == 12, "RHead");
++static_assert(sizeof(RPilot) == 14, "RPilot");
++
++constexpr int kMaxPilots = 8;
++constexpr uint16_t kMaxPayload = 1100;
++
++inline uint16_t crc16x25(const uint8_t *p, size_t n)
++{
++    uint16_t c = 0xFFFF;
++    for (size_t i = 0; i < n; i++) {
++        c ^= p[i];
++        for (int k = 0; k < 8; k++) c = (c & 1) ? (c >> 1) ^ 0x8408 : c >> 1;
++    }
++    return (uint16_t)~c;
++}
++
++// Writes one frame to `buf` (cap >= len + 7); returns its size.
++inline size_t encode(uint8_t type, const uint8_t *payload, uint16_t len, uint8_t *buf)
++{
++    buf[0] = 0xA5; buf[1] = 0x5A; buf[2] = type; buf[3] = (uint8_t)len; buf[4] = (uint8_t)(len >> 8);
++    memcpy(buf + 5, payload, len);
++    uint16_t crc = crc16x25(buf + 2, 3 + len);
++    buf[5 + len] = (uint8_t)crc; buf[6 + len] = (uint8_t)(crc >> 8);
++    return 7 + (size_t)len;
++}
++
++struct Thinner {
++    // Output: one whole frame. Returns false if it had no room (counted).
++    bool (*out)(const uint8_t *frame, size_t n, void *ctx) = nullptr;
++    void *ctx = nullptr;
++    uint32_t windowUs = 0;       // 0 = every record
++    uint32_t drops = 0;          // frames the output refused
++    uint32_t framesIn = 0, recordsIn = 0, recordsOut = 0, crcErrors = 0;
++    uint8_t count = 1;           // pilots in the last record
++
++    void byte(uint8_t b)
++    {
++        if (fLen == 0) { if (b == 0xA5) fBuf[fLen++] = b; return; }
++        if (fLen == 1) { if (b == 0x5A) fBuf[fLen++] = b; else fLen = (b == 0xA5) ? 1 : 0; return; }
++        fBuf[fLen++] = b;
++        if (fLen == 5) {
++            uint16_t len = (uint16_t)(fBuf[3] | (fBuf[4] << 8));
++            if (len > kMaxPayload) { fLen = 0; return; }
++            fNeed = 7 + (size_t)len;
++        }
++        if (fLen >= 5 && fLen == fNeed) {
++            uint16_t len = (uint16_t)(fBuf[3] | (fBuf[4] << 8));
++            uint16_t crc = (uint16_t)(fBuf[5 + len] | (fBuf[6 + len] << 8));
++            fLen = 0;
++            if (crc16x25(fBuf + 2, 3 + len) != crc) { ++crcErrors; return; }
++            ++framesIn;
++            if (fBuf[2] == 'R') rssi(fBuf + 5, len);
++            else { flush(); emit(fBuf, 7 + (size_t)len); }
++        }
++    }
++    // Closes the open window (also when the radio stops).
++    void flush()
++    {
++        if (!open) return;
++        open = false;
++        RHead h = head;
++        h.seq = seq++;
++        h.drops += drops;
++        h.cycleUs = sumUs;
++        uint8_t payload[sizeof(RHead) + kMaxPilots * sizeof(RPilot)];
++        memcpy(payload, &h, sizeof h);
++        memcpy(payload + sizeof h, p, h.count * sizeof(RPilot));
++        uint8_t frame[sizeof payload + 7];
++        size_t n = encode('R', payload, (uint16_t)(sizeof h + h.count * sizeof(RPilot)), frame);
++        if (emit(frame, n)) ++recordsOut;
++    }
++    bool isOpen() const { return open; }
++
++private:
++    uint8_t fBuf[7 + kMaxPayload];
++    size_t fLen = 0, fNeed = 0;
++    bool open = false;
++    RHead head;
++    RPilot p[kMaxPilots];
++    uint32_t startUs = 0, sumUs = 0;
++    uint16_t seq = 0;
++
++    bool emit(const uint8_t *f, size_t n)
++    {
++        if (out && out(f, n, ctx)) return true;
++        ++drops;
++        return false;
++    }
++    void rssi(const uint8_t *d, uint16_t len)
++    {
++        if (len < sizeof(RHead)) return;
++        RHead h;
++        memcpy(&h, d, sizeof h);
++        if (h.count == 0 || h.count > kMaxPilots || len < sizeof h + h.count * sizeof(RPilot)) return;
++        ++recordsIn;
++        count = h.count;
++        RPilot e[kMaxPilots];
++        memcpy(e, d + sizeof h, h.count * sizeof(RPilot));
++        bool same = open && head.count == h.count && !(h.flags & 1);
++        for (int i = 0; same && i < h.count; i++) if (p[i].mhz != e[i].mhz) same = false;
++        if (!same) flush();
++        if (!open) {
++            open = true; head = h; memcpy(p, e, h.count * sizeof(RPilot));
++            startUs = e[0].tUs; sumUs = h.cycleUs;
++        } else {
++            head.flags |= h.flags; head.drops = h.drops; sumUs += h.cycleUs;
++            for (int i = 0; i < h.count; i++) {
++                uint8_t fl = p[i].flags | e[i].flags, cl = p[i].clips > e[i].clips ? p[i].clips : e[i].clips;
++                if (e[i].filt > p[i].filt) p[i] = e[i];
++                p[i].flags = fl; p[i].clips = cl;
++            }
++        }
++        if ((uint32_t)(e[0].tUs - startUs) >= windowUs) flush();
++    }
++};
++
++// Window for a record of `count` pilots: fits `budgetBps` bytes per second
++// (`rateHz` forces a rate), never more than 200 records per second.
++inline uint32_t windowFor(uint8_t count, uint32_t budgetBps, uint32_t rateHz)
++{
++    if (rateHz) return 1000000UL / rateHz;
++    uint32_t bytes = 7 + sizeof(RHead) + count * sizeof(RPilot);
++    uint32_t us = (uint32_t)((uint64_t)bytes * 1000000ULL / budgetBps);
++    return us < 5000 ? 5000 : us;
++}
++
++}  // namespace blethin
+diff --git a/elrs-espnow-bridge/platformio.ini b/elrs-espnow-bridge/platformio.ini
+index e63cfda..94850b9 100644
+--- a/elrs-espnow-bridge/platformio.ini
++++ b/elrs-espnow-bridge/platformio.ini
+@@ -77,3 +77,38 @@ build_flags =
+     -DUART_RX_PIN=4
+     -DUART_TX_PIN=5
+     -DBRIDGE_SERIAL=Serial1
++
++; Boîtier laptimer 2 cartes : Seeed XIAO ESP32-S3 empilée sous une Waveshare
++; ESP32-C5-Zero (FPVGate C5MK 1.3.0-bp1, commande « bp »). Le téléphone envoie
++; les trames OSD à la C5 par USB, la C5 les relaie sur son UART de lien
++; (GPIO5 TX, 921600 bauds) vers cette XIAO, qui les émet en ESP-NOW (canal 1)
++; vers le backpack ELRS des lunettes HDZero.
++; Câblage : C5 GPIO5 (TX) -> XIAO D7 / GPIO44 (RX) ; C5 GPIO4 (RX) <- XIAO
++; D6 / GPIO43 (TX, jamais utilisé : BRIDGE_NO_UPLINK) ; GND ; 5V.
++[env:xiao_esp32s3_c5box]
++platform = espressif32
++board = seeed_xiao_esp32s3
++framework = arduino
++monitor_speed = 115200
++build_flags =
++    -DESPNOW_CHANNEL=1
++    -DARDUINO_USB_MODE=1
++    -DARDUINO_USB_CDC_ON_BOOT=1
++    -DUART_RX_PIN=44
++    -DUART_TX_PIN=43
++    -DBRIDGE_SERIAL=Serial1
++    -DUART_BAUD=921600
++    -DBRIDGE_NO_UPLINK
++    -DBRIDGE_LED_PIN=21
++
++; Chrono FPV, boîtier 2 cartes en Bluetooth : la même XIAO ESP32-S3 relie aussi
++; le téléphone à la C5 en Bluetooth Low Energy (service Nordic UART), en plus de
++; l'OSD ESP-NOW. La C5 doit avoir le « link UART host » (lignes « ~ »).
++; Câblage identique, 4 fils : C5 GPIO5 (TX) -> XIAO D7 / GPIO44 (RX) ;
++; C5 GPIO4 (RX) <- XIAO D6 / GPIO43 (TX, utilisé ici) ; GND ; 5V (batterie).
++[env:xiao_esp32s3_c5ble]
++extends = env:xiao_esp32s3_c5box
++board_build.partitions = huge_app.csv
++build_flags =
++    ${env:xiao_esp32s3_c5box.build_flags}
++    -DBRIDGE_BLE
+diff --git a/elrs-espnow-bridge/src/main.cpp b/elrs-espnow-bridge/src/main.cpp
+index bb8333a..e1469da 100644
+--- a/elrs-espnow-bridge/src/main.cpp
++++ b/elrs-espnow-bridge/src/main.cpp
+@@ -21,7 +21,9 @@
+ #ifndef BRIDGE_SERIAL
+ #define BRIDGE_SERIAL Serial2
+ #endif
++#ifndef UART_BAUD
+ #define UART_BAUD    115200
++#endif
+ 
+ // Per-packet / per-UID-switch logging. Off by default: a lap timer switches
+ // UID several times a second (one burst per pilot for the race clock), and
+@@ -33,6 +35,12 @@
+ #define VLOG(...) do {} while (0)
+ #endif
+ 
++#ifdef BRIDGE_NO_UPLINK
++#define UPLINK_WRITE(b, n) do { (void)(b); (void)(n); } while (0)
++#else
++#define UPLINK_WRITE(b, n) BRIDGE_SERIAL.write((b), (n))
++#endif
++
+ #ifndef ESPNOW_CHANNEL
+ #define ESPNOW_CHANNEL 1
+ #endif
+@@ -236,7 +244,7 @@ static void forwardRx()
+ {
+     while (rxHead != rxTail)
+     {
+-        BRIDGE_SERIAL.write(rxQueue[rxHead].data, rxQueue[rxHead].len);
++        UPLINK_WRITE(rxQueue[rxHead].data, rxQueue[rxHead].len);
+         rxHead = (rxHead + 1) % RX_QUEUE_LEN;
+     }
+ }
+@@ -370,7 +378,7 @@ static void sendToHost(mspPacket_t &pkt)
+     MSP msp;
+     uint8_t buf[MSP_MAX_FRAME];
+     uint8_t size = msp.getTotalPacketSize(&pkt);
+-    if (size <= MSP_MAX_FRAME && msp.convertToByteArray(&pkt, buf)) BRIDGE_SERIAL.write(buf, size);
++    if (size <= MSP_MAX_FRAME && msp.convertToByteArray(&pkt, buf)) UPLINK_WRITE(buf, size);
+ }
+ 
+ // loop(): report each UID heard, at once when it links or unlinks, else
+@@ -450,6 +458,9 @@ static void sendOne(const BurstPkt &p)
+ 
+ // Send the collected burst SEND_REPEATS times (under the MAC it was collected
+ // for) and start a new one.
++#ifdef BRIDGE_LED_PIN
++static uint32_t ledOffAt = 0;
++#endif
+ static void flushBurst()
+ {
+     if (burstLen == 0) return;
+@@ -461,6 +472,10 @@ static void flushBurst()
+         if (r + 1 < SEND_REPEATS && took < COPY_GAP_US) delayMicroseconds(COPY_GAP_US - took);
+     }
+     VLOG("[espnow] burst of %u sent x%d\n", burstLen, SEND_REPEATS);
++#ifdef BRIDGE_LED_PIN
++    ledOffAt = millis() + 40;
++    digitalWrite(BRIDGE_LED_PIN, LOW);   // LED de la XIAO S3 : allumée à l'état bas
++#endif
+     burstLen = 0;
+ }
+ 
+@@ -521,7 +536,7 @@ static void handlePacketFromS3(mspPacket_t *pkt)
+         MSP msp;
+         uint8_t buf[MSP_MAX_FRAME];
+         uint8_t size = msp.getTotalPacketSize(&resp);
+-        if (size <= MSP_MAX_FRAME && msp.convertToByteArray(&resp, buf)) BRIDGE_SERIAL.write(buf, size);
++        if (size <= MSP_MAX_FRAME && msp.convertToByteArray(&resp, buf)) UPLINK_WRITE(buf, size);
+         break;
+     }
+     case MSP_BRIDGE_LINK_WATCH:
+@@ -559,11 +574,205 @@ static void handlePacketFromS3(mspPacket_t *pkt)
+     }
+ }
+ 
++
++// ── Bluetooth bridge (Chrono FPV, boîtier 2 cartes sans câble) ────────────────
++// With BRIDGE_BLE the XIAO is also the phone's link to the C5, over Bluetooth
++// Low Energy (Nordic UART Service):
++//   phone --BLE write--> XIAO --"~line\n" on UART--> C5 console (FPVGate C5MK
++//     with the link UART host: hostlink::uartLine)
++//   C5 host frames (A5 5A ...) on UART --> XIAO --BLE notify--> phone
++// The C5 still relays OSD MSP frames ("bp") on the same TX; they go to the
++// MSP parser and out over ESP-NOW as before. Lines starting with '!' are for
++// the bridge itself ("!info", "!rate <Hz>", 0 = every record).
++// RSSI records ('R') are thinned for Bluetooth: per window, each pilot keeps
++// its highest filtered reading (so a pass peak is never lost), the records are
++// renumbered (no false "lost" count on the phone) and the bridge's own drops
++// are added to the header's drop counter.
++#ifdef BRIDGE_BLE
++#include <BLEDevice.h>
++#include <BLEServer.h>
++#include <BLE2902.h>
++#include <esp_mac.h>
++#include "blethin.h"
++
++#define NUS_SERVICE "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
++#define NUS_RX      "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   // phone -> bridge
++#define NUS_TX      "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   // bridge -> phone
++#define BLE_KEEPALIVE_MS 1000     // "~" to the C5 while a phone is connected
++#define BLE_BUDGET_BPS   12000    // default RSSI budget (bytes/s) towards the phone
++#define BLE_TXQ          16384
++#define BLE_FLUSH_MS     12
++
++static BLECharacteristic *bleTx = nullptr;
++static volatile bool bleConnected = false;
++static volatile uint16_t bleMtu = 23;
++static uint32_t bleLastKeep = 0, bleLastNotify = 0;
++static uint32_t bleRateHz = 0;      // 0 = automatic budget
++static bool bleWantAll = false;
++
++// Lines from the phone, assembled in the BLE task, handed to loop().
++static char bleLine[200];
++static size_t bleLineLen = 0;
++#define BLE_LINES 8
++static char bleLines[BLE_LINES][200];
++static volatile uint8_t bleLHead = 0, bleLTail = 0;
++static portMUX_TYPE bleMux = portMUX_INITIALIZER_UNLOCKED;
++
++// Bytes for the phone.
++static uint8_t bleQ[BLE_TXQ];
++static size_t bleQHead = 0, bleQLen = 0;
++
++static size_t bleQFree() { return BLE_TXQ - bleQLen; }
++static bool bleQueue(const uint8_t *d, size_t n)
++{
++    if (!bleConnected) return true;
++    if (n > bleQFree()) return false;
++    for (size_t i = 0; i < n; i++) bleQ[(bleQHead + bleQLen + i) % BLE_TXQ] = d[i];
++    bleQLen += n;
++    return true;
++}
++
++static void bleFrame(uint8_t type, const uint8_t *payload, uint16_t len)
++{
++    static uint8_t f[7 + 200];
++    if (len > 200) return;
++    size_t n = blethin::encode(type, payload, len, f);
++    bleQueue(f, n);
++}
++static void bleSay(const char *fmt, ...)
++{
++    char b[160];
++    va_list ap; va_start(ap, fmt);
++    int n = vsnprintf(b, sizeof b, fmt, ap);
++    va_end(ap);
++    if (n > 0) bleFrame('T', (const uint8_t *)b, (uint16_t)min(n, (int)sizeof b - 1));
++}
++
++// ── C5 host frames -> phone (lib/blethin) ──
++static bool bleOut(const uint8_t *f, size_t n, void *) { return bleConnected ? bleQueue(f, n) : true; }
++static blethin::Thinner thin;
++
++// ── phone lines ──
++static void bleLineDone()
++{
++    if (!bleLineLen) return;
++    portENTER_CRITICAL(&bleMux);
++    uint8_t next = (bleLTail + 1) % BLE_LINES;
++    if (next != bleLHead) {
++        memcpy(bleLines[bleLTail], bleLine, bleLineLen);
++        bleLines[bleLTail][bleLineLen] = 0;
++        bleLTail = next;
++    }
++    portEXIT_CRITICAL(&bleMux);
++    bleLineLen = 0;
++}
++class RxCb : public BLECharacteristicCallbacks {
++    void onWrite(BLECharacteristic *c) override
++    {
++        String v = c->getValue();
++        for (size_t i = 0; i < v.length(); i++) {
++            char ch = v[i];
++            if (ch == '\n' || ch == '\r') bleLineDone();
++            else if (bleLineLen < sizeof bleLine - 1) bleLine[bleLineLen++] = ch;
++        }
++    }
++};
++class ServerCb : public BLEServerCallbacks {
++    void onConnect(BLEServer *) override { bleConnected = true; bleQHead = bleQLen = 0; }
++    void onDisconnect(BLEServer *) override { bleConnected = false; bleMtu = 23; BLEDevice::startAdvertising(); }
++#if defined(CONFIG_NIMBLE_ENABLED)
++    void onMtuChanged(BLEServer *, ble_gap_conn_desc *, uint16_t mtu) override { bleMtu = mtu; }
++#else
++    void onMtuChanged(BLEServer *, esp_ble_gatts_cb_param_t *param) override { bleMtu = param->mtu.mtu; }
++#endif
++};
++
++static void bleSetup()
++{
++    uint8_t mac[6];
++    esp_read_mac(mac, ESP_MAC_BT);
++    char name[24];
++    snprintf(name, sizeof name, "ChronoFPV-%02X%02X", mac[4], mac[5]);
++    BLEDevice::init(name);
++    BLEDevice::setMTU(247);
++    BLEServer *srv = BLEDevice::createServer();
++    srv->setCallbacks(new ServerCb());
++    BLEService *svc = srv->createService(NUS_SERVICE);
++    bleTx = svc->createCharacteristic(NUS_TX, BLECharacteristic::PROPERTY_NOTIFY);
++#if !defined(CONFIG_NIMBLE_ENABLED)
++    bleTx->addDescriptor(new BLE2902());
++#endif
++    BLECharacteristic *rx = svc->createCharacteristic(NUS_RX, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
++    rx->setCallbacks(new RxCb());
++    svc->start();
++    BLEAdvertising *adv = BLEDevice::getAdvertising();
++    adv->addServiceUUID(NUS_SERVICE);
++    adv->setScanResponse(true);
++    BLEDevice::startAdvertising();
++    thin.out = bleOut;
++    Serial.printf("[ble] advertising as %s\n", name);
++}
++
++static void bleLoop()
++{
++    // Lines from the phone: '!' for the bridge, the rest to the C5 console.
++    while (bleLHead != bleLTail) {
++        char line[200];
++        portENTER_CRITICAL(&bleMux);
++        strcpy(line, bleLines[bleLHead]);
++        bleLHead = (bleLHead + 1) % BLE_LINES;
++        portEXIT_CRITICAL(&bleMux);
++        if (line[0] == '!') {
++            if (!strncmp(line, "!rate", 5)) {
++                int hz = atoi(line + 5);
++                bleWantAll = hz < 0; bleRateHz = hz > 0 ? (uint32_t)min(hz, 1000) : 0;
++            }
++            bleSay("bridge ble 1 rate %s mtu %u in %lu out %lu drops %lu\n",
++                   bleWantAll ? "all" : bleRateHz ? String(bleRateHz).c_str() : "auto", bleMtu,
++                   (unsigned long)thin.recordsIn, (unsigned long)thin.recordsOut, (unsigned long)thin.drops);
++            continue;
++        }
++        BRIDGE_SERIAL.write('~');
++        BRIDGE_SERIAL.write((const uint8_t *)line, strlen(line));
++        BRIDGE_SERIAL.write('\n');
++        bleLastKeep = millis();
++    }
++    if (bleConnected && millis() - bleLastKeep >= BLE_KEEPALIVE_MS) {
++        BRIDGE_SERIAL.write((const uint8_t *)"~\n", 2);
++        bleLastKeep = millis();
++    }
++    // A thinning window that stays open (radio stopped): close it.
++    // Window size follows the pilot count; a window left open (radio stopped) closes.
++    thin.windowUs = bleWantAll ? 0 : blethin::windowFor(thin.count, BLE_BUDGET_BPS, bleRateHz);
++    static uint32_t quietSince = 0;
++    static uint32_t lastIn = 0;
++    if (thin.recordsIn != lastIn) { lastIn = thin.recordsIn; quietSince = millis(); }
++    else if (thin.isOpen() && millis() - quietSince > 50) thin.flush();
++    // Notifications: full packets at once, a partial one after BLE_FLUSH_MS.
++    if (!bleConnected || !bleQLen) return;
++    size_t chunk = bleMtu > 3 ? bleMtu - 3 : 20;
++    if (chunk > 244) chunk = 244;
++    if (bleQLen < chunk && millis() - bleLastNotify < BLE_FLUSH_MS) return;
++    size_t n = min(chunk, bleQLen);
++    uint8_t out[244];
++    for (size_t i = 0; i < n; i++) out[i] = bleQ[(bleQHead + i) % BLE_TXQ];
++    bleTx->setValue(out, n);
++    bleTx->notify();
++    bleQHead = (bleQHead + n) % BLE_TXQ;
++    bleQLen -= n;
++    bleLastNotify = millis();
++}
++#endif  // BRIDGE_BLE
++
+ // ── Arduino entry points ──────────────────────────────────────────────────────
+ 
+ void setup()
+ {
+     Serial.begin(115200);
++#ifdef BRIDGE_LED_PIN
++    pinMode(BRIDGE_LED_PIN, OUTPUT);
++    digitalWrite(BRIDGE_LED_PIN, HIGH);
++#endif
+     // RX バッファを拡張（既定 256B）。ESP-NOW 再初期化などで loop() が
+     // 一時的に止まっても、XIAO からの OSD バースト（1 ラップ 300B 超）を
+     // 取りこぼさないようにする。XIAO 側と同じ対策。
+@@ -583,6 +792,9 @@ void setup()
+     Serial.printf("[wifi] channel fixed to %d\n", ESPNOW_CHANNEL);
+ 
+     reinitEspNow();
++#ifdef BRIDGE_BLE
++    bleSetup();
++#endif
+     Serial.println("[boot] ready");
+ }
+ 
+@@ -592,6 +804,9 @@ void loop()
+     while (BRIDGE_SERIAL.available())
+     {
+         uint8_t b = BRIDGE_SERIAL.read();
++#ifdef BRIDGE_BLE
++        thin.byte(b);
++#endif
+         if (mspFromS3.processReceivedByte(b))
+         {
+             mspPacket_t *pkt = mspFromS3.getReceivedPacket();
+@@ -602,8 +817,14 @@ void loop()
+ 
+     forwardRx();
+     reportLinks();
++#ifdef BRIDGE_BLE
++    bleLoop();
++#endif
+ 
+     // A host that never sends the closing SET_SEND_UID: the burst ends when
+     // the UART goes quiet.
+     if (burstLen && millis() - burstLastMs >= BURST_IDLE_MS) flushBurst();
++#ifdef BRIDGE_LED_PIN
++    if (ledOffAt && (int32_t)(millis() - ledOffAt) >= 0) { ledOffAt = 0; digitalWrite(BRIDGE_LED_PIN, HIGH); }
++#endif
+ }
+diff --git a/home/claude/xiao-ble/elrs-espnow-bridge/test/test_blethin.cpp b/elrs-espnow-bridge/test/test_blethin.cpp
+new file mode 100644
+index 0000000..51c2a1b
+--- /dev/null
++++ b/elrs-espnow-bridge/test/test_blethin.cpp
+@@ -0,0 +1,93 @@
++// PC test for lib/blethin: g++ -std=c++14 -I lib/blethin test/test_blethin.cpp
++#include "blethin.h"
++#include <assert.h>
++#include <stdio.h>
++#include <vector>
++using namespace blethin;
++
++static std::vector<std::vector<uint8_t>> got;
++static size_t room = 1 << 30;
++static bool out(const uint8_t *f, size_t n, void *) {
++    if (n > room) return false;
++    got.emplace_back(f, f + n);
++    return true;
++}
++static void feed(Thinner &t, const std::vector<uint8_t> &b) { for (uint8_t x : b) t.byte(x); }
++static std::vector<uint8_t> frame(uint8_t type, const std::vector<uint8_t> &p) {
++    std::vector<uint8_t> f(p.size() + 7);
++    encode(type, p.data(), (uint16_t)p.size(), f.data());
++    return f;
++}
++static std::vector<uint8_t> rec(uint16_t seq, uint32_t t, std::vector<int16_t> filt, uint32_t drops = 0, uint8_t flags = 0,
++                                std::vector<uint16_t> mhz = {}) {
++    RHead h{seq, (uint8_t)filt.size(), flags, drops, 1000};
++    std::vector<uint8_t> p(sizeof h + filt.size() * sizeof(RPilot));
++    memcpy(p.data(), &h, sizeof h);
++    for (size_t i = 0; i < filt.size(); i++) {
++        RPilot e{t + (uint32_t)i * 100, (int16_t)(filt[i] - 50), filt[i], mhz.empty() ? (uint16_t)(5658 + 37 * i) : mhz[i], 40, 0, 0, 0};
++        memcpy(p.data() + sizeof h + i * sizeof e, &e, sizeof e);
++    }
++    return frame('R', p);
++}
++static RHead headOf(const std::vector<uint8_t> &f) { RHead h; memcpy(&h, f.data() + 5, sizeof h); return h; }
++static RPilot pilotOf(const std::vector<uint8_t> &f, int i) { RPilot e; memcpy(&e, f.data() + 5 + sizeof(RHead) + i * sizeof e, sizeof e); return e; }
++static bool crcOk(const std::vector<uint8_t> &f) {
++    uint16_t len = f[3] | (f[4] << 8);
++    return crc16x25(f.data() + 2, 3 + len) == (uint16_t)(f[5 + len] | (f[6 + len] << 8));
++}
++
++int main() {
++    int checks = 0;
++#define CHECK(c) do { assert(c); ++checks; } while (0)
++    // 1. text frames pass through untouched, among MSP and node noise
++    { Thinner t; t.out = out; got.clear();
++      auto txt = frame('T', {'o', 'k', '\n'});
++      std::vector<uint8_t> noise = {'$', 'X', '<', 0, 0xA5, 1, 2, 'F', ',', '1', '\n'};
++      feed(t, noise); feed(t, txt); feed(t, noise);
++      CHECK(got.size() == 1 && got[0] == txt); }
++    // 2. corrupted frame dropped, next one found
++    { Thinner t; t.out = out; got.clear();
++      auto a = frame('T', {'a'}); a[5] ^= 0xFF; auto b = frame('T', {'b'});
++      feed(t, a); feed(t, b);
++      CHECK(t.crcErrors == 1 && got.size() == 1 && got[0] == b); }
++    // 3. every record when windowUs = 0, renumbered from 0
++    { Thinner t; t.out = out; got.clear();
++      for (int i = 0; i < 5; i++) feed(t, rec(1000 + i * 3, 1000 * i, {100}));
++      CHECK(got.size() == 5);
++      for (int i = 0; i < 5; i++) CHECK(headOf(got[i]).seq == i && crcOk(got[i])); }
++    // 4. 1 kHz -> 5 ms windows keep the peak and its timestamp
++    { Thinner t; t.out = out; t.windowUs = 5000; got.clear();
++      int16_t v[] = {10, 20, 300, 40, 50, 60, 70, 900, 80, 90, 1};
++      for (int i = 0; i < 11; i++) feed(t, rec(i, 1000 * i, {v[i]}));
++      t.flush();
++      // windows: records 0-5 (closed at t = 5 ms) and 6-10 (closed by flush)
++      CHECK(got.size() == 2);
++      CHECK(pilotOf(got[0], 0).filt == 300 && pilotOf(got[0], 0).tUs == 2000);
++      CHECK(pilotOf(got[1], 0).filt == 900 && pilotOf(got[1], 0).tUs == 7000);
++      CHECK(headOf(got[0]).cycleUs == 6000 && headOf(got[1]).cycleUs == 5000);
++      CHECK(headOf(got[1]).seq == 1 && t.recordsIn == 11 && t.recordsOut == 2); }
++    // 5. per pilot, independently
++    { Thinner t; t.out = out; t.windowUs = 3000; got.clear();
++      feed(t, rec(0, 0, {5, 500})); feed(t, rec(1, 1000, {600, 6})); feed(t, rec(2, 2000, {7, 7})); feed(t, rec(3, 3000, {1, 1}));
++      CHECK(got.size() == 1 && pilotOf(got[0], 0).filt == 600 && pilotOf(got[0], 1).filt == 500 && headOf(got[0]).count == 2); }
++    // 6. a settings change or another pilot set closes the window first
++    { Thinner t; t.out = out; t.windowUs = 100000; got.clear();
++      feed(t, rec(0, 0, {5})); feed(t, rec(1, 1000, {9}, 0, 1)); feed(t, rec(2, 2000, {9}, 0, 0, {5800}));
++      t.flush();
++      CHECK(got.size() == 3 && (headOf(got[1]).flags & 1)); }
++    // 7. output full: drops counted and reported in the next record's header
++    { Thinner t; t.out = out; got.clear();
++      room = 0; feed(t, rec(0, 0, {1}, 7)); feed(t, rec(1, 1000, {1}, 7)); room = 1 << 30;
++      feed(t, rec(2, 2000, {1}, 7));
++      CHECK(t.drops == 2 && got.size() == 1 && headOf(got[0]).drops == 9); }
++    // 8. window sizes
++    CHECK(windowFor(1, 12000, 0) == 5000);
++    CHECK(windowFor(8, 12000, 0) > 10000 && windowFor(8, 12000, 0) < 11500);
++    CHECK(windowFor(1, 12000, 50) == 20000);
++    // 9. a captured record split across arbitrary chunk boundaries
++    { Thinner t; t.out = out; got.clear();
++      std::vector<uint8_t> all; for (int i = 0; i < 20; i++) { auto r = rec(i, 1000 * i, {(int16_t)i}); all.insert(all.end(), r.begin(), r.end()); }
++      for (size_t i = 0; i < all.size(); i += 7) feed(t, std::vector<uint8_t>(all.begin() + i, all.begin() + std::min(all.size(), i + 7)));
++      CHECK(got.size() == 20 && t.crcErrors == 0); }
++    printf("blethin: %d checks passed\n", checks);
++}

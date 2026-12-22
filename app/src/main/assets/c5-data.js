@@ -8,6 +8,8 @@
   else root.C5Data = factory();
 })(this, function () {
   "use strict";
+  // Langue de l'interface (AN-32) ; sans page (tests Node), le français.
+  function L(fr, en) { return typeof window !== "undefined" && window.C5LANG === "en" ? en : fr; }
 
   var SCHEMA = 2;               // version du format de l'historique
   var NEAR_PB = 0.05;           // « proche du record » : au plus 5 % plus lent
@@ -59,6 +61,18 @@
     return "low";
   }
 
+  // « Premier à N tours » (1.0 RC) : le tour 1 va du GO au premier passage. Parti de la grille, c'est un tour
+  // partiel : il compte pour la course, jamais pour les records ni les statistiques. Les sessions récentes le
+  // disent (goLap) ; pour celles d'avant, on le reconnaît quand le temps total est la somme des tours.
+  function startLap(mode, p) {
+    if (mode !== "race" || !p || !Array.isArray(p.laps) || !p.laps.length) return false;
+    if (typeof p.goLap === "boolean") return p.goLap;
+    if (!isNum(p.total)) return false;
+    var sum = 0; p.laps.forEach(function (t) { sum += t; });
+    return Math.abs(p.total - sum) < 0.02;
+  }
+  function recLaps(mode, p) { var l = p && Array.isArray(p.laps) ? p.laps : []; return startLap(mode, p) ? l.slice(1) : l; }
+
   // ---- historique : lecture prudente --------------------------------------------------------
   // 1.1.1 : rien n'est jamais supprimé en silence. Une session est soit valide, soit réparée (cas
   // sûrs : date écrite en texte, identifiant ou nom de pilote manquant, identifiant en double),
@@ -68,33 +82,47 @@
   var MAX_LAP_S = 86400;
   function sessionLabel(s, index) {
     var d = s && isNum(s.date) ? new Date(s.date) : null;
-    return "session n° " + (index + 1) + (s && s.id !== undefined ? " (id " + s.id + ")" : "") +
-      (d && !isNaN(d.getTime()) ? " du " + d.toISOString().slice(0, 10) : "");
+    return L("session n° " + (index + 1),
+        "session no. " + (index + 1)) + (s && s.id !== undefined ? " (id " + s.id + ")" : "") +
+      (d && !isNaN(d.getTime()) ? L(" du " + d.toISOString().slice(0, 10),
+        " of " + d.toISOString().slice(0, 10)) : "");
   }
   // Rend { ok, repairs: [texte], problems: [texte], session } : session = copie réparée (si ok).
   function validateSession(s0, index) {
     var problems = [], repairs = [];
-    if (!s0 || typeof s0 !== "object" || Array.isArray(s0)) return { ok: false, problems: ["n'est pas une session"], repairs: repairs };
+    if (!s0 || typeof s0 !== "object" || Array.isArray(s0)) return { ok: false, problems: [L("n'est pas une session",
+        "isn't a session")], repairs: repairs };
     var s = JSON.parse(JSON.stringify(s0));
     if (!isNum(s.date)) {
       var parsed = typeof s.date === "string" ? Date.parse(s.date) : NaN;
-      if (isFinite(parsed) && parsed > 0) { s.date = parsed; repairs.push("date écrite en texte, convertie"); }
-      else problems.push("date absente ou illisible");
-    } else if (s.date <= 0) problems.push("date impossible");
+      if (isFinite(parsed) && parsed > 0) { s.date = parsed; repairs.push(L("date écrite en texte, convertie",
+        "date written as text, converted")); }
+      else problems.push(L("date absente ou illisible",
+        "date missing or unreadable"));
+    } else if (s.date <= 0) problems.push(L("date impossible",
+        "impossible date"));
     if (s.id === undefined || s.id === null || s.id === "") {
-      if (isNum(s.date)) { s.id = s.date; repairs.push("identifiant manquant, recréé d'après la date"); }
-      else problems.push("identifiant manquant");
+      if (isNum(s.date)) { s.id = s.date; repairs.push(L("identifiant manquant, recréé d'après la date",
+        "missing identifier, rebuilt from the date")); }
+      else problems.push(L("identifiant manquant",
+        "missing identifier"));
     }
-    if (!Array.isArray(s.pilots)) problems.push("liste des pilotes absente");
+    if (!Array.isArray(s.pilots)) problems.push(L("liste des pilotes absente",
+        "pilot list missing"));
     else s.pilots.forEach(function (p, j) {
-      if (!p || typeof p !== "object" || Array.isArray(p)) { problems.push("pilote n° " + (j + 1) + " illisible"); return; }
-      if (typeof p.name !== "string" || !p.name) { p.name = "Pilote " + (j + 1); repairs.push("nom du pilote n° " + (j + 1) + " manquant"); }
-      if (!Array.isArray(p.laps)) { problems.push("pilote « " + p.name + " » sans liste de tours"); return; }
+      if (!p || typeof p !== "object" || Array.isArray(p)) { problems.push(L("pilote n° " + (j + 1) + " illisible",
+        "pilot no. " + (j + 1) + " unreadable")); return; }
+      if (typeof p.name !== "string" || !p.name) { p.name = "Pilote " + (j + 1); repairs.push(L("nom du pilote n° " + (j + 1) + " manquant",
+        "name of pilot no. " + (j + 1) + " missing")); }
+      if (!Array.isArray(p.laps)) { problems.push(L("pilote « " + p.name + " » sans liste de tours",
+        "pilot “" + p.name + "” without a lap list")); return; }
       p.laps.forEach(function (l, k) {
         if (typeof l !== "number" || !isFinite(l) || l <= 0 || l > MAX_LAP_S)
-          problems.push("pilote « " + p.name + " », tour n° " + (k + 1) + " : temps impossible (" + String(l) + ")");
+          problems.push(L("pilote « " + p.name + " », tour n° " + (k + 1) + " : temps impossible (" + String(l) + ")",
+        "pilot “" + p.name + "”, lap no. " + (k + 1) + ": impossible time (" + String(l) + ")"));
       });
-      if (p.total !== undefined && p.total !== null && !(isNum(p.total) && p.total >= 0)) problems.push("pilote « " + p.name + " » : temps total impossible");
+      if (p.total !== undefined && p.total !== null && !(isNum(p.total) && p.total >= 0)) problems.push(L("pilote « " + p.name + " » : temps total impossible",
+        "pilot “" + p.name + "”: impossible total time"));
     });
     return { ok: problems.length === 0, problems: problems, repairs: repairs, session: problems.length ? null : s };
   }
@@ -111,7 +139,8 @@
         var n = 2;
         while (seen[typeof s.id + ":" + s.id + "-" + n] !== undefined) n++;
         s.id = String(s.id) + "-" + n;
-        r.repairs.push("identifiant déjà utilisé par une autre session, renommé « " + s.id + " »");
+        r.repairs.push(L("identifiant déjà utilisé par une autre session, renommé « " + s.id + " »",
+        "identifier already used by another session, renamed “" + s.id + "”"));
         duplicates.push({ index: i, label: sessionLabel(s, i), identical: false });
         key = typeof s.id + ":" + s.id;
       }
@@ -226,7 +255,7 @@
       mode: o.mode, lapsToWin: o.lapsToWin, timeMin: o.timeMin, elapsedS: isNum(o.elapsedS) ? o.elapsedS : null,
       track: o.track || null, trackName: o.trackName || null, gate: o.gate || null, gateName: o.gateName || null,
       pilots: o.pilots.map(function (p) {
-        return { pid: p.pid || null, name: p.name, ch: p.ch, mhz: p.mhz, drone: p.drone || null, droneName: p.droneName || null, laps: validLaps(p.laps) };
+        return { pid: p.pid || null, name: p.name, ch: p.ch, mhz: p.mhz, drone: p.drone || null, droneName: p.droneName || null, laps: validLaps(p.laps), goLap: !!p.goLap };
       }),
     };
   }
@@ -254,7 +283,7 @@
       mode: live.mode, lapsToWin: live.lapsToWin, timeMin: live.timeMin, interruptedAt: live.savedAt,
       track: live.track || undefined, trackName: live.trackName || undefined, gate: live.gate || undefined, gateName: live.gateName || undefined,
       pilots: live.pilots.map(function (p) {
-        return { pid: p.pid, name: p.name, ch: p.ch, mhz: p.mhz, drone: p.drone, droneName: p.droneName, laps: p.laps.slice(), total: null };
+        return { pid: p.pid, name: p.name, ch: p.ch, mhz: p.mhz, drone: p.drone, droneName: p.droneName, laps: p.laps.slice(), goLap: live.mode === "race" ? !!p.goLap : undefined, total: null };
       }),
     };
   }
@@ -280,7 +309,7 @@
       var tr = s.track || "";
       if (f.track !== undefined && f.track !== "*" && tr !== f.track) return;
       s.pilots.forEach(function (p) {
-        var laps = validLaps(p.laps);
+        var laps = validLaps(recLaps(s.mode, p));
         if (!laps.length) return;
         if (f.pid && p.pid !== f.pid) return;
         if (f.drone && (p.drone || ("n:" + (p.droneName || ""))) !== f.drone) return;
@@ -295,6 +324,8 @@
     var all = [], sessions = {}, tracks = {};
     rs.forEach(function (r) { all = all.concat(r.laps); sessions[r.sid] = true; tracks[r.track] = true; });
     var st = stats(all);
+    // jamais à cheval sur deux sessions (AN-14) : le meilleur de chaque session, puis le meilleur de tous
+    st.consec3 = rs.reduce(function (b, r) { var c = consec(r.laps, 3); return c !== null && (b === null || c < b) ? c : b; }, null);
     var series = rs.slice().sort(function (a, b) { return a.date - b.date; }).map(function (r) {
       var x = stats(r.laps, st.best);
       return { date: r.date, sid: r.sid, n: x.n, best: x.best, mean: x.mean, median: x.median, sd: x.sd, nearPb: x.nearPb, consec3: x.consec3 };
@@ -339,6 +370,7 @@
 
   return {
     SCHEMA: SCHEMA, NEAR_PB: NEAR_PB, MIN_LAPS: MIN_LAPS,
+    startLap: startLap, recLaps: recLaps,
     stats: stats, consec: consec, quantile: quantile, reliability: reliability,
     parseHistory: parseHistory, validateSession: validateSession, checkSessions: checkSessions, upsert: upsert, newId: newId,
     migrate: migrate, detachByName: detachByName, mergePilots: mergePilots,

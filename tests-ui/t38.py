@@ -1,6 +1,6 @@
 import asyncio, json
 from base import *
-IDX=open("/tmp/c5idx.json").read()
+IDX=open(os.path.join(HERE,"c5idx.json")).read()
 EXTRA = """
 (()=>{ const IDX=%s; let key='', cached={};
 const fire=o=>setTimeout(()=>window.C5Flash&&C5Flash._ev(JSON.stringify(o)),30);
@@ -18,16 +18,16 @@ Object.assign(window.C5Native,{
      window.__lastFile=JSON.stringify({t:'file',api:true,multi:true,bundled:true,name:'FPVGate C5MK '+v+' · '+IDX.versions[v].boards[b].name,size:parts.reduce((a,x)=>a+x.size,0),md5:'abc',chip:23,chipName:'ESP32-C5',complete:true,flashMB:4,parts}); C5Flash._ev(window.__lastFile); } },200); },
  flashLoadBundled(f){}, flashStart(){window.__started=true}, appVersion(){return '3.9'}
 });})();
-""" % (IDX, open("/home/claude/app/app/src/main/assets/firmwares/index.json").read())
+""" % (IDX, open(project_file("app/src/main/assets/firmwares/index.json")).read())
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        ctx = await b.new_context(viewport={"width":400,"height":860}, device_scale_factor=2)
+        ctx = await b.new_context(locale="fr-FR", viewport={"width":400,"height":860}, device_scale_factor=2)
         await ctx.add_init_script(MOCK); await ctx.add_init_script(EXTRA)
         await ctx.add_init_script("localStorage.setItem('c5x.prefs', JSON.stringify({theme:'neon'}))")
         pg = await ctx.new_page(); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
         E=pg.evaluate
-        await pg.goto("http://127.0.0.1:8766/timer.html", wait_until="commit"); await pg.wait_for_timeout(1500)
+        await pg.goto(URL, wait_until="commit"); await pg.wait_for_timeout(1500)
         await E("C5Flash.open()"); await pg.wait_for_timeout(600)
         await pg.screenshot(path="f_nokey.png", full_page=True)
         print("disabled boards (no key):", await E("[...document.querySelectorAll('button.fwapi')].map(b=>b.dataset.b+':'+b.disabled)"))
@@ -48,9 +48,11 @@ async def main():
         await E("window.__offline=false; C5Flash.close()")
         # settings hw key UI
         await E("C5X.openSettings('hw')"); await pg.wait_for_timeout(300)
-        print("key stat:", await E("document.getElementById('c5xKeyStat').innerText"))
-        await E("document.getElementById('c5xKeyDel').click()"); await pg.wait_for_timeout(100)
-        print("after clear:", await E("document.getElementById('c5xKeyStat').innerText"), "| native key:", repr(await E("window.__key")))
+        # 1.1.2 : la saisie de la clé a quitté l'interface ; la clé (intégrée ou déjà enregistrée) reste lue et transmise
+        print("key UI absent:", await E("!document.getElementById('c5xKeyStat') && !document.getElementById('c5xKeyIn') && !document.getElementById('c5xKeySave')"))
+        print("stored key:", repr(await E("C5Flash.apiKey()")))
+        await E("C5Flash.setApiKey('')"); await pg.wait_for_timeout(100)
+        print("after clear:", repr(await E("C5Flash.apiKey()")), "| native key:", repr(await E("window.__key")))
         await E("document.getElementById('c5xFlashOpen').click()"); await pg.wait_for_timeout(300)
         # fpvgate link preset
         await E("C5Flash.close()"); await E("C5Flash.setApiKey('K2')")

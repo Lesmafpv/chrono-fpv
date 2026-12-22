@@ -38,13 +38,16 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
         const val GET_SECURITY_INFO = 0x14
         const val FLASH_WRITE_SIZE = 0x400
         const val CHECKSUM_MAGIC = 0xEF
+        /** Messages d'annulation, reconnus tels quels par c5-flash.js (ne pas traduire ici). */
+        const val CANCELLED = "annulé"
+        const val CANCELLED_BEFORE = "annulé avant écriture"
 
         /** IMAGE_CHIP_ID values used by esptool and in the image header. */
         val CHIP_NAMES = mapOf(
             0 to "ESP32", 2 to "ESP32-S2", 5 to "ESP32-C3", 9 to "ESP32-S3", 12 to "ESP32-C2",
             13 to "ESP32-C6", 16 to "ESP32-H2", 18 to "ESP32-P4", 20 to "ESP32-C61", 23 to "ESP32-C5",
         )
-        fun chipName(id: Int?): String = if (id == null) "?" else CHIP_NAMES[id] ?: "puce n°$id"
+        fun chipName(id: Int?): String = if (id == null) "?" else CHIP_NAMES[id] ?: tr("puce n°$id", "chip no. $id")
 
         /** Where the 2nd-stage bootloader sits for each chip (a "complete" image starts at 0x0). */
         private val BOOTLOADER_OFFSET = mapOf(0 to 0x1000, 2 to 0x1000, 23 to 0x2000, 18 to 0x2000, 20 to 0x0)
@@ -150,7 +153,7 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
         val end = System.currentTimeMillis() + timeoutMs
         while (true) {
             val left = (end - System.currentTimeMillis()).toInt()
-            if (left <= 0) throw FlashError("pas de réponse à la commande 0x%02X".format(op))
+            if (left <= 0) throw FlashError(tr("pas de réponse à la commande 0x%02X", "no answer to command 0x%02X").format(op))
             val f = readFrame(left) ?: continue
             if (f.size < 8 || f[0].toInt() != 1 || (f[1].toInt() and 0xFF) != op) continue   // other replies (extra SYNCs)
             return Reply(u32(f, 4), f.copyOfRange(8, f.size))
@@ -161,10 +164,10 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
     private fun check(what: String, op: Int, data: ByteArray, chk: Int = 0, respLen: Int = 0, timeoutMs: Int = 3000): ByteArray {
         val r = command(op, data, chk, timeoutMs)
         if (r.data.size < respLen + 2) {
-            if (r.data.size >= 2 && r.data[0].toInt() != 0) throw FlashError("$what : erreur 0x%02X".format(r.data[1]))
-            throw FlashError("$what : réponse trop courte")
+            if (r.data.size >= 2 && r.data[0].toInt() != 0) throw FlashError(tr("$what : erreur 0x%02X", "$what: error 0x%02X").format(r.data[1]))
+            throw FlashError(tr("$what : réponse trop courte", "$what: answer too short"))
         }
-        if (r.data[respLen].toInt() != 0) throw FlashError("$what : erreur 0x%02X".format(r.data[respLen + 1]))
+        if (r.data[respLen].toInt() != 0) throw FlashError(tr("$what : erreur 0x%02X", "$what: error 0x%02X").format(r.data[respLen + 1]))
         return r.data.copyOf(respLen)
     }
 
@@ -209,13 +212,14 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
     }
 
     fun writeReg(addr: Int, value: Int) {
-        check("écriture d'un registre", WRITE_REG, le32(addr) + le32(value) + le32(-1) + le32(0))
+        check(tr("écriture d'un registre", "register write"), WRITE_REG, le32(addr) + le32(value) + le32(-1) + le32(0))
     }
 
     /** SYNC, a few attempts. True once the ROM answers. */
     fun sync(attempts: Int = 7): Boolean {
         val payload = byteArrayOf(0x07, 0x07, 0x12, 0x20) + ByteArray(32) { 0x55 }
         repeat(attempts) {
+            checkCancelled()
             flushInput()
             try {
                 command(SYNC, payload, timeoutMs = 300)
@@ -231,11 +235,11 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
     /** Chip id from GET_SECURITY_INFO (ESP32-S3 and later; null on older ROMs). */
     fun readChipId(): Int? {
         try {
-            val r = check("lecture de l'identité", GET_SECURITY_INFO, ByteArray(0), respLen = 20)
+            val r = check(tr("lecture de l'identité", "reading the chip identity"), GET_SECURITY_INFO, ByteArray(0), respLen = 20)
             return u32(r, 12).also { chipId = it }
         } catch (_: FlashError) { flushInput() }
         try {   // ESP32-S2: shorter reply, no chip id
-            check("lecture de l'identité", GET_SECURITY_INFO, ByteArray(0), respLen = 12)
+            check(tr("lecture de l'identité", "reading the chip identity"), GET_SECURITY_INFO, ByteArray(0), respLen = 12)
             return 2.also { chipId = it }
         } catch (_: FlashError) { flushInput() }
         // Old ROM: magic value of the original ESP32.
@@ -243,6 +247,11 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
     }
 
     @Volatile var cancelled = false
+    /** Vrai dès que l'effacement a été demandé : avant, annuler laisse la carte intacte. */
+    @Volatile var begun = false; private set
+
+    /** Annulation demandée avant toute écriture : on s'arrête là, rien n'est effacé (AN-20). */
+    fun checkCancelled() { if (cancelled) throw FlashError(if (begun) CANCELLED else CANCELLED_BEFORE) }
 
     fun readReg(addr: Int): Int = command(READ_REG, le32(addr)).value
 
@@ -251,30 +260,33 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
      * [progress] gets 0..1. Returns the MD5 the chip reported.
      */
     fun writeFlash(image: ByteArray, offset: Int, flashSize: Int, attach: Boolean = true, progress: (Float) -> Unit): String {
+        checkCancelled()
         if (attach) {   // une fois par session ; les régions suivantes d'un jeu de fichiers s'en passent
-            check("activation de la flash", SPI_ATTACH, ByteArray(8))
-            check("taille de la flash", SPI_SET_PARAMS,
+            check(tr("activation de la flash", "flash setup"), SPI_ATTACH, ByteArray(8))
+            check(tr("taille de la flash", "flash size"), SPI_SET_PARAMS,
                 le32(0) + le32(flashSize) + le32(64 * 1024) + le32(4 * 1024) + le32(256) + le32(0xFFFF))
         }
 
         // Not compressed: what esptool does by default with the ROM loader (--no-stub).
         val blocks = (image.size + FLASH_WRITE_SIZE - 1) / FLASH_WRITE_SIZE
-        log("Effacement de ${(image.size + 1023) / 1024} Ko à 0x%X…".format(offset))
+        log(tr("Effacement de ${(image.size + 1023) / 1024} Ko à 0x%X…", "Erasing ${(image.size + 1023) / 1024} KB at 0x%X…").format(offset))
+        checkCancelled()   // dernier contrôle : la commande suivante efface la mémoire
+        begun = true
         val eraseTimeout = maxOf(3000, (40_000L * image.size / (1024 * 1024)).toInt())
-        check("début d'écriture", FLASH_BEGIN,
+        check(tr("début d'écriture", "write start"), FLASH_BEGIN,
             le32(image.size) + le32(blocks) + le32(FLASH_WRITE_SIZE) + le32(offset) +
                 (if (chipId == 0) ByteArray(0) else le32(0)),   // the ESP32 ROM has no "encrypted" field
             timeoutMs = eraseTimeout)
-        log("Écriture : ${image.size / 1024} Ko, $blocks blocs…")
+        log(tr("Écriture : ${image.size / 1024} Ko, $blocks blocs…", "Writing: ${image.size / 1024} KB, $blocks blocks…"))
         var lastPct = -1
         for (seq in 0 until blocks) {
-            if (cancelled) throw FlashError("annulé")
+            checkCancelled()
             val part = ByteArray(FLASH_WRITE_SIZE) { 0xFF.toByte() }   // last block padded with 0xFF
             System.arraycopy(image, seq * FLASH_WRITE_SIZE, part, 0, minOf(FLASH_WRITE_SIZE, image.size - seq * FLASH_WRITE_SIZE))
             var tries = 3
             while (true) {
                 try {
-                    check("écriture du bloc $seq", FLASH_DATA,
+                    check(tr("écriture du bloc $seq", "writing block $seq"), FLASH_DATA,
                         le32(part.size) + le32(seq) + le32(0) + le32(0) + part, checksum(part), timeoutMs = 3000)
                     break
                 } catch (e: FlashError) { if (--tries == 0) throw e; flushInput() }
@@ -282,13 +294,13 @@ class EspRomFlasher(private val port: Port, private val log: (String) -> Unit = 
             val pct = (seq + 1) * 100 / blocks
             if (pct != lastPct) { lastPct = pct; progress((seq + 1).toFloat() / blocks) }
         }
-        log("Vérification MD5…")
+        log(tr("Vérification MD5…", "MD5 check…"))
         val md5Timeout = maxOf(3000, (8_000L * image.size / (1024 * 1024)).toInt() + 2000)
-        val r = check("calcul du MD5", SPI_FLASH_MD5, le32(offset) + le32(image.size) + le32(0) + le32(0),
+        val r = check(tr("calcul du MD5", "MD5 computation"), SPI_FLASH_MD5, le32(offset) + le32(image.size) + le32(0) + le32(0),
             respLen = 32, timeoutMs = md5Timeout)
         val got = String(r, Charsets.US_ASCII).lowercase()
         val want = md5Hex(image)
-        if (got != want) throw FlashError("MD5 différent : la puce a $got, le fichier $want")
+        if (got != want) throw FlashError(tr("MD5 différent : la puce a $got, le fichier $want", "MD5 mismatch: the chip has $got, the file $want"))
         return got
     }
 }

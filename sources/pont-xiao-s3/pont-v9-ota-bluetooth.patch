@@ -1,0 +1,219 @@
+diff -ruN a/elrs-espnow-bridge/platformio.ini b/elrs-espnow-bridge/platformio.ini
+--- a/elrs-espnow-bridge/platformio.ini	2026-12-20 13:12:10.534579969 +0100
++++ b/elrs-espnow-bridge/platformio.ini	2026-12-20 13:31:34.195883190 +0100
+@@ -108,7 +108,8 @@
+ ; C5 GPIO4 (RX) <- XIAO D6 / GPIO43 (TX, utilisé ici) ; GND ; 5V (batterie).
+ [env:xiao_esp32s3_c5ble]
+ extends = env:xiao_esp32s3_c5box
+-board_build.partitions = huge_app.csv
++; v9 : deux zones d'application (OTA par Bluetooth), 3,3 Mo chacune, au lieu de huge_app (une seule zone)
++board_build.partitions = default_8MB.csv
+ build_flags =
+     ${env:xiao_esp32s3_c5box.build_flags}
+     -DBRIDGE_BLE
+diff -ruN a/elrs-espnow-bridge/src/main.cpp b/elrs-espnow-bridge/src/main.cpp
+--- a/elrs-espnow-bridge/src/main.cpp	2026-12-20 13:12:10.532021707 +0100
++++ b/elrs-espnow-bridge/src/main.cpp	2026-12-20 13:31:34.194275245 +0100
+@@ -641,6 +641,9 @@
+ #include <BLE2902.h>
+ #include <esp_mac.h>
+ #include "blethin.h"
++#include "otalogic.h"
++#include "c5ota.h"
++#include <Update.h>
+ #include "esp_coexist.h"
+ #include "esp_bt.h"
+ 
+@@ -751,6 +754,117 @@
+     return true;
+ }
+ 
++// ── Pont v9 : mise à jour du firmware de la XIAO par Bluetooth (OTA) ──
++// « !ota begin <taille> <sha256> » ouvre la zone inactive (Update.begin) et répond « OTA ready ». Ensuite,
++// tout ce que le téléphone écrit est le firmware (plus de lignes), reçu dans un tampon et écrit par blocs de
++// 4 Ko ; chaque bloc écrit est accusé (« OTA ack <octets écrits> »). À la fin, le SHA-256 est comparé à celui
++// annoncé : seulement s'il est identique, la zone est activée (« OTA done ») puis la XIAO redémarre. Sinon
++// (empreinte, délai de 15 s sans données, déconnexion, erreur) la zone inactive est abandonnée : le firmware
++// qui tourne n'a jamais été touché. Pendant l'OTA, plus de mesures RSSI ni de lignes vers la C5.
++static otalogic::Session ota;
++static SemaphoreHandle_t otaMx = nullptr;
++static volatile bool otaAbort = false;
++static bool otaFinalized = true, otaFlashOpen = false;
++static uint32_t otaLastData = 0, otaRebootAt = 0;
++static void bleRaw(const char *fmt, ...)
++{
++    char b[96];
++    va_list ap; va_start(ap, fmt);
++    int n = vsnprintf(b, sizeof b, fmt, ap);
++    va_end(ap);
++    if (n > 0) bleQueue((const uint8_t *)b, (size_t)min(n, (int)sizeof b - 1));
++}
++// Mise à jour de la C5 par la liaison UART (« !ota c5 <taille> <sha256> <carte> ») : le téléphone envoie le même
++// flux brut que pour la XIAO ; le pont le range dans son tampon, vérifie le SHA-256, puis le passe à la C5 par
++// morceaux de 250 octets, chacun acquitté (protocole « Firmware update » de FPVGate C5MK). La C5 vérifie à son
++// tour taille, SHA-256 et image, bascule, et revient seule à l'ancienne image si elle n'est pas validée en 60 s.
++static c5ota::Link c5l;
++static c5ota::LineScan c5scan;
++static bool c5Mode = false, c5Ready = false;
++struct C5Out : c5ota::Out { void tx(const uint8_t *d, size_t n) override { BRIDGE_SERIAL.write(d, n); } };
++static C5Out c5out;
++static void c5Finish(const char *err)
++{
++    if (err) { bleRaw("OTA err %s\n", err); Serial.printf("[c5ota] échec : %s\n", err); }
++    else { bleRaw("OTA done\n"); Serial.println("[c5ota] terminé"); }
++    c5Mode = false; c5Ready = false; ota.reset(); otaFinalized = true;
++}
++static void c5Command(const char *line)
++{
++    if (!otaMx) otaMx = xSemaphoreCreateMutex();
++    unsigned size = 0; char sha[80] = "", brd[24] = "";
++    if (sscanf(line, "!ota c5 %u %79s %23s", &size, sha, brd) != 3) { bleRaw("OTA err commande\n"); return; }
++    if (ota.active() || c5Mode || otaRebootAt) { bleRaw("OTA err occupé\n"); return; }
++    const char *why = ota.begin(size, sha, 0x1E0000);
++    if (why) { bleRaw("OTA err %s\n", why); return; }
++    c5Mode = true; c5Ready = false; otaFinalized = false; otaAbort = false; otaLastData = millis();
++    bleQHead = bleQLen = 0;
++    c5l.begin(millis(), size, sha, brd, &c5out);
++    Serial.printf("[c5ota] début : %u octets pour la carte %s\n", size, brd);
++}
++static void c5Loop()
++{
++    if (otaAbort) { otaAbort = false; if (c5l.st == c5ota::Link::QUERY || c5l.st == c5ota::Link::START || c5l.st == c5ota::Link::SEND) { c5l.abort(); c5Finish("liaison coupée"); return; } }
++    c5l.tick(millis());
++    if (!c5Ready && c5l.st == c5ota::Link::SEND) { c5Ready = true; otaLastData = millis(); bleRaw("OTA ready\n"); }
++    if (c5Ready && c5l.wantsData() && ota.state == otalogic::RECEIVING) {
++        size_t n = 0;
++        if (xSemaphoreTake(otaMx, pdMS_TO_TICKS(100)) == pdTRUE) {
++            n = ota.pump([](const uint8_t *d, size_t len) -> size_t { return c5l.offer(d, len); });
++            xSemaphoreGive(otaMx);
++        }
++        if (n) bleRaw("OTA ack %lu\n", (unsigned long)ota.written);
++    }
++    if (ota.state == otalogic::FAILED) { c5l.abort(); c5Finish(ota.error ? ota.error : "erreur"); return; }
++    if (ota.state == otalogic::RECEIVING && c5Ready && millis() - otaLastData > 15000) { c5l.abort(); c5Finish("délai dépassé (téléphone)"); return; }
++    if (c5l.st == c5ota::Link::FAIL) { c5Finish(c5l.error); return; }
++    if (c5l.st == c5ota::Link::DONE) c5Finish(nullptr);
++}
++
++static void otaStop(const char *why)      // abandon : la zone inactive est jetée, le firmware actuel reste en place
++{
++    if (otaFlashOpen) { Update.abort(); otaFlashOpen = false; }
++    if (ota.state == otalogic::RECEIVING) ota.fail(why);
++    if (!otaFinalized) { otaFinalized = true; bleRaw("OTA err %s\n", why); Serial.printf("[ota] abandon : %s\n", why); }
++}
++static void otaCommand(const char *line)
++{
++    if (!strncmp(line, "!ota c5", 7)) { c5Command(line); return; }
++    if (!otaMx) otaMx = xSemaphoreCreateMutex();
++    unsigned size = 0; char sha[80] = "";
++    if (sscanf(line, "!ota begin %u %79s", &size, sha) != 2) { bleRaw("OTA err commande\n"); return; }
++    if (ota.active() || otaRebootAt) { bleRaw("OTA err occupé\n"); return; }
++    const char *why = ota.begin(size, sha, 0x330000);
++    if (why) { bleRaw("OTA err %s\n", why); return; }
++    if (!Update.begin(size, U_FLASH)) { ota.reset(); bleRaw("OTA err partition (%s)\n", Update.errorString()); return; }
++    otaFlashOpen = true; otaFinalized = false; otaAbort = false; otaLastData = millis();
++    bleQHead = bleQLen = 0;                       // plus rien d'ancien dans la file d'envoi
++    bleRaw("OTA ready\n");
++    Serial.printf("[ota] début : %u octets\n", size);
++}
++static void otaLoop()
++{
++    if (c5Mode) { c5Loop(); return; }
++    if (otaAbort) { otaAbort = false; if (ota.active() || otaFlashOpen) otaStop("liaison coupée"); return; }
++    if (ota.state == otalogic::RECEIVING) {
++        if (millis() - otaLastData > 15000) { otaStop("délai dépassé"); return; }
++        size_t n = 0;
++        if (xSemaphoreTake(otaMx, pdMS_TO_TICKS(100)) == pdTRUE) {
++            n = ota.pump([](const uint8_t *d, size_t len) -> size_t { return Update.write((uint8_t *)d, len); });
++            xSemaphoreGive(otaMx);
++        }
++        if (n) { otaLastData = millis(); bleRaw("OTA ack %lu\n", (unsigned long)ota.written); }
++    }
++    if (!otaFinalized && ota.state == otalogic::DONE) {
++        otaFinalized = true;
++        if (Update.end(true)) { otaFlashOpen = false; bleRaw("OTA done\n"); otaRebootAt = millis() + 2500; Serial.println("[ota] terminé, redémarrage"); }
++        else { otaFlashOpen = false; bleRaw("OTA err %s\n", Update.errorString()); }
++    } else if (!otaFinalized && ota.state == otalogic::FAILED) {
++        otaStop(ota.error ? ota.error : "erreur");
++    }
++    if (otaRebootAt && (int32_t)(millis() - otaRebootAt) >= 0) ESP.restart();
++}
++
+ static void bleFrame(uint8_t type, const uint8_t *payload, uint16_t len)
+ {
+     static uint8_t f[7 + 200];
+@@ -772,7 +886,7 @@
+ // suivante (qui garde le pic) au lieu de s'empiler avec plusieurs secondes de retard.
+ static bool bleOut(const uint8_t *f, size_t n, void *)
+ {
+-    if (!bleConnected) return true;
++    if (!bleConnected || ota.active() || c5Mode) return true;   // pendant l'OTA, plus d'enregistrements vers le téléphone
+     if (n > 2 && f[2] == 'R' && bleQLen > BLE_TXQ / 4) return false;
+     return bleQueue(f, n);
+ }
+@@ -796,6 +910,14 @@
+     void onWrite(BLECharacteristic *c) override
+     {
+         String v = c->getValue();
++        if (ota.active()) {           // pont v9 : pendant l'OTA, tout ce qui arrive est du firmware
++            if (otaMx && xSemaphoreTake(otaMx, pdMS_TO_TICKS(500)) == pdTRUE) {
++                ota.feed((const uint8_t *)v.c_str(), v.length());
++                otaLastData = millis();
++                xSemaphoreGive(otaMx);
++            } else ota.fail("tampon occupé");
++            return;
++        }
+         for (size_t i = 0; i < v.length(); i++) {
+             char ch = v[i];
+             if (ch == '\n' || ch == '\r') bleLineDone();
+@@ -825,6 +947,7 @@
+     void onDisconnect(BLEServer *) override
+     {
+         bleConnected = false; bleMtu = 23; bleConnHandle = 0xFFFF;
++        if (ota.active()) otaAbort = true;   // liaison coupée en plein OTA : abandon, firmware actuel intact
+         if (bleTxpAuto) { bleTxpDbm = TXP_MAX_DBM; bleApplyTxp(); }   // annonce à pleine puissance : le téléphone la retrouve de loin
+         BLEDevice::startAdvertising();
+     }
+@@ -866,6 +989,7 @@
+ static void bleLoop()
+ {
+     bleTxpLoop();
++    otaLoop();
+     // Lines from the phone: '!' for the bridge, the rest to the C5 console.
+     while (bleLHead != bleLTail) {
+         char line[200];
+@@ -873,6 +997,8 @@
+         strcpy(line, bleLines[bleLHead]);
+         bleLHead = (bleLHead + 1) % BLE_LINES;
+         portEXIT_CRITICAL(&bleMux);
++        if (!strncmp(line, "!ota", 4)) { otaCommand(line); continue; }
++        if (c5Mode) continue;   // mise à jour de la C5 en cours : rien d'autre ne part vers elle
+         if (line[0] == '!') {
+             if (!strncmp(line, "!merge", 6)) thin.mergeSame = atoi(line + 6) != 0;   // essais : « !merge 0 » envoie les 8 entrées
+             if (!strncmp(line, "!txp", 4)) {
+@@ -893,7 +1019,7 @@
+             uint32_t lps = 0, nowMs = millis();
+             if (lpsAt && nowMs > lpsAt) lps = (uint32_t)((uint64_t)(loopCount - lpsCount) * 1000 / (nowMs - lpsAt));
+             lpsAt = nowMs; lpsCount = loopCount;
+-            bleSay("bridge ble 8 rate %s mtu %u in %lu out %lu drops %lu budget %lu wifi %d itvl %u nerr %lu sent %lu lps %lu crc %lu merge %d/%d txp %d%s rssi %d\n",
++            bleSay("bridge ble 9 rate %s mtu %u in %lu out %lu drops %lu budget %lu wifi %d itvl %u nerr %lu sent %lu lps %lu crc %lu merge %d/%d txp %d%s rssi %d ota 1 c5ota 1\n",
+                    bleWantAll ? "all" : bleRateHz ? String(bleRateHz).c_str() : "auto", bleMtu,
+                    (unsigned long)thin.recordsIn, (unsigned long)thin.recordsOut, (unsigned long)thin.drops,
+                    (unsigned long)bleBudget, wifiOn ? 1 : 0, itvl, (unsigned long)bleNotifyErrors,
+@@ -906,7 +1032,7 @@
+         BRIDGE_SERIAL.write('\n');
+         bleLastKeep = millis();
+     }
+-    if (bleConnected && millis() - bleLastKeep >= BLE_KEEPALIVE_MS) {
++    if (bleConnected && !ota.active() && !c5Mode && millis() - bleLastKeep >= BLE_KEEPALIVE_MS) {
+         BRIDGE_SERIAL.write((const uint8_t *)"~\n", 2);
+         bleLastKeep = millis();
+     }
+@@ -998,6 +1124,7 @@
+         {
+             uint8_t b = rbuf[i];
+ #ifdef BRIDGE_BLE
++            if (c5Mode) { c5l.feedRaw(b, millis()); const char *cl = c5scan.feed(b); if (cl) c5l.onLine(cl, millis()); continue; }
+             thin.byte(b);
+ #endif
+             if (mspFromS3.processReceivedByte(b))
