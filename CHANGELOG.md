@@ -39,7 +39,7 @@ Le détecteur Classique (par défaut) n'est pas modifié. **Aucun essai en vol.*
 - Mesuré en simulation, avant → après : 1 pilote USB 51 → 72 passages sur 72 ; tours de 18 à 24 s 526 → 560 sur 560 ; tours de 35 à 50 s 531 → 560 sur 560. **Contrepartie : un peu plus de faux passages** sur signal très bruité (11 → 16 pour 560 tours de 35 à 50 s ; Classique : 0). Écart de datation inchangé (≈ 70 ms sur signal bruité ; Classique ≈ 5 ms).
 - Tests : 3 nouveaux dans `peak.test.mjs`, qui échouent sur l'ancien code ; vraie page (t08, t10 de l'audit), `t78`.
 
-### Corrections de l'audit, lot 3 (22/12/2026, branche `ui-reorg`, non publiée, **à accepter par l'utilisateur**)
+### Corrections de l'audit, lot 3 (22/12/2026, branche `ui-reorg`, non publiée, acceptées par l'utilisateur le 22/12)
 Protocoles, détection, seuils, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone, aucun flashage réel.**
 - **AN-09** : au branchement USB, Android prévient deux fois ; les deux ouvertures automatiques se croisaient et la seconde fermait le port. Une ouverture automatique attend celle en cours, et réessaie une fois si elle a échoué. Le bouton Connecter n'est jamais bloqué.
 - **AN-10** : liste des programmes du Coach illisible (classe CSS `.c5x-prog` partagée avec une barre de progression) ; classe `.c5x-pgm`.
