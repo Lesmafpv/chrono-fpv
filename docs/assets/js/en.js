@@ -480,7 +480,7 @@ window.CF_EN = {
  "t465": "Chrono FPV presentation video",
  "t466": "Close the video",
  "t901": "Try the web version",
- "t902": "(nothing to install, only in Google Chrome or Microsoft Edge, not Firefox or Safari: USB only, no Bluetooth, no firmware updates, no voice commands, keep the screen on. The Android app is still recommended.)",
+ "t902": "Google Chrome or Microsoft Edge, over USB, limited features",
  "t903": "Web version: nothing to install, with limits",
  "t904": "Chrono FPV also opens directly in Google Chrome or Microsoft Edge (not Firefox or Safari, which cannot use the receiver's USB connection), without downloading the APK. It is handy to try, but the Android app is still recommended to get every feature. It will get the 1.0 features a little later. What the web version does not do:",
  "t905": "<b>No Bluetooth</b>: the receiver connects by USB only (Google Chrome or Microsoft Edge, OTG cable).",
