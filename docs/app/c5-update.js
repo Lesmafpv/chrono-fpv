@@ -87,8 +87,15 @@
   }
 
   // Notes de version en texte simple (sans Markdown), raccourcies.
-  function plainNotes(md, max) {
-    var t = String(md || "")
+  // [lang] : seulement la partie française ou anglaise, si la note a les deux.
+  function oneLang(t, lang) {
+    var m = /^\s*(?:-{3,}\s*\n\s*)?\*{1,2}English\*{1,2}[ \t]*[—:-]?[ \t]*/m.exec(t);
+    return !m ? t : lang === "en" ? t.slice(m.index + m[0].length) : t.slice(0, m.index);
+  }
+  function plainNotes(md, max, lang) {
+    var t = String(md || "").replace(/\r/g, "");
+    if (lang) t = oneLang(t, lang);
+    t = t
       .replace(/\r/g, "")
       .replace(/```[\s\S]*?```/g, "")
       .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
@@ -114,8 +121,7 @@
   }
   function notesHtml(md, lang) {
     var t = String(md || "").replace(/\r/g, "").replace(/```[\s\S]*?```/g, "");
-    var m = /^\s*(?:-{3,}\s*\n\s*)?\*{1,2}English\*{1,2}\s*[—:-]?\s*/m.exec(t);
-    if (m) t = lang === "en" ? t.slice(m.index + m[0].length) : t.slice(0, m.index);
+    t = oneLang(t, lang);
     var out = [], list = false, prevP = false;
     t.split("\n").forEach(function (line) {
       var l = line.trim(), h = /^(#{1,6})\s+(.*)$/.exec(l), li = /^[-*+]\s+(.*)$/.exec(l);

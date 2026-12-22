@@ -13,6 +13,13 @@
   var root = null, devTimer = null, bundled = null;
   // API firmware FPVGate : versions officielles téléchargées à la demande (plus dans l'APK).
   var api = { state: "idle", index: null, offline: false, error: "", ver: null, sel: null, dl: null, preset: null };
+  // La clé (celle de l'appli ou celle saisie) a été refusée par le serveur (401/403) : on montre le champ de saisie (AN-24).
+  var keyBad = false;
+  function builtinKey() { return !!(N && N.flashBuiltinKey && N.flashBuiltinKey()); }
+  function keyFieldHtml() {
+    return '<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="c5fKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + L("clé API", "API key") + '"><button id="c5fKeySave" style="flex:none">OK</button></div>' +
+      '<a class="c5x-gh" style="margin-top:8px" href="https://fpvgate.xyz/firmware-api-key">' + L("Demander une clé (fpvgate.xyz) ↗", "Request a key (fpvgate.xyz) ↗") + "</a>";
+  }
   var KEY_LS = "c5x.fwApiKey";
   function apiKey() { try { return localStorage.getItem(KEY_LS) || ""; } catch (e) { return ""; } }
   function pushKey() { try { if (N && N.flashSetApiKey) N.flashSetApiKey(apiKey()); } catch (e) {} }
@@ -65,8 +72,10 @@
     if (api.dl) h += '<div class="bar" style="margin-top:8px"><i id="c5fDlBar" style="width:' + Math.round(api.dl.p * 100) + '%"></i></div><p class="muted" id="c5fDlTxt" style="margin-top:4px">' +
       L("Téléchargement ", "Downloading ") + esc(api.dl.file) + " · " + Math.round(api.dl.p * 100) + " %</p>";
     if (needKey) h += '<div class="msg warn" style="margin-top:8px">' + L("Clé API FPVGate requise pour télécharger un firmware officiel. Demande-la gratuitement sur fpvgate.xyz, puis colle-la ici.", "An FPVGate API key is needed to download an official firmware. Request one for free on fpvgate.xyz, then paste it here.") +
-      '<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="c5fKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + L("clé API", "API key") + '"><button id="c5fKeySave" style="flex:none">OK</button></div>' +
-      '<a class="c5x-gh" style="margin-top:8px" href="https://fpvgate.xyz/firmware-api-key">' + L("Demander une clé (fpvgate.xyz) ↗", "Request a key (fpvgate.xyz) ↗") + "</a></div>";
+      keyFieldHtml() + "</div>";
+    else if (keyBad) h += '<div class="msg warn" id="c5fKeyBad" style="margin-top:8px">' + L("Le serveur FPVGate a refusé la clé utilisée. Demande une clé gratuite, colle-la ici, puis relance le téléchargement. Les firmwares déjà dans le téléphone restent utilisables.",
+      "The FPVGate server refused the key in use. Request a free key, paste it here, then start the download again. Firmwares already on the phone stay usable.") + keyFieldHtml() +
+      (apiKey() && builtinKey() ? '<button id="c5fKeyApp" style="width:100%;margin-top:8px">' + L("Revenir à la clé de l'appli", "Back to the app's key") + "</button>" : "") + "</div>";
     h += '<p class="muted" style="margin-top:8px;font-size:13px">' + L("Téléchargés depuis l'API firmware FPVGate (© Louis Hitchcock, CC BY-NC-SA 4.0), vérifiés (SHA-256) avant l'écriture et gardés dans le téléphone pour flasher hors ligne. Les nouvelles versions apparaissent ici d'elles-mêmes.",
       "Downloaded from the FPVGate firmware API (© Louis Hitchcock, CC BY-NC-SA 4.0), checked (SHA-256) before writing and kept on the phone for offline flashing. New versions show up here on their own.") + "</p>";
     return h;
@@ -164,6 +173,67 @@
     }).join("") + "</div>";
   }
 
+  // ── Mise à jour du pont XIAO (v9) par Bluetooth : bloc à part, rafraîchi seul ──
+  var ota = { state: "", p: 0, msg: "", armed: "", target: "" };
+  function otaInfo() {
+    try { if (N && N.bleOtaInfo && N.getTransport && N.getTransport() === "ble") return JSON.parse(N.bleOtaInfo()); } catch (e) {}
+    return null;
+  }
+  function otaBusy() { return ota.state === "begin" || ota.state === "send"; }
+  function otaShown() { var oi = otaInfo(); return !!(oi && (oi.available || (oi.c5 && oi.c5.available))); }
+  function otaBtn(id, label, confirmLabel, on, enabled) {
+    return '<button class="primary big" id="' + id + '" style="width:100%;margin-top:8px"' + (enabled ? "" : " disabled") + ">" + (on && enabled ? confirmLabel : label) + "</button>";
+  }
+  function otaHtml() {
+    var oi = otaInfo(); if (!oi || !(oi.available || (oi.c5 && oi.c5.available))) return "";
+    var pct = Math.round(ota.p * 100), isC5 = ota.target === "c5", h = "<h2>" + L("Mise à jour en Bluetooth", "Update over Bluetooth") + "</h2>";
+    h += '<p class="muted" style="margin:0 0 8px">' + L(
+      "Met à jour un firmware sans câble USB, par le boîtier XIAO. Si l'envoi échoue ou si la liaison coupe, la carte garde son firmware actuel. Le pont XIAO doit être en v9 (à installer une fois par USB, plus haut) ; la C5 doit avoir le firmware 1.3.1 ou plus récent.",
+      "Updates a firmware without a USB cable, through the XIAO box. If the transfer fails or the link drops, the board keeps its current firmware. The XIAO bridge must be v9 (install it once over USB, above); the C5 must run firmware 1.3.1 or newer.") + "</p>";
+    if (otaBusy()) {
+      h += '<p style="margin:0 0 6px;font-weight:600">' + (isC5 ? L("C5 : envoi du firmware", "C5: sending the firmware") : L("Pont XIAO : envoi du firmware", "XIAO bridge: sending the firmware")) + "</p>" +
+        '<div class="bar"><i id="c5fOtaBar" style="width:' + pct + '%"></i></div><p class="row" style="margin-top:6px"><span id="c5fOtaPct" style="flex:1">' +
+        (ota.state === "begin" ? L("Contact avec la carte…", "Contacting the board…") : pct + " %") + "</span></p>" +
+        '<button id="c5fOtaCancel" style="width:100%">' + L("Annuler", "Cancel") + "</button>" +
+        '<p class="muted" style="margin-top:8px">' + L("Garde l'appli ouverte et le téléphone près du boîtier.", "Keep the app open and the phone close to the box.") + "</p>";
+    } else {
+      if (!oi.connected) h += '<p class="muted">' + L("Connecte d'abord le boîtier en Bluetooth (écran Chrono).", "Connect the box over Bluetooth first (Timer screen).") + "</p>";
+      else if (ota.armed === "xiao") h += '<p style="color:var(--soft);margin:0 0 4px">' + L("Envoyer le firmware du pont XIAO (" + oi.sizeKb + " Ko) au boîtier ?", "Send the XIAO bridge firmware (" + oi.sizeKb + " KB) to the box?") + "</p>";
+      else if (ota.armed === "c5" && oi.c5) h += '<p style="color:var(--soft);margin:0 0 4px">' + L("Envoyer le firmware C5 " + oi.c5.version + " (" + oi.c5.sizeKb + " Ko) à la C5 par la XIAO ? Garde l'alimentation branchée pendant tout l'envoi.", "Send the C5 firmware " + oi.c5.version + " (" + oi.c5.sizeKb + " KB) to the C5 through the XIAO? Keep power connected during the whole transfer.") + "</p>";
+      if (oi.available) h += otaBtn("c5fOtaGo", L("Mettre à jour le pont XIAO", "Update the XIAO bridge"), L("Confirmer et envoyer", "Confirm and send"), ota.armed === "xiao", oi.connected);
+      if (oi.c5 && oi.c5.available) h += otaBtn("c5fOtaGoC5", L("Mettre à jour la C5 (" + oi.c5.version + ")", "Update the C5 (" + oi.c5.version + ")"), L("Confirmer et envoyer à la C5", "Confirm and send to the C5"), ota.armed === "c5", oi.connected);
+    }
+    if (ota.state === "done") h += '<div class="msg ok" style="margin-top:10px">' + (isC5
+      ? L("Firmware envoyé, vérifié et validé par la C5, qui a redémarré dessus. La liaison se rouvre toute seule dans quelques secondes.", "Firmware sent, verified and confirmed by the C5, which restarted on it. The link reopens by itself in a few seconds.")
+      : L("Firmware envoyé et vérifié. Le boîtier redémarre et se reconnecte tout seul dans quelques secondes.", "Firmware sent and verified. The box restarts and reconnects by itself in a few seconds.")) + "</div>";
+    if (ota.state === "error") h += '<div class="msg bad" style="margin-top:10px">' + esc(ota.msg) + "</div>";
+    return h;
+  }
+  function otaGo(target, id) {
+    var b = $(id); if (!b) return;
+    b.onclick = function () {
+      if (ota.armed !== target) { ota.armed = target; ota.state = ""; refreshOta(); return; }
+      ota.armed = ""; ota.target = target; ota.state = "begin"; ota.p = 0; ota.msg = "";
+      try { N.keepScreenOn(true); } catch (e) {}
+      refreshOta(); N.bleOtaStart(target);
+    };
+  }
+  function otaBind() {
+    otaGo("xiao", "c5fOtaGo"); otaGo("c5", "c5fOtaGoC5");
+    var c = $("c5fOtaCancel");
+    if (c) c.onclick = function () { if (N && N.bleOtaCancel) N.bleOtaCancel(); };
+  }
+  function refreshOta() { var el = $("c5fOta"); if (!el) return; el.innerHTML = otaHtml(); otaBind(); }
+  function onOta(json) {
+    var e; try { e = JSON.parse(json); } catch (x) { return; }
+    ota.state = e.state; ota.p = e.p || 0; ota.msg = e.msg || "";
+    if (e.state === "done" || e.state === "error") { ota.armed = ""; try { N.keepScreenOn(false); } catch (x) {} }
+    if (e.state === "send" && $("c5fOtaBar")) {   // progression : sans tout redessiner
+      $("c5fOtaBar").style.width = Math.round(ota.p * 100) + "%"; $("c5fOtaPct").textContent = Math.round(ota.p * 100) + " %"; return;
+    }
+    refreshOta();
+  }
+
   function render() {
     if (!root) return;
     var off = parseOffset();
@@ -195,9 +265,11 @@
       (res ? '<div class="msg ' + (res.ok ? "ok" : "bad") + '" style="margin-top:12px">' + esc(res.text) + "</div>" : "") +
       (st.logs.length ? '<div class="log" id="c5fLog" style="margin-top:12px">' + esc(st.logs.join("\n")) + "</div>" : "") +
       "</div></div>" +
+      (otaShown() ? '<div class="card c5x-opts" id="c5fOta">' + otaHtml() + "</div>" : "") +
       '<p class="muted">' + L("Même méthode qu'esptool (chargeur intégré à la puce, sans stub), avec vérification MD5 à la fin. Si ça échoue, la carte reste en mode téléchargement : rebranche-la et recommence.", "Same method as esptool (the chip's built-in loader, no stub), with an MD5 check at the end. If it fails, the board stays in download mode: replug it and try again.") + "</p>" +
       "</div>";
     $("c5fBack").onclick = close;
+    otaBind();
     $("c5fPick").onclick = function () { if (N && N.flashPickFile) N.flashPickFile(); };
     $("c5fFws").onclick = function (e) {
       if (st.busy) return;
@@ -208,9 +280,10 @@
       if (e.target.closest("#c5fApiRetry")) { apiFetch(); render(); return; }
       if (e.target.closest("#c5fKeySave")) {
         var k = ($("c5fKey").value || "").trim();
-        if (k) { try { localStorage.setItem(KEY_LS, k); } catch (x) {} pushKey(); if (window.C5X && C5X.keyChanged) C5X.keyChanged(); render(); }
+        if (k) { try { localStorage.setItem(KEY_LS, k); } catch (x) {} keyBad = false; st.file = null; pushKey(); if (window.C5X && C5X.keyChanged) C5X.keyChanged(); render(); }
         return;
       }
+      if (e.target.closest("#c5fKeyApp")) { try { localStorage.removeItem(KEY_LS); } catch (x) {} keyBad = false; st.file = null; pushKey(); if (window.C5X && C5X.keyChanged) C5X.keyChanged(); render(); return; }
       var b = e.target.closest("button.fw"); if (!b) return; if (N && N.flashLoadBundled) N.flashLoadBundled(b.dataset.file);
     };
     $("c5fDevs").onclick = function (e) { var b = e.target.closest("button.dev"); if (!b || st.busy) return; st.dev = Number(b.dataset.id); st.armed = false; render(); };
@@ -278,7 +351,9 @@
         if (bb) bb.cached = true;
       }
       if (e.error) api.sel = null;
-      st.file = e.error ? { error: L("Fichier illisible : ", "Can't read file: ") + e.error } : e;
+      var refused = !!e.error && /\((401|403)\)/.test(e.error);
+      if (refused) keyBad = true; else if (e.api && !e.error) keyBad = false;
+      st.file = refused ? { error: L("Téléchargement refusé : ", "Download refused: ") + e.error } : e.error ? { error: L("Fichier illisible : ", "Can't read file: ") + e.error } : e;
       st.force = false; st.result = null; st.armed = false;
       if (!e.error) { st.offset = "0x0"; refreshFileInfo(); }
       render(); return;
@@ -297,7 +372,8 @@
       return;
     }
     if (e.t === "error") {
-      var m = e.m === "annulé" ? L("Annulé. La carte n'a reçu qu'une partie du firmware : recommence avant de l'utiliser.", "Cancelled. The board only got part of the firmware: write it again before using it.") : L("Échec : ", "Failed: ") + e.m;
+      var m = e.m === "annulé avant écriture" ? L("Annulé. Rien n'a été écrit : la carte garde son firmware.", "Cancelled. Nothing was written: the board keeps its firmware.")
+        : e.m === "annulé" ? L("Annulé. La carte n'a reçu qu'une partie du firmware : recommence avant de l'utiliser.", "Cancelled. The board only got part of the firmware: write it again before using it.") : L("Échec : ", "Failed: ") + e.m;
       st.result = { ok: false, text: m };
       if (!st.busy) render();
       return;
@@ -310,6 +386,10 @@
   }
 
   function open(opts) {
+    try {   // jamais par-dessus un chrono en cours : un appui sur « MàJ » pouvait mener à écrire le récepteur en vol (AN-25)
+      var hk = window.C5X && C5X.hooksRef ? C5X.hooksRef() : null;
+      if (hk && hk.isRunning && hk.isRunning()) { C5X.toast(L("Session en cours : termine-la avant de mettre à jour un firmware.", "Session running: end it before updating a firmware."), 3500); return; }
+    } catch (e) {}
     if (!root) {
       var s = document.createElement("style"); s.textContent = css; document.head.appendChild(s);
       root = document.createElement("section"); root.id = "c5xFlash"; root.hidden = true;
@@ -336,6 +416,7 @@
   }
 
   function close() {
+    if (otaBusy()) return;   // envoi Bluetooth en cours : « Annuler » d'abord
     if (st.busy) { st.result = { ok: false, text: L("Écriture en cours : attends la fin ou appuie sur « Annuler ».", "Writing in progress: wait for it to finish or tap “Cancel”.") }; render(); return; }
     st.armed = false;
     if (root) root.hidden = true;
@@ -363,5 +444,6 @@
     onIndex: function (f) { idxListeners.push(f); if (api.index) f(api.index, api.offline); },
     vcmp: vcmp,
     _ev: onEvent,
+    _ota: onOta,
   };
 })();

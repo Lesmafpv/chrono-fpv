@@ -71,24 +71,25 @@
     },
     calib: function (c, l) {
       var fr = l !== "en", out = [];
-      out.push(fr ? "La calibration apprend à l'appli la force du signal de votre drone autour de votre gate, pour compter les passages dans la gate et pas ceux d'à côté."
-        : "Calibration teaches the app how strong your quad's signal is around your gate, so it counts passes through the gate and not the ones beside it.");
-      out.push(fr ? "Faites-la à la première utilisation, ou quand vous changez de gate, d'antenne ou d'emplacement du récepteur."
-        : "Do it the first time, or when you change gate, antenna or receiver position.");
-      out.push(fr ? "Un drone émet souvent plus d'un côté : pour les quatre coins, tournez le côté qui émet le plus vers le centre de la gate. L'écran de calibration vous montre comment le trouver."
-        : "A quad often transmits more on one side: for the four corners, turn the side that transmits the most towards the centre of the gate. The calibration screen shows you how to find it.");
-      if (c.gateTh) {
-        out.push(fr ? "Votre gate est déjà calibrée" + (c.gateName ? ", « " + c.gateName + " »" : "") + ", avec une entrée à " + num(c.enter, l) + " décibels et une sortie à " + num(c.exit, l) + " décibels. Pas besoin de recommencer."
-          : "Your gate is already calibrated" + (c.gateName ? ", “" + c.gateName + "”" : "") + ", with entry at " + num(c.enter, l) + " decibels and exit at " + num(c.exit, l) + " decibels. No need to do it again.");
+      out.push(fr ? "La calibration se fait en volant. Vous faites cinq tours normaux, et l'appli apprend à reconnaître votre gate."
+        : "Calibration is done in flight. You fly five normal laps, and the app learns to recognise your gate.");
+      out.push(fr ? "Sur un petit circuit, un autre endroit peut passer tout près de la gate et donner presque le même signal. L'appli apprend aussi à l'ignorer, pour éviter les faux tours."
+        : "On a small track, another spot can run very close to the gate and give almost the same signal. The app also learns to ignore it, to avoid false laps.");
+      if (c.fly) {
+        out.push(fr ? (c.flyAll ? "Votre gate est déjà calibrée" + (c.gateName ? ", « " + c.gateName + " »" : "") + ". Pas besoin de recommencer." : "Un pilote au moins est déjà calibré. Calibrez les autres à leur tour, un seul drone allumé à la fois.")
+          : (c.flyAll ? "Your gate is already calibrated" + (c.gateName ? ", “" + c.gateName + "”" : "") + ". No need to do it again." : "At least one pilot is already calibrated. Calibrate the others in turn, one quad powered at a time."));
+      } else if (c.gateTh) {
+        out.push(fr ? "Pour l'instant, la détection utilise les seuils d'une ancienne calibration : refaites-la en vol, elle distingue mieux la gate." : "Right now, detection uses thresholds from an old calibration: do it again in flight, it tells the gate apart better.");
       } else if (c.sens === "auto") {
         out.push(fr ? "Pour l'instant, la sensibilité Auto ajuste les seuils toute seule en vol." : "Right now, Auto sensitivity adjusts the thresholds by itself in flight.");
       } else {
         out.push(fr ? "Pour l'instant, la détection utilise le préréglage de sensibilité " + c.sensLabel + "." : "Right now, detection uses the " + c.sensLabel + " sensitivity preset.");
       }
-      out.push(fr ? "Pour la lancer, touchez cette carte, récepteur connecté et drone allumé : l'appli vous guide position par position, à deux mètres de la gate puis dans les coins."
-        : "To start it, tap this card with the receiver connected and the quad powered: the app guides you position by position, two metres from the gate, then in the corners.");
-      out.push(fr ? "À la fin, elle propose une entrée et une sortie en décibels. Si une mesure ne colle pas, elle explique pourquoi et vous pouvez recommencer."
-        : "At the end it suggests an entry and an exit in decibels. If a reading doesn't fit, it explains why and you can start again.");
+      out.push(fr ? "Posez d'abord le récepteur à sa place définitive. Puis touchez cette carte, lancez l'enregistrement, volez vos cinq tours en comptant vos passages dans la gate, et posez-vous."
+        : "First put the receiver in its final place. Then tap this card, start the recording, fly your five laps while counting your passes through the gate, and land.");
+      out.push(fr ? "Donnez votre nombre de passages : l'appli montre ceux qu'elle a trouvés, vos temps au tour, et dit si la gate se détache bien. Sinon, elle conseille quoi changer."
+        : "Enter your number of passes: the app shows the ones it found, your lap times, and says whether the gate stands out well. If not, it suggests what to change.");
+      out.push(fr ? "Refaites-la si vous changez de circuit, de gate, d'antenne, ou si vous déplacez le récepteur." : "Do it again if you change track, gate or antenna, or if you move the receiver.");
       return out.join(" ");
     },
     mode: function (c, l) {
@@ -119,8 +120,10 @@
     },
     gate: function (c, l) {
       var fr = l !== "en";
-      return fr ? "Avec une gate calibrée, ce sont ses seuils qui détectent les passages : l'encadré affiche son entrée et sa sortie, et la sensibilité ne s'applique pas. Le bouton « Utiliser une sensibilité à la place » revient aux préréglages ; pour retrouver la gate, choisissez-la dans la carte Session."
-        : "With a calibrated gate, its thresholds detect the passes: the box shows its entry and exit, and sensitivity doesn't apply. The “Use a sensitivity instead” button goes back to the presets; to get the gate back, pick it in the Session card.";
+      if (c.gateTh && !c.fly) return fr ? "Pour l'instant, ce sont des seuils fixes qui détectent les passages (ancienne calibration, ou réglés à la main) : l'encadré affiche l'entrée et la sortie, et la sensibilité ne s'applique pas. Une calibration en vol distingue mieux la gate. Le bouton « Utiliser une sensibilité à la place » revient aux préréglages."
+        : "Right now, fixed thresholds detect the passes (an old calibration, or set by hand): the box shows the entry and exit, and sensitivity doesn't apply. An in-flight calibration tells the gate apart better. The “Use a sensitivity instead” button goes back to the presets.";
+      return fr ? "Avec une gate calibrée en vol, l'appli compare chaque passage à ce qu'elle a appris : la gate compte, les autres endroits du circuit sont ignorés, et la sensibilité ne s'applique pas. Le bouton « Utiliser une sensibilité à la place » revient aux préréglages ; pour retrouver la gate, choisissez-la dans la carte Session."
+        : "With a gate calibrated in flight, the app compares each pass with what it learned: the gate counts, the other spots on the track are ignored, and sensitivity doesn't apply. The “Use a sensitivity instead” button goes back to the presets; to get the gate back, pick it in the Session card.";
     },
     minlap: function (c, l) {
       var fr = l !== "en";
@@ -269,7 +272,7 @@
     format: { title: { fr: "Formats de course", en: "Race formats" }, text: T.format },
     laps: { title: { fr: "Tours et durée", en: "Laps and race time" }, text: T.laps },
     sens: { title: { fr: "Sensibilité", en: "Sensitivity" }, text: T.sens },
-    gate: { title: { fr: "Seuils de la gate", en: "Gate thresholds" }, text: T.gate },
+    gate: { title: { fr: "Gate calibrée", en: "Calibrated gate" }, text: T.gate },
     minlap: { title: { fr: "Tour minimum", en: "Minimum lap" }, text: T.minlap },
     history: { title: { fr: "Historique", en: "History" }, text: T.history },
   };

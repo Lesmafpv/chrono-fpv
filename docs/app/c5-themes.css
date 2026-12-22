@@ -250,6 +250,9 @@ html[data-theme=oled] { --bigk: 21; }
 html[data-theme=neon] { --bigk: 27; }
 html[data-theme=neon] body.c5x-big #scrRun .lanes.n1 .lane .stats b { font-size: min(10.5vw, 9vh); }
 html[data-theme=oled] body.c5x-big #scrRun .lanes.n1 .lane .stats b { font-size: min(7.6vw, 7vh); }
+/* Grand chrono : l'écart sortait de l'écran dès 10 s au tour (AN-29) */
+html[data-theme=soleil] body.c5x-big #scrRun .lanes.n1 .lane .stats b, html[data-theme=classique] body.c5x-big #scrRun .lanes.n1 .lane .stats b { font-size: min(7.4vw, 8vh, 46px); }
+html[data-theme=soleil] body.c5x-big #scrRun .lanes.n1 .lane .stats, html[data-theme=classique] body.c5x-big #scrRun .lanes.n1 .lane .stats { column-gap: 10px; }
 html[data-theme=oled] body.c5x-big #scrRun .lanes.n2 .lane .stats b { font-size: min(6vw, 5vh); }
 
 /* ---------- v3.12 : socle commun à tous les thèmes ----------
@@ -279,6 +282,13 @@ section.screen:not([hidden]), #c5xHistory:not([hidden]), #c5xPrefs:not([hidden])
   .c5x-cr i { display: none; }
 }
 /* sélecteurs à 4-5 choix : sur écran étroit, deux lignes au lieu de déborder */
+@media (max-width: 440px) { #segSens { grid-auto-flow: row !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } #segSens button, #progMetric button, #rxBy button { min-width: 0; overflow-wrap: break-word; }
+  #progMetric, #rxBy { grid-auto-flow: row !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+/* police du téléphone agrandie : les boutons passent à la ligne au lieu de sortir de l'écran (AN-34) */
+.runbar { flex-wrap: wrap; row-gap: 2px; }
+.lane .stats { flex-wrap: wrap; row-gap: 4px; }
+.c5x-sess .h { flex-wrap: wrap; row-gap: 6px; }
+#btnStop { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 400px) {
   #segSens { grid-auto-flow: row !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   #progMetric, #rxBy { grid-auto-flow: row !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
@@ -500,17 +510,6 @@ body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 
 .c5x-patchnotes hr { border: 0; border-top: 1px solid var(--line2); margin: 10px 0; }
 .c5x-patch .c5x-prog { margin: 0; }
 .c5x-patch .c5x-tbub h2 { color: var(--text); }
-/* 1.1.1 : calibration, « le bon côté du drone » */
-.c5x-yaw p { color: var(--soft); line-height: 1.45; }
-.c5x-yawrow { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr); gap: 10px; align-items: center; margin-top: 10px; }
-.c5x-yawsc, .c5x-yawgr { width: 100%; height: auto; display: block; }
-.c5x-yawgr { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; }
-.c5x-yawst { margin: 8px 0 0 !important; text-align: center; font-weight: 600; min-height: 1.4em; color: var(--muted) !important; }
-.c5x-yawst.ok { color: var(--ok) !important; }
-.c5x-yawlive { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14px; color: var(--soft); flex-wrap: wrap; }
-.c5x-yawlive button { min-height: 40px; padding: 0 12px; }
-.c5x-yawok { color: var(--ok); font-weight: 700; white-space: nowrap; }
-.c5x-yawhint { color: var(--muted); white-space: nowrap; }
 /* 1.0 RC : nom du pilote jamais coupé (« Lé / a ») quand l'état à droite est long (« En attente du premier passage »). */
 .lane .name { flex: none; white-space: nowrap; }
 .lane .lapno { min-width: 0; text-align: right; }
@@ -543,7 +542,7 @@ body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 
 .c5x-hpin { flex: 1; min-width: 120px; margin: 0; min-height: 44px; }
 .c5x-hpb { display: flex; gap: 8px; margin-left: auto; }
 .c5x-hpb button { min-height: 40px; margin: 0; }
-.c5x-ok { background: var(--accent-fill, var(--accent)); color: #0b0b0b; font-weight: 800; }
+.c5x-ok { background: var(--accent-fill, var(--accent)) !important; color: var(--accent-ink, #0b0b0b) !important; font-weight: 800; }   /* OLED : noir sur noir sans !important (AN-30) */
 .c5x-hped { flex: none; width: 44px; min-height: 44px; padding: 0 !important; margin: 0; display: grid; place-items: center; color: var(--muted); background: transparent !important; border: 0 !important; border-left: 1px solid var(--line2) !important; border-radius: 0 !important; box-shadow: none !important; }
 .c5x-hped:active, .c5x-hped:hover { color: var(--accent); }
 .c5x-hpick { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel2); }
@@ -578,3 +577,9 @@ body.c5x-nofw header #dot { background: var(--warn) !important; box-shadow: 0 0 
    ont la même présentation : police de « Mode de session », petite flèche devant, couleur d'accent (comme l'état « Lesma (R1) · 1 drone » des Réglages). */
 .c5x-httl, #c5xQuick.c5x-hcompact > h2, #c5xHomeDetect.c5x-hcompact > h2 { display: flex; align-items: center; gap: 7px; font-family: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; line-height: normal; color: var(--accent); }
 .c5x-httl svg, #c5xQuick.c5x-hcompact > h2 svg, #c5xHomeDetect.c5x-hcompact > h2 svg { color: var(--accent); flex: none; }
+
+/* Conseils FPVGate : case « 70 % du meilleur tour » et aide de l'assistant de calibration (texte seul). */
+#c5xMin70 { margin-top: 10px; }
+.c5x-caldet { margin: 6px 0 0; font-size: 13px; }
+.c5x-caldet > summary { cursor: pointer; color: var(--accent); }
+#c5xMinPct { width: auto; display: inline-block; min-height: 34px; padding: 2px 6px; margin: 0 2px; }

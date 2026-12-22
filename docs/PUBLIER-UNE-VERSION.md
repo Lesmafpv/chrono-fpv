@@ -11,7 +11,8 @@
    - Attache le fichier **`.apk`** (pas de ZIP).
    - Version bêta (`-beta…`) : coche **Set as a pre-release**. Version finale : ne coche pas.
    - *Publish release*.
-4. C'est tout : chaque appli la propose au plus tard le lendemain (ou tout de suite avec
+4. Version web : `python3 tools/version_web.py`, puis `python3 tests-ui/web.py`, et envoie `docs/app/`.
+5. C'est tout : chaque appli la propose au plus tard le lendemain (ou tout de suite avec
    *Réglages › À propos et support › Mises à jour › Vérifier maintenant*).
 
 Règles respectées par l'appli :

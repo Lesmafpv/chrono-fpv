@@ -54,7 +54,7 @@
     '.c5x-prog{position:relative;height:10px !important;border-radius:5px !important;overflow:visible !important}',
     '.c5x-prog i{border-radius:5px;background:var(--ok) !important;transition:background .2s}',
     '.c5x-prog.over i{background:var(--slow) !important}',
-    '.c5x-prog b{position:absolute;left:80%;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--gold);display:none}',
+    '.c5x-prog b{position:absolute;left:80%;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--gold,var(--warn));display:none}',
     '.c5x-prog.ref b{display:block}',
     // cartes de tours
     '.lane .recent{flex-wrap:nowrap !important;overflow-x:auto;gap:8px !important;padding-bottom:2px;scrollbar-width:none;min-height:0 !important}',
@@ -63,8 +63,8 @@
     '.c5x-lc span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}',
     '.c5x-lc b{font:700 18px/1.15 var(--mono);color:var(--text);font-variant-numeric:tabular-nums}',
     '.c5x-lc i{font:600 12px var(--mono);font-style:normal;color:var(--slow)}',
-    '.c5x-lc.best{background:color-mix(in srgb,var(--gold) 16%,var(--panel2));border-color:var(--gold)}',
-    '.c5x-lc.best b,.c5x-lc.best i{color:var(--gold)}',
+    '.c5x-lc.best{background:color-mix(in srgb,var(--gold,var(--warn)) 16%,var(--panel2));border-color:var(--gold,var(--warn))}',
+    '.c5x-lc.best b,.c5x-lc.best i{color:var(--gold,var(--warn))}',
     '.c5x-lc.slow{opacity:.45}',
     '.c5x-lc.new{animation:c5x-pop .45s ease-out}',
     '@keyframes c5x-pop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}',
@@ -82,7 +82,7 @@
     '@keyframes c5x-fx{from{opacity:.55}to{opacity:0}}',
     '#c5xBanner{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));z-index:61;transform:translate(-50%,-160%);pointer-events:none;' +
       'min-width:min(86vw,360px);padding:12px 18px;border-radius:16px;text-align:center;color:var(--gold-ink);' +
-      'background:linear-gradient(135deg,#fff1b0 0%,var(--gold) 45%,#d99a00 100%);box-shadow:0 12px 40px rgba(255,190,40,.45);transition:transform .35s cubic-bezier(.2,1.3,.4,1)}',
+      'background:linear-gradient(135deg,#fff1b0 0%,var(--gold,var(--warn)) 45%,#d99a00 100%);box-shadow:0 12px 40px rgba(255,190,40,.45);transition:transform .35s cubic-bezier(.2,1.3,.4,1)}',
     '#c5xBanner.on{transform:translate(-50%,0)}',
     '#c5xBanner .k{font:800 13px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase}',
     '#c5xBanner .t{font:800 40px/1.05 var(--mono);font-variant-numeric:tabular-nums;margin-top:4px}',
@@ -102,20 +102,28 @@
     '.c5x-pill .sig{display:inline-flex;align-items:flex-end;gap:2px;height:14px}',
     '.c5x-pill .sig i{display:block;width:4px;border-radius:1px;background:color-mix(in srgb,var(--muted) 35%,transparent)}',
     '.c5x-pill .sig i:nth-child(1){height:5px}.c5x-pill .sig i:nth-child(2){height:8px}.c5x-pill .sig i:nth-child(3){height:11px}.c5x-pill .sig i:nth-child(4){height:14px}',
-    '.c5x-pill .sig i.on{background:var(--ok)}.c5x-pill .sig.hot i.on{background:var(--gold)}',
+    '.c5x-pill .sig i.on{background:var(--ok)}.c5x-pill .sig.hot i.on{background:var(--gold,var(--warn))}',
+    '.c5x-pill .grp{display:inline-flex;align-items:center;gap:4px}',
+    '.c5x-pill .bq{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font:700 11px/1 var(--mono);letter-spacing:.06em;padding:3px 6px 3px 5px;border-radius:6px;background:var(--panel2);color:var(--soft)}',
+    '.c5x-pill .bq[hidden],.c5x-pill .sep2[hidden]{display:none}',
+    '.c5x-pill .sep2{width:1px;height:16px;background:var(--line2)}',
+    '.c5x-pill .bq i{display:block;width:8px;height:8px;border-radius:50%;flex:none;background:color-mix(in srgb,var(--muted) 45%,transparent)}',
+    '.c5x-pill .bq.q4 i{background:var(--ok);box-shadow:0 0 6px var(--ok)}.c5x-pill .bq.q3 i{background:#a3e635;box-shadow:0 0 6px #a3e635}',
+    '.c5x-pill .bq.q2 i{background:var(--gold,var(--warn));box-shadow:0 0 6px var(--gold,var(--warn))}.c5x-pill .bq.q1 i{background:#fb923c;box-shadow:0 0 6px #fb923c}',
+    '.c5x-pill .bq.q0 i{background:var(--bad);box-shadow:0 0 6px var(--bad)}',
     '.c5x-pill .ant{font:700 11px/1 var(--mono);letter-spacing:.06em;padding:3px 6px;border-radius:6px;background:var(--panel2);color:var(--soft)}',
     '.c5x-pill .ant.ext{color:var(--accent-ink,#000);background:var(--accent)}',
     '.c5x-pill .sep{width:1px;height:14px;background:var(--line2)}',
     '@media (max-width:420px){.c5x-pill.live #connText{display:none}}',
     // résumé de fin de session
     '.c5x-res{display:grid;gap:12px;padding:14px 0;border-top:1px solid var(--line)}.c5x-res:first-of-type{border-top:0;padding-top:4px}',
-    '.c5x-res-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.c5x-res-h b{font-size:20px}.c5x-res-h .place{font:800 22px var(--mono);color:var(--gold)}',
+    '.c5x-res-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.c5x-res-h b{font-size:20px}.c5x-res-h .place{font:800 22px var(--mono);color:var(--gold,var(--warn))}',
     '.c5x-rt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
     '.c5x-rt div{background:var(--panel2);border-radius:12px;padding:10px 12px;border:1px solid var(--line)}',
     '.c5x-rt span{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}',
     '.c5x-rt b{display:block;font:700 28px/1.15 var(--mono);color:var(--text);font-variant-numeric:tabular-nums}',
     '.c5x-rt b small{font-size:14px;color:var(--muted);margin-left:3px}',
-    '.c5x-rt .gold{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--panel2))}.c5x-rt .gold b{color:var(--gold)}',
+    '.c5x-rt .gold{border-color:var(--gold,var(--warn));background:color-mix(in srgb,var(--gold,var(--warn)) 12%,var(--panel2))}.c5x-rt .gold b{color:var(--gold,var(--warn))}',
     '.c5x-rchart svg{display:block;width:100%;height:auto}',
     '.c5x-rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}',
     '.c5x-rgrid .c5x-lc{min-width:0}',
@@ -139,6 +147,14 @@
     '  body.c5x-running #scrRun .lanes:not(.n1) .lane .stats b{font-size:min(3vw,7vh) !important}',
     '  body.c5x-running #scrRun .lane .stats .c5x-delta{display:none}',
     '  body.c5x-running #scrRun .c5x-prog{grid-column:1/-1;grid-row:3;margin:6px 0 2px !important}',
+    // 3 et 4 pilotes : deux rangées de cases, tout est réduit pour que rien ne se recouvre (AN-28)
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane{padding:6px 12px;column-gap:12px}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane .name,body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane .lapno{font-size:min(16px,5vh) !important;line-height:1.15}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane .clock{font-size:min(calc(var(--pitk,19) * .38vw),15vh) !important}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .c5x-live{display:none !important}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane .stats{gap:1px !important;font-size:min(1.6vw,3.6vh) !important;align-items:flex-end;white-space:nowrap}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane .stats b{display:inline !important;font-size:min(2.6vw,5.6vh) !important}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .c5x-prog{margin:3px 0 0 !important}',
     '  body.c5x-running #scrRun .recent,body.c5x-running #scrRun .c5x-bars,body.c5x-running #scrRun .c5x-spark{display:none !important}',
     '  body.c5x-running #btnStop{min-height:44px;padding:6px 12px;font-size:14px}',
     '}',
@@ -215,7 +231,8 @@
   }
 
   // ---- cartes de tours et mini graphique ------------------------------------------------------
-  function lapCard(t, k, s, isNew) {
+  function lapCard(t, k, s, isNew, start) {
+    if (start) return '<div class="c5x-lc' + (isNew ? " new" : "") + '"><span>' + L("Tour ", "Lap ") + (k + 1) + "</span><b>" + fmt(t) + "</b><i style=\"color:var(--muted)\">" + L("départ", "start") + "</i></div>";   // du GO à la gate : hors record
     var cls = "c5x-lc" + (t === s.best ? " best" : t === s.worst && s.n >= 3 ? " slow" : "") + (isNew ? " new" : "");
     var d = t === s.best ? "★ " + L("record", "best") : sgn(r2(t) - r2(s.best));
     return '<div class="' + cls + '"><span>' + L("Tour ", "Lap ") + (k + 1) + "</span><b>" + fmt(t) + "</b><i>" + d + "</i></div>";
@@ -235,18 +252,18 @@
       default: return L("Entraînement", "Practice");
     }
   }
-  function laps(lane, list, mode) {
+  function laps(lane, list, mode, goLap) {
     if (!lane) return;
     if (mode === "consec3") {   // l'écart est remplacé par les 3 meilleurs tours consécutifs
       var cs = lane.el.querySelector(".c5x-delta"), c3 = consec(list);
       if (cs) { cs.firstChild.textContent = L("3 consécutifs ", "3 in a row "); cs.querySelector("b").textContent = c3 === null ? "–" : fmt(c3); cs.querySelector("b").className = ""; }
     }
-    var s = stats(list); s.n = list.length;
+    var rec = goLap ? list.slice(1) : list, s = stats(rec); s.n = rec.length;
     var html = "";
-    for (var k = list.length - 1; k >= Math.max(0, list.length - 12); k--) html += lapCard(list[k], k, s, k === list.length - 1);
+    for (var k = list.length - 1; k >= Math.max(0, list.length - 12); k--) html += lapCard(list[k], k, s, k === list.length - 1, goLap && k === 0);
     lane.recent.innerHTML = html;
     lane.recent.scrollLeft = 0;
-    if (lane.bars) lane.bars.innerHTML = list.length >= 2 ? barsSvg(list.slice(-24), s, 46) : "";
+    if (lane.bars) lane.bars.innerHTML = rec.length >= 2 ? barsSvg(rec.slice(-24), s, 46) : "";
   }
   function barsSvg(list, s, H, opts) {
     opts = opts || {};
@@ -256,7 +273,7 @@
     var ya = H - (s.avg - lo) / span * (H - 4);
     list.forEach(function (t, k) {
       var h = Math.max(3, (t - lo) / span * (H - 4));
-      var fill = t === s.best ? "var(--gold)" : "var(--accent)";
+      var fill = t === s.best ? "var(--gold,var(--warn))" : "var(--accent)";
       var op = t === s.best ? 1 : t === s.worst && n >= 3 ? 0.35 : 0.7;
       out += '<rect x="' + (k * (bw + gap)).toFixed(1) + '" y="' + (H - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2" fill="' + fill + '" opacity="' + op + '"/>';
     });
@@ -275,7 +292,7 @@
     (marks[o.i] = marks[o.i] || []).push(performance.now());
     if (marks[o.i].length > 20) marks[o.i].shift();
     var gold = o.newBest;
-    var col = gold ? "var(--gold)" : o.color || "var(--accent)";
+    var col = gold ? "var(--gold,var(--warn))" : o.color || "var(--accent)";
     var el = fx();
     el.style.background = "radial-gradient(circle at 50% 40%, color-mix(in srgb," + col + " 70%,transparent) 0%, color-mix(in srgb," + col + " 35%,transparent) 60%, transparent 100%)";
     el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
@@ -319,6 +336,8 @@
     txt.textContent = "";
     await wait(400 + Math.random() * 1600);   // délai aléatoire avant l'extinction
     if (!alive()) return stop();
+    if (o.hold && !(await o.hold())) return stop();   // aucune mesure du récepteur : pas de GO (AN-13)
+    if (!alive()) return stop();
     el.forEach(function (p) { p.classList.remove("on"); });
     o.go();
     box.classList.add("go");
@@ -326,7 +345,7 @@
     txt.textContent = "GO";
     o.beep(1320, 500, 0.25);
     vibrate([180]);
-    o.say("Go");
+    o.say("Go", { now: true });
     setTimeout(function () { if (me === lightsSeq) { box.hidden = true; box.className = ""; delete box.dataset.osd; } }, 800);
     return true;
   }
@@ -339,17 +358,17 @@
     var html = "<h2>" + (race ? L("Résultats de la course", "Race results") : L("Résumé de la session", "Session summary")) + "</h2>" +
       '<p class="muted" style="margin:-4px 0 4px">' + esc(modeName(data)) + "</p>";
     data.pilots.forEach(function (p, place) {
-      var s = stats(p.laps); s.n = p.laps.length;
+      var rec = p.goLap ? p.laps.slice(1) : p.laps, s = stats(rec); s.n = rec.length;   // tour du départ hors record et moyennes
       html += '<div class="c5x-res"><div class="c5x-res-h">' + (race ? '<span class="place">' + (place + 1) + ".</span>" : "") +
         '<b style="color:' + p.color + '">' + esc(p.name) + '</b><span class="muted">' + esc(p.ch) + (p.droneName ? " · " + esc(p.droneName) : "") +
         " · " + p.laps.length + " " + L(p.laps.length > 1 ? "tours" : "tour", p.laps.length === 1 ? "lap" : "laps") + "</span></div>";
       if (!p.laps.length) { html += '<p class="muted">' + L("Aucun tour.", "No laps.") + "</p></div>"; return; }
-      var c3 = consec(p.laps);
+      var c3 = consec(rec);
       var tile = function (cls, k, v) { return "<div" + (cls ? ' class="' + cls + '"' : "") + "><span>" + k + "</span><b>" + v + "</b></div>"; };
-      var tBest = tile(data.mode === "consec3" || data.mode === "timed" ? "" : "gold", "★ " + L("Meilleur tour", "Best lap"), fmt(s.best) + "<small>s</small>");
+      var tBest = tile(data.mode === "consec3" || data.mode === "timed" ? "" : "gold", "★ " + L("Meilleur tour", "Best lap"), s.best === null ? "–" : fmt(s.best) + "<small>s</small>");
       var tC3 = tile(data.mode === "consec3" ? "gold" : "", L("3 consécutifs", "3 in a row"), c3 === null ? "–" : fmt(c3) + "<small>s</small>");
       var tLaps = tile(data.mode === "timed" ? "gold" : "", L("Tours", "Laps"), String(p.laps.length));
-      var tAvg = tile("", L("Moyenne", "Average"), fmt(s.avg) + "<small>s</small>");
+      var tAvg = tile("", L("Moyenne", "Average"), s.avg === null ? "–" : fmt(s.avg) + "<small>s</small>");
       var tReg = tile("", L("Régularité", "Consistency"), s.sd == null ? "–" : "±" + s.sd.toFixed(2) + "<small>s</small>");
       var tTot = tile("", L("Temps total", "Total time"), p.total != null ? fmt(p.total) + "<small>s</small>" : "–");
       var tiles = data.mode === "consec3" ? [tC3, tBest, tAvg, tLaps]
@@ -357,8 +376,8 @@
         : data.mode === "race" ? [tBest, tTot, tAvg, tReg]
         : [tBest, tAvg, tReg, p.laps.length >= 3 ? tC3 : tLaps];
       html += '<div class="c5x-rt">' + tiles.join("") + "</div>";
-      if (p.laps.length >= 2) html += '<div class="c5x-rchart">' + barsSvg(p.laps.slice(-40), s, 90) + "</div>";
-      html += '<div class="c5x-rgrid">' + p.laps.map(function (t, k) { return lapCard(t, k, s, false); }).join("") + "</div></div>";
+      if (rec.length >= 2) html += '<div class="c5x-rchart">' + barsSvg(rec.slice(-40), s, 90) + "</div>";
+      html += '<div class="c5x-rgrid">' + p.laps.map(function (t, k) { return lapCard(t, k, s, false, p.goLap && k === 0); }).join("") + "</div></div>";
     });
     var any = data.pilots.some(function (p) { return p.laps.length; });
     if (any) html += '<button class="c5x-share" id="c5xShare"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>' + L("Partager le résumé en image", "Share the summary as an image") + "</button>";
@@ -395,7 +414,7 @@
     g.fillText(when.charAt(0).toUpperCase() + when.slice(1) + "  ·  " + mode, 64, 176);
     var y0 = 230;
     ps.forEach(function (p, idx) {
-      var s = stats(p.laps), y = y0 + idx * rowH, compact = ps.length > 1;
+      var rec = p.goLap ? p.laps.slice(1) : p.laps, s = stats(rec), y = y0 + idx * rowH, compact = ps.length > 1;
       g.fillStyle = C.panel; rr(48, y, W - 96, rowH - 30, 28); g.fill();
       g.strokeStyle = C.line; g.lineWidth = 2; g.stroke();
       g.fillStyle = p.color; g.fillRect(48, y + 28, 8, 64);
@@ -406,7 +425,7 @@
       g.fillText(p.ch + (p.droneName ? " · " + p.droneName : "") + " · " + p.laps.length + " " + L(p.laps.length > 1 ? "tours" : "tour", p.laps.length === 1 ? "lap" : "laps"), 84, y + 120);
       // meilleur tour, en grand
       // valeur principale selon le mode : meilleur tour, 3 consécutifs ou nombre de tours
-      var c3 = consec(p.laps);
+      var c3 = consec(rec);
       var head2 = data.mode === "consec3" ? [L("3 CONSÉCUTIFS", "3 IN A ROW"), c3 === null ? "–" : fmt(c3)]
         : data.mode === "timed" ? [L("TOURS", "LAPS"), String(p.laps.length)] : [L("MEILLEUR TOUR", "BEST LAP"), fmt(s.best)];
       g.fillStyle = C.gold; font("700", 28, B); g.fillText("★ " + head2[0], 84, y + (compact ? 178 : 200));
@@ -427,7 +446,7 @@
       var bx = 84, bw = W - 168, by = y + rowH - (compact ? 74 : 200), bh = compact ? 30 : 150;
       if (!compact || ps.length <= 2) {
         if (compact) { by = y + rowH - 80; bh = 34; }
-        var list = p.laps.slice(-40), n = list.length, gap = n > 20 ? 4 : 8, w = Math.min(64, (bw - gap * (n - 1)) / n);
+        var list = rec.slice(-40), n = list.length, gap = n > 20 ? 4 : 8, w = Math.min(64, (bw - gap * (n - 1)) / n);
         var lo = s.best * 0.9, span = Math.max(0.01, s.worst - lo);
         list.forEach(function (t, k) {
           var h = Math.max(4, (t - lo) / span * bh);
@@ -454,8 +473,12 @@
     p.className = "c5x-pill"; p.id = "c5xPill";
     dot.parentNode.insertBefore(p, dot);
     p.appendChild(dot); p.appendChild(txt);
-    p.insertAdjacentHTML("beforeend", '<span class="sep" hidden></span><span class="sig" hidden aria-label="Signal"><i></i><i></i><i></i><i></i></span><span class="ant" hidden></span>');
-    var sig = p.querySelector(".sig"), ant = p.querySelector(".ant"), sep = p.querySelector(".sep");
+    p.insertAdjacentHTML("beforeend", '<span class="sep" hidden></span><span class="grp"><span class="sig" hidden aria-label="Signal"><i></i><i></i><i></i><i></i></span><span class="ant" hidden></span></span><span class="sep2" hidden></span><span class="bq" hidden role="button" tabindex="0"><i></i>BT</span>');
+    var sig = p.querySelector(".sig"), ant = p.querySelector(".ant"), sep = p.querySelector(".sep"), bq = p.querySelector(".bq"), sep2 = p.querySelector(".sep2");
+    // Voyant de la liaison Bluetooth (Bluetooth seulement) : vert excellente, vert clair bonne, jaune moyenne, orange faible, rouge mauvaise.
+    var bqGo = function () { if (window.C5X && C5X.linkToast) C5X.linkToast(); };
+    bq.addEventListener("click", bqGo);
+    bq.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); bqGo(); } });
     // Niveau de réception et antenne : une zone cliquable qui mène directement au choix de l'antenne.
     var goAnt = function () { if (p.classList.contains("live") && window.C5X && C5X.goAntenna) C5X.goAntenna(); };
     [sig, ant].forEach(function (el) {
@@ -463,7 +486,7 @@
       el.addEventListener("click", goAnt);
       el.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goAnt(); } });
     });
-    sig.setAttribute("aria-label", "Signal · antenne");
+    sig.setAttribute("aria-label", L("Signal · antenne", "Signal · antenna"));
     setInterval(function () {
       var h = window.C5X && C5X.hooksRef ? C5X.hooksRef() : {};
       var con = !!(h.c5Connected && h.c5Connected());
@@ -477,6 +500,9 @@
         });
       }
       sig.hidden = sep.hidden = !con;
+      var q = con && window.C5X && C5X.linkQuality ? C5X.linkQuality() : null;
+      bq.hidden = sep2.hidden = !q;
+      if (q) { bq.className = "bq " + (q.lvl === null ? "" : "q" + q.lvl); bq.title = q.text; bq.setAttribute("aria-label", q.text); }
       sig.classList.toggle("hot", hot);
       [].forEach.call(sig.children, function (b, k) { b.classList.toggle("on", k < lv); });
       var a = con && window.C5X && C5X.antState ? C5X.antState() : null;

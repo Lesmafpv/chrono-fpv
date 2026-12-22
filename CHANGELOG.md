@@ -12,6 +12,12 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ---
 
+## Version web 1.0 — `docs/app/` — 22/12/2026
+- Refaite à partir de la page de l'appli 1.0 par un nouvel outil, `tools/version_web.py` (copie de `app/src/main/assets`, différences web écrites dans l'outil, cache hors ligne numéroté tout seul ; `--verifier` dit si elle est à jour). L'APK et ses sources ne changent pas.
+- **Nouveau dans la version web** : toute la 1.0 (calibration en vol, Coach en 4 onglets, historique par piste, thème « Personnalisé », corrections). Sauvegarde, restauration, export CSV de l'historique, « Envoyer le signal du vol » et STL des boîtiers y fonctionnent : ces boutons étaient sans effet. Copies de sécurité gardées dans le navigateur (3 dernières), ou téléchargées si le stockage est plein.
+- **Réservé à l'appli Android, grisé et expliqué au toucher** : Bluetooth, mise à jour des firmwares, diagnostic USB, commandes vocales, volume de la musique des autres applis.
+- **Testé (automatisé, Chromium)** : `tests-ui/web.py` (récepteur simulé vu comme un port WebUSB : course, calibration en vol, séance, sauvegarde et restauration, hors ligne, anglais) et passage de l'ancienne version web à la nouvelle avec ses données. **Non testé** : vrai récepteur et vrai téléphone.
+
 ## 1.0 — première version officielle, 22/12/2026 (versionName `1.0`, versionCode 44)
 
 - **Code de l'appli identique à la 1.0 RC1** (version de test `interface29`) : seuls le numéro de version et la notice du firmware C5 changent. Détection, chronométrage, protocoles, clé API, clé de signature et identifiant d'application inchangés.

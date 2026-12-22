@@ -57,7 +57,7 @@ Les vues 3D et les schémas de câblage sont sur le [site](https://lesmafpv.gith
 36:31:5D:00:9F:28:94:97:90:71:7B:10:2D:C5:91:9B:06:F1:29:A4:A6:5C:05:4C:79:5F:13:ED:8D:EE:FF:A2
 ```
 
-**Sans installer** : une [version web](https://lesmafpv.github.io/chrono-fpv/app/timer.html) fonctionne dans Google Chrome ou Microsoft Edge, en USB. Elle n'a ni le Bluetooth, ni la mise à jour du récepteur, ni les commandes vocales, ni le chrono écran éteint, et recevra les nouveautés de la 1.0 plus tard.
+**Sans installer** : une [version web](https://lesmafpv.github.io/chrono-fpv/app/timer.html) fonctionne dans Google Chrome ou Microsoft Edge, en USB. Elle n'a ni le Bluetooth, ni la mise à jour du récepteur, ni les commandes vocales, ni le chrono écran éteint. Elle est en version 1.0 et peut échanger ses données avec l'appli par une sauvegarde.
 
 Un problème ou une idée ? Ouvre une [issue](../../issues) en décrivant ce que tu faisais, ton téléphone et ta carte.
 
@@ -78,7 +78,7 @@ La XIAO ESP32-S3 relie le récepteur C5 au téléphone en Bluetooth Low Energy e
 | `sources/` | Sources des firmwares modifiés : pont XIAO ESP32-S3 et patch du récepteur C5 |
 | `docs/` | Site (GitHub Pages) et version web |
 | `tests-ui/` | Tests d'interface avec récepteur simulé, voir `tests-ui/LISEZMOI.md` |
-| `tools/` | Outils du site : page anglaise, modèles 3D, mise à jour à chaque version |
+| `tools/` | Outils du site : version web, page anglaise, modèles 3D, mise à jour à chaque version |
 
 Compiler : Android Studio, ou le Gradle Wrapper fourni, avec JDK 17 ou plus et le SDK Android 34.
 
@@ -157,7 +157,7 @@ A small receiver at the gate, an app on your phone: every lap is counted, called
 36:31:5D:00:9F:28:94:97:90:71:7B:10:2D:C5:91:9B:06:F1:29:A4:A6:5C:05:4C:79:5F:13:ED:8D:EE:FF:A2
 ```
 
-**Without installing**: a [web version](https://lesmafpv.github.io/chrono-fpv/app/timer.html?lang=en) runs in Google Chrome or Microsoft Edge, over USB. It has no Bluetooth, receiver updates, voice commands or timing with the screen off, and will get the 1.0 features later.
+**Without installing**: a [web version](https://lesmafpv.github.io/chrono-fpv/app/timer.html?lang=en) runs in Google Chrome or Microsoft Edge, over USB. It has no Bluetooth, receiver updates, voice commands or timing with the screen off. It is on version 1.0 and can exchange data with the app through a backup.
 
 A problem or an idea? Open an [issue](../../issues) describing what you were doing, your phone and your board.
 

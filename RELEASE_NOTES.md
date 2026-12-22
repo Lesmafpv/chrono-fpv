@@ -50,7 +50,7 @@ Première version officielle. Changements depuis la 1.0 bêta 4. Le détail tech
 **À savoir**
 - Tes pilotes, ton historique, tes réglages et tes gates sont conservés.
 - Boîtier 2 cartes : le nouveau firmware du pont XIAO (v9) s'installe une première fois par USB.
-- La version web recevra ces nouveautés un peu plus tard.
+- La version web est aussi passée en 1.0 (22/12/2026).
 
 ---
 

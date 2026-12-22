@@ -32,7 +32,7 @@
 <link rel="apple-touch-icon" href="assets/img/icone-180.png">
 <link rel="preload" href="assets/fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/site.css?v=20261222b">
+<link rel="stylesheet" href="assets/css/site.css?v=20261222c">
 <script>
 (function (d) {
   var q = new URLSearchParams(location.search).get("lang"), g = null;
@@ -44,9 +44,9 @@
   var e = d.documentElement; e.classList.add("js"); e.dataset.l = "fr";
 })(document);
 </script>
-<script defer src="assets/js/site.js?v=20261222b"></script>
-<script defer src="assets/js/versions.js?v=20261222b"></script>
-<script defer src="assets/js/vol.js?v=20261222b"></script>
+<script defer src="assets/js/site.js?v=20261222c"></script>
+<script defer src="assets/js/versions.js?v=20261222c"></script>
+<script defer src="assets/js/vol.js?v=20261222c"></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Chrono FPV","operatingSystem":"Android 8.0+","applicationCategory":"SportsApplication","softwareVersion":"1.0","inLanguage":["fr","en"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"LesmaFPV","url":"https://github.com/Lesmafpv"},"license":"https://creativecommons.org/licenses/by-nc-sa/4.0/","url":"https://lesmafpv.github.io/chrono-fpv/","image":"https://lesmafpv.github.io/chrono-fpv/assets/img/partage.jpg","downloadUrl":"https://github.com/Lesmafpv/chrono-fpv/releases"}
 </script>
@@ -537,7 +537,7 @@
       <h2 data-i="t237">Nouveautés</h2>
     </div>
 
-    <p class="avenir" data-i="t891"><b>À venir :</b> le STL du boîtier autonome, et la version web avec les nouveautés de la 1.0. Une idée ? <a href="https://github.com/Lesmafpv/chrono-fpv/issues">Propose-la sur GitHub</a>.</p>
+    <p class="avenir" data-i="t891"><b>À venir :</b> le STL du boîtier autonome. Une idée ? <a href="https://github.com/Lesmafpv/chrono-fpv/issues">Propose-la sur GitHub</a>.</p>
     <div class="log" id="versions">
       <details class="rel" data-tag="v1.0" id="evolution" open>
         <summary><h3 data-i="t690">Version 1.0</h3><time data-publie data-i="t691">décembre 2026</time><span class="chip red" data-cur data-i="t255">Version disponible</span></summary>
@@ -585,7 +585,7 @@
               <li data-i="t633">Version anglaise complétée.</li>
             </ul></div>
         </div>
-        <p class="rel-l" data-i="t692"><b>À savoir.</b> Tes pilotes, ton historique, tes réglages et tes gates sont conservés. Boîtier 2 cartes : le nouveau firmware du pont XIAO (v9) s’installe une première fois par USB. La version web recevra ces nouveautés un peu plus tard.</p>
+        <p class="rel-l" data-i="t692"><b>À savoir.</b> Tes pilotes, ton historique, tes réglages et tes gates sont conservés. Boîtier 2 cartes : le nouveau firmware du pont XIAO (v9) s’installe une première fois par USB. La version web est aussi passée en 1.0.</p>
       </details>
       <details class="rel anc"><summary><h3 data-i="t890">Versions précédentes</h3></summary>
       <details class="rel" data-tag="v1.0-beta3">
@@ -715,7 +715,7 @@
           <li data-i="t352">Accepte l’installation depuis cette source quand Android le demande.</li>
           <li data-i="t353">Branche le récepteur et ouvre Chrono FPV. Les mises à jour suivantes te seront proposées dans l’appli.</li>
         </ol>
-        <details class="sha" id="version-web"><summary data-i="t903">Version web : sans installer, avec des limites</summary><p data-i="t904">Chrono FPV s’ouvre aussi directement dans Google Chrome ou Microsoft Edge (pas Firefox ni Safari, qui ne gèrent pas la connexion USB du récepteur), sans télécharger l’APK. C’est pratique pour essayer, mais l’appli Android reste recommandée pour profiter de toutes les fonctions. Elle recevra les nouveautés de la 1.0 un peu plus tard. Ce que la version web ne fait pas :</p><ul style="list-style:disc;padding-left:1.2em;margin:8px 0;display:grid;gap:6px"><li data-i="t905"><b>Pas de Bluetooth</b> : le récepteur se branche en USB uniquement (Google Chrome ou Microsoft Edge, câble OTG).</li><li data-i="t906">Pas de mise à jour des firmwares du récepteur.</li><li data-i="t907">Pas de commandes vocales hors ligne.</li><li data-i="t908">Pas de fonctionnement garanti en arrière-plan : garde l’écran allumé et reste sur la page pendant une session.</li><li data-i="t909">Tes données restent dans le navigateur : elles ne sont pas partagées avec l’appli Android (utilise la sauvegarde pour les transférer).</li></ul><p><a class="lien" href="app/timer.html" data-i="t901">Essayer la version web</a></p></details>
+        <details class="sha" id="version-web"><summary data-i="t903">Version web : sans installer, avec des limites</summary><p data-i="t904">Chrono FPV s’ouvre aussi directement dans Google Chrome ou Microsoft Edge (pas Firefox ni Safari, qui ne gèrent pas la connexion USB du récepteur), sans télécharger l’APK. C’est pratique pour essayer, mais l’appli Android reste recommandée pour profiter de toutes les fonctions. Elle est en version 1.0, avec la calibration en vol, le coach et les sauvegardes. Ce que la version web ne fait pas :</p><ul style="list-style:disc;padding-left:1.2em;margin:8px 0;display:grid;gap:6px"><li data-i="t905"><b>Pas de Bluetooth</b> : le récepteur se branche en USB uniquement (Google Chrome ou Microsoft Edge, câble OTG).</li><li data-i="t906">Pas de mise à jour des firmwares du récepteur.</li><li data-i="t907">Pas de commandes vocales hors ligne.</li><li data-i="t908">Pas de fonctionnement garanti en arrière-plan : garde l’écran allumé et reste sur la page pendant une session.</li><li data-i="t909">Tes données restent dans le navigateur : elles ne sont pas partagées avec l’appli Android (utilise la sauvegarde pour les transférer).</li></ul><p><a class="lien" href="app/timer.html" data-i="t901">Essayer la version web</a></p></details>
         <details class="sha"><summary data-i="t354">Vérifier l’APK</summary><p data-i="t355">Empreinte SHA-256 du certificat de signature :</p><code>36:31:5D:00:9F:28:94:97:90:71:7B:10:2D:C5:91:9B:06:F1:29:A4:A6:5C:05:4C:79:5F:13:ED:8D:EE:FF:A2</code></details>
       </div>
       <aside class="qr">

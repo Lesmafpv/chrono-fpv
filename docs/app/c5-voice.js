@@ -99,7 +99,7 @@
     if (st.testing) { renderSettings(); }
     var cmd = parse(text), h = hooks();
     if (!cmd) return;
-    if (st.testing && !running() && !waiting()) { st.msg = L("Commande reconnue : ", "Command recognised: ") + "« " + text.replace(/^\[unk\]\s*/, "") + " »"; renderSettings(); return; }
+    if (st.testing && !running() && !waiting()) { st.msg = L("Commande reconnue : ", "Command recognised: ") + L("« ", "“") + text.replace(/^\[unk\]\s*/, "") + L(" »", "”"); renderSettings(); return; }
     var state = { running: running(), paused: !!(h.c5Paused && h.c5Paused()), raced: !!(h.c5Raced && h.c5Raced()), stopArmedAt: st.stopArmedAt, waiting: waiting() };
     var d = decide(cmd, state, Date.now());
     if (root.C5Diag) try { C5Diag.log("Commande vocale : « " + text + " » -> " + d.act); } catch (e) {}
@@ -128,6 +128,7 @@
     var h = hooks(), paused = !!(h.c5Paused && h.c5Paused());
     var html = "";
     if (paused) html += '<div class="c5v-pause"><b>' + L("PAUSE", "PAUSED") + "</b><span>" + L("Dites « Chrono go » ou touchez :", "Say “Chrono go” or tap:") + '</span><button class="primary" id="c5vGo">' + L("Reprendre", "Resume") + "</button></div>";
+    if (cfg.enabled && st.micBusy) html += '<div class="c5v-mic">' + MIC + "<span>" + L("Micro indisponible (utilisé par une autre appli ?) : commandes vocales en attente, nouvel essai automatique", "Microphone unavailable (used by another app?): voice commands on hold, retrying automatically") + "</span></div>";
     if (cfg.enabled && st.listening) html += '<div class="c5v-mic">' + MIC + "<span>" + L("Écoute : « Chrono pause » · « Chrono stop » (deux fois)", "Listening: “Chrono pause” · “Chrono stop” (twice)") + "</span></div>";
     if (b.innerHTML !== html) {
       b.innerHTML = html;
@@ -172,7 +173,7 @@
   var MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 
   // ---- réglages (Réglages › Affichage et voix › Commandes vocales) ----------------------------------
-  function mb(n) { return Math.round(n / 1e6) + " Mo"; }
+  function mb(n) { return Math.round(n / 1e6) + L(" Mo", " MB"); }
   function settingsHtml() {
     refresh();
     var model = st.downloading ? L("Téléchargement… ", "Downloading… ") + st.progress + " %" : st.installed ? L("installé", "installed") : L("à télécharger (", "to download (") + mb(st.bytes) + L(", une seule fois)", ", once)");
@@ -256,7 +257,7 @@
         st.lang = e.lang || st.lang; refresh();
         if (cfg.enabled && !st.installed) ensureReady();
         renderSettings(); return;
-      case "listening": st.listening = !!e.ok; renderRun(); if ($("c5vSec")) renderSettings(); return;
+      case "listening": st.listening = !!e.ok; st.micBusy = !e.ok && e.m === "busy"; renderRun(); if ($("c5vSec")) renderSettings(); return;
       case "error": st.msg = L("Erreur de l'écoute : ", "Listening error: ") + (e.m || ""); renderSettings(); return;
     }
   }

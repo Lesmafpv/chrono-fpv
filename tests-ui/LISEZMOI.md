@@ -13,3 +13,5 @@ du projet dans le dossier parent (ou dans `CHRONO_ROOT`). Autre port que 8766 : 
 Lancer depuis `tests-ui/` (les captures sont écrites dans le dossier courant) :
 
     cd tests-ui && python3 t72.py
+
+Version web (`docs/app/`), sans pont Android et avec son propre serveur : `python3 tests-ui/web.py`.
