@@ -96,7 +96,7 @@
       var p = c.appendChild(el("p", "rel-l")), l = p.appendChild(el("a", "", en ? "Full notes on GitHub" : "Notes complètes sur GitHub"));
       l.href = DL + "tag/" + encodeURIComponent(r.tag);
       var place = [].filter.call(log.querySelectorAll("[data-tag]"), function (e) { return comparer(r.tag, e.dataset.tag) > 0; })[0];
-      log.insertBefore(c, place || null);
+      if (place) place.parentNode.insertBefore(c, place); else log.appendChild(c);
     });
     log.querySelectorAll("time[data-publie]").forEach(function (e) {   // date exacte de la release
       var r = tri.filter(function (x) { return x.tag === e.closest("[data-tag]").dataset.tag; })[0]; if (!r || !r.date) return;

@@ -17,7 +17,7 @@
   function finir() { document.documentElement.classList.remove("attend"); }
   function langue(l) {
     if (l === "en" && !window.CF_EN) {
-      var sc = document.createElement("script"); sc.src = (document.documentElement.dataset.base || "") + "assets/js/en.js?v=20261222a";
+      var sc = document.createElement("script"); sc.src = (document.documentElement.dataset.base || "") + "assets/js/en.js?v=20261222b";
       sc.onload = function () { if (window.CF_EN) langue("en"); else finir(); }; sc.onerror = finir;
       document.head.appendChild(sc); return;
     }
@@ -46,28 +46,6 @@
       });
     });
   }
-  /* ---- vidéo de présentation : chargée seulement à l'ouverture, jamais lancée toute seule ---- */
-  (function () {
-    var d = $("pv"), v = $("pv-v"), o = $("pv-open"), x = $("pv-x"), viaHist = false;
-    if (!d || !v || !o || typeof d.showModal !== "function") { if (o) o.hidden = true; return; }
-    function fermer(depuisHist) {
-      if (!d.open) return;
-      try { v.pause(); } catch (e) {}
-      d.close(); document.body.style.overflow = "";
-      if (viaHist && !depuisHist) { viaHist = false; history.back(); } else viaHist = false;
-      o.focus();
-    }
-    o.addEventListener("click", function () {
-      if (!v.getAttribute("src")) { v.src = v.dataset.src; v.preload = "metadata"; }
-      document.body.style.overflow = "hidden"; d.showModal();
-      try { history.pushState({ pv: 1 }, ""); viaHist = true; } catch (e) {}
-    });
-    x.addEventListener("click", function () { fermer(false); });
-    d.addEventListener("cancel", function (e) { e.preventDefault(); fermer(false); });
-    d.addEventListener("click", function (e) { if (e.target === d || e.target.classList.contains("pv-in")) fermer(false); });
-    addEventListener("popstate", function () { if (d.open) fermer(true); });
-  })();
-
   window.CF = { langue: function () { return lang; } };
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-set]"); if (!b) return;
@@ -143,13 +121,6 @@
   function charger(i) { if (i && i.dataset.src) { i.src = i.dataset.src; i.removeAttribute("data-src"); } }
   function voir(boite, n) { charger(boite.querySelector('[data-n="' + n + '"]')); all("img", boite).forEach(function (i) { i.classList.toggle("on", i.dataset.n === n); }); }
 
-  // sommaire : la capture suit la ligne survolée
-  var lignes = all(".ligne");
-  lignes.forEach(function (a) {
-    ["pointerenter", "focus"].forEach(function (ev) { a.addEventListener(ev, function () {
-      lignes.forEach(function (x) { x.classList.toggle("vise", x === a); }); voir($("index-ph"), a.dataset.cap);
-    }); });
-  });
   // capture annotée : légende et repères se répondent
   all(".legende li").forEach(function (li) {
     function viser(o) { all('[data-p="' + li.dataset.p + '"]').forEach(function (x) { x.classList.toggle("vise", o); }); }
@@ -286,12 +257,59 @@
     img.style.transform = ""; img.style.opacity = "";
   });
 
-  /* ---- vue 3D du boîtier : chargée quand on approche de la section ---- */
-  var b3 = $("boitier");
+  /* ---- onglets (fonctions de l'appli, boîtiers) : flèches du clavier, liens internes, un seul panneau visible ---- */
+  function onglets(liste, choisir) {
+    liste.forEach(function (b, i) {
+      b.addEventListener("click", function () { choisir(b); });
+      b.addEventListener("keydown", function (e) {
+        var d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
+        e.preventDefault(); var n = liste[(i + d + liste.length) % liste.length]; n.focus(); choisir(n);
+      });
+    });
+  }
+  function actif(liste, b) { liste.forEach(function (x) { x.setAttribute("aria-selected", String(x === b)); x.tabIndex = x === b ? 0 : -1; }); }
+  var ong = all(".onglets [role=tab]"), barre = document.querySelector(".onglets");
+  function fonction(id, aller) {
+    var b = ong.filter(function (x) { return x.dataset.pan === id; })[0]; if (!b) return;
+    actif(ong, b); all(".pan").forEach(function (p) { p.classList.toggle("on", p.id === "pan-" + id); });
+    barre.scrollTo({ left: b.offsetLeft - barre.offsetLeft - (barre.clientWidth - b.offsetWidth) / 2, behavior: calme.matches ? "auto" : "smooth" });
+    if (aller) $("pan-" + id).scrollIntoView({ behavior: "instant", block: "start" });
+  }
+  onglets(ong, function (b) { fonction(b.dataset.pan, barre.getBoundingClientRect().top <= innerHeight * .2); });
+  all(".pan-s [data-pan]").forEach(function (b) { b.addEventListener("click", function () { fonction(b.dataset.pan, true); }); });
+  var cfgs = all(".cfg"), b3 = $("b3d");
+  function boitier(n) {
+    var b = cfgs.filter(function (x) { return x.dataset.cfg === String(n); })[0]; if (!b) return;
+    actif(cfgs, b); all(".cfg-p").forEach(function (p) { p.classList.toggle("on", p.dataset.cfg === String(n)); });
+    b3.dataset.cfg = n; b3.querySelector(".b3d-vue img").src = b.querySelector("img").src;
+    if (window.B3D) window.B3D.choisir(+n);
+  }
+  onglets(cfgs, function (b) { boitier(b.dataset.cfg); });
+  // un lien vers une fonction (#coach), un volet (#bluetooth) ou l'ancien #boitier ouvre le bon panneau
+  function viser(h) {
+    var id = decodeURIComponent(h || "").slice(1), e = id && $(id); if (!e) return false;
+    if (id === "boitier") boitier(3); if (id === "bluetooth") boitier(2);
+    if (e.tagName === "DETAILS") { e.open = true; return false; }
+    var p = e.closest(".pan"); if (!p) return false;
+    if (!p.classList.contains("on")) fonction(p.id.slice(4)); return p;
+  }
+  document.addEventListener("click", function (e) { var a = e.target.closest('a[href^="#"]'), p = a && viser(a.getAttribute("href")); if (p) { e.preventDefault(); p.scrollIntoView({ behavior: "instant", block: "start" }); try { history.replaceState(null, "", a.getAttribute("href")); } catch (x) {} } });
+  // arrivée directe sur un lien : la page change de hauteur (onglet, volets, versions), on revient sur la bonne ligne
+  var cible = location.hash && (viser(location.hash) || $(decodeURIComponent(location.hash).slice(1)));
+  if (cible) { var caler = function () { cible.scrollIntoView({ behavior: "instant", block: "start" }); }; setTimeout(caler, 60); addEventListener("load", function () { setTimeout(caler, 250); }); }
+
+  /* ---- schémas de câblage ---- */
+  all("[data-cab]").forEach(function (b) { b.addEventListener("click", function () { var d = $("cab-" + b.dataset.cab); document.body.style.overflow = "hidden"; d.showModal(); d.scrollTop = 0; }); });
+  all("dialog.cab").forEach(function (d) {
+    d.addEventListener("click", function (e) { if (e.target === d || e.target.closest("[data-cab-x]")) d.close(); });
+    d.addEventListener("close", function () { document.body.style.overflow = ""; });
+  });
+
+  /* ---- vue 3D : chargée quand on approche de la section ---- */
   if (b3 && "IntersectionObserver" in window) {
     var io3 = new IntersectionObserver(function (e) {
       if (!e[0].isIntersecting) return; io3.disconnect();
-      var s = document.createElement("script"); s.src = (document.documentElement.dataset.base || "") + "assets/js/boitier3d.js?v=20261222a"; document.head.appendChild(s);
+      var s = document.createElement("script"); s.src = (document.documentElement.dataset.base || "") + "assets/js/boitier3d.js?v=20261222b"; document.head.appendChild(s);
     }, { rootMargin: "600px 0px" });
     io3.observe(b3);
   }
