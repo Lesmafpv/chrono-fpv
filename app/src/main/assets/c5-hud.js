@@ -223,7 +223,8 @@
   }
 
   // ---- cartes de tours et mini graphique ------------------------------------------------------
-  function lapCard(t, k, s, isNew) {
+  function lapCard(t, k, s, isNew, start) {
+    if (start) return '<div class="c5x-lc' + (isNew ? " new" : "") + '"><span>' + L("Tour ", "Lap ") + (k + 1) + "</span><b>" + fmt(t) + "</b><i style=\"color:var(--muted)\">" + L("départ", "start") + "</i></div>";   // du GO à la gate : hors record
     var cls = "c5x-lc" + (t === s.best ? " best" : t === s.worst && s.n >= 3 ? " slow" : "") + (isNew ? " new" : "");
     var d = t === s.best ? "★ " + L("record", "best") : sgn(r2(t) - r2(s.best));
     return '<div class="' + cls + '"><span>' + L("Tour ", "Lap ") + (k + 1) + "</span><b>" + fmt(t) + "</b><i>" + d + "</i></div>";
@@ -243,18 +244,18 @@
       default: return L("Entraînement", "Practice");
     }
   }
-  function laps(lane, list, mode) {
+  function laps(lane, list, mode, goLap) {
     if (!lane) return;
     if (mode === "consec3") {   // l'écart est remplacé par les 3 meilleurs tours consécutifs
       var cs = lane.el.querySelector(".c5x-delta"), c3 = consec(list);
       if (cs) { cs.firstChild.textContent = L("3 consécutifs ", "3 in a row "); cs.querySelector("b").textContent = c3 === null ? "–" : fmt(c3); cs.querySelector("b").className = ""; }
     }
-    var s = stats(list); s.n = list.length;
+    var rec = goLap ? list.slice(1) : list, s = stats(rec); s.n = rec.length;
     var html = "";
-    for (var k = list.length - 1; k >= Math.max(0, list.length - 12); k--) html += lapCard(list[k], k, s, k === list.length - 1);
+    for (var k = list.length - 1; k >= Math.max(0, list.length - 12); k--) html += lapCard(list[k], k, s, k === list.length - 1, goLap && k === 0);
     lane.recent.innerHTML = html;
     lane.recent.scrollLeft = 0;
-    if (lane.bars) lane.bars.innerHTML = list.length >= 2 ? barsSvg(list.slice(-24), s, 46) : "";
+    if (lane.bars) lane.bars.innerHTML = rec.length >= 2 ? barsSvg(rec.slice(-24), s, 46) : "";
   }
   function barsSvg(list, s, H, opts) {
     opts = opts || {};
@@ -347,17 +348,17 @@
     var html = "<h2>" + (race ? L("Résultats de la course", "Race results") : L("Résumé de la session", "Session summary")) + "</h2>" +
       '<p class="muted" style="margin:-4px 0 4px">' + esc(modeName(data)) + "</p>";
     data.pilots.forEach(function (p, place) {
-      var s = stats(p.laps); s.n = p.laps.length;
+      var rec = p.goLap ? p.laps.slice(1) : p.laps, s = stats(rec); s.n = rec.length;   // tour du départ hors record et moyennes
       html += '<div class="c5x-res"><div class="c5x-res-h">' + (race ? '<span class="place">' + (place + 1) + ".</span>" : "") +
         '<b style="color:' + p.color + '">' + esc(p.name) + '</b><span class="muted">' + esc(p.ch) + (p.droneName ? " · " + esc(p.droneName) : "") +
         " · " + p.laps.length + " " + L(p.laps.length > 1 ? "tours" : "tour", p.laps.length === 1 ? "lap" : "laps") + "</span></div>";
       if (!p.laps.length) { html += '<p class="muted">' + L("Aucun tour.", "No laps.") + "</p></div>"; return; }
-      var c3 = consec(p.laps);
+      var c3 = consec(rec);
       var tile = function (cls, k, v) { return "<div" + (cls ? ' class="' + cls + '"' : "") + "><span>" + k + "</span><b>" + v + "</b></div>"; };
-      var tBest = tile(data.mode === "consec3" || data.mode === "timed" ? "" : "gold", "★ " + L("Meilleur tour", "Best lap"), fmt(s.best) + "<small>s</small>");
+      var tBest = tile(data.mode === "consec3" || data.mode === "timed" ? "" : "gold", "★ " + L("Meilleur tour", "Best lap"), s.best === null ? "–" : fmt(s.best) + "<small>s</small>");
       var tC3 = tile(data.mode === "consec3" ? "gold" : "", L("3 consécutifs", "3 in a row"), c3 === null ? "–" : fmt(c3) + "<small>s</small>");
       var tLaps = tile(data.mode === "timed" ? "gold" : "", L("Tours", "Laps"), String(p.laps.length));
-      var tAvg = tile("", L("Moyenne", "Average"), fmt(s.avg) + "<small>s</small>");
+      var tAvg = tile("", L("Moyenne", "Average"), s.avg === null ? "–" : fmt(s.avg) + "<small>s</small>");
       var tReg = tile("", L("Régularité", "Consistency"), s.sd == null ? "–" : "±" + s.sd.toFixed(2) + "<small>s</small>");
       var tTot = tile("", L("Temps total", "Total time"), p.total != null ? fmt(p.total) + "<small>s</small>" : "–");
       var tiles = data.mode === "consec3" ? [tC3, tBest, tAvg, tLaps]
@@ -365,8 +366,8 @@
         : data.mode === "race" ? [tBest, tTot, tAvg, tReg]
         : [tBest, tAvg, tReg, p.laps.length >= 3 ? tC3 : tLaps];
       html += '<div class="c5x-rt">' + tiles.join("") + "</div>";
-      if (p.laps.length >= 2) html += '<div class="c5x-rchart">' + barsSvg(p.laps.slice(-40), s, 90) + "</div>";
-      html += '<div class="c5x-rgrid">' + p.laps.map(function (t, k) { return lapCard(t, k, s, false); }).join("") + "</div></div>";
+      if (rec.length >= 2) html += '<div class="c5x-rchart">' + barsSvg(rec.slice(-40), s, 90) + "</div>";
+      html += '<div class="c5x-rgrid">' + p.laps.map(function (t, k) { return lapCard(t, k, s, false, p.goLap && k === 0); }).join("") + "</div></div>";
     });
     var any = data.pilots.some(function (p) { return p.laps.length; });
     if (any) html += '<button class="c5x-share" id="c5xShare"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>' + L("Partager le résumé en image", "Share the summary as an image") + "</button>";
@@ -403,7 +404,7 @@
     g.fillText(when.charAt(0).toUpperCase() + when.slice(1) + "  ·  " + mode, 64, 176);
     var y0 = 230;
     ps.forEach(function (p, idx) {
-      var s = stats(p.laps), y = y0 + idx * rowH, compact = ps.length > 1;
+      var rec = p.goLap ? p.laps.slice(1) : p.laps, s = stats(rec), y = y0 + idx * rowH, compact = ps.length > 1;
       g.fillStyle = C.panel; rr(48, y, W - 96, rowH - 30, 28); g.fill();
       g.strokeStyle = C.line; g.lineWidth = 2; g.stroke();
       g.fillStyle = p.color; g.fillRect(48, y + 28, 8, 64);
@@ -414,7 +415,7 @@
       g.fillText(p.ch + (p.droneName ? " · " + p.droneName : "") + " · " + p.laps.length + " " + L(p.laps.length > 1 ? "tours" : "tour", p.laps.length === 1 ? "lap" : "laps"), 84, y + 120);
       // meilleur tour, en grand
       // valeur principale selon le mode : meilleur tour, 3 consécutifs ou nombre de tours
-      var c3 = consec(p.laps);
+      var c3 = consec(rec);
       var head2 = data.mode === "consec3" ? [L("3 CONSÉCUTIFS", "3 IN A ROW"), c3 === null ? "–" : fmt(c3)]
         : data.mode === "timed" ? [L("TOURS", "LAPS"), String(p.laps.length)] : [L("MEILLEUR TOUR", "BEST LAP"), fmt(s.best)];
       g.fillStyle = C.gold; font("700", 28, B); g.fillText("★ " + head2[0], 84, y + (compact ? 178 : 200));
@@ -435,7 +436,7 @@
       var bx = 84, bw = W - 168, by = y + rowH - (compact ? 74 : 200), bh = compact ? 30 : 150;
       if (!compact || ps.length <= 2) {
         if (compact) { by = y + rowH - 80; bh = 34; }
-        var list = p.laps.slice(-40), n = list.length, gap = n > 20 ? 4 : 8, w = Math.min(64, (bw - gap * (n - 1)) / n);
+        var list = rec.slice(-40), n = list.length, gap = n > 20 ? 4 : 8, w = Math.min(64, (bw - gap * (n - 1)) / n);
         var lo = s.best * 0.9, span = Math.max(0.01, s.worst - lo);
         list.forEach(function (t, k) {
           var h = Math.max(4, (t - lo) / span * bh);

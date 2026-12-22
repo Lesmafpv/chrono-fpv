@@ -27,6 +27,10 @@
   // Par défaut (et dans les tests Node) : français.
   function isEn() { try { return typeof window !== "undefined" && window.C5LANG === "en"; } catch (e) { return false; } }
   function tr(fr, en) { return isEn() ? en : fr; }
+  function data() {   // c5-data.js : fichier voisin (page ou Node)
+    if (typeof module === "object" && module.exports && typeof require === "function") return require("./c5-data.js");
+    return typeof C5Data !== "undefined" ? C5Data : null;
+  }
 
   var STATE_VERSION = 1;
   var K = {
@@ -79,8 +83,11 @@
       });
       if ((s.rx.checks || []).some(function (c) { return c.level === "warn" && (c.i == null || c.i === pi) && (c.k === "linkLoss" || c.k === "fails" || c.k === "noData"); })) { radio = true; radioWhy.push("link"); }
     }
-    var med = quantile(laps, 0.5);
-    if (laps.length >= 4 && med) laps.forEach(function (t, i) { if (!flags[i] && (t >= K.outlierHi * med || t <= K.outlierLo * med)) flags[i] = "atypical"; });
+    // « départ » : tour 1 d'une course « Premier à N tours », parti du GO et non de la gate (même règle que c5-data.js)
+    var D = data(), st1 = D && D.startLap ? D.startLap(s.mode, p) : false;
+    if (st1 && laps.length) flags[0] = "start";
+    var med = quantile(st1 ? laps.slice(1) : laps, 0.5);
+    if (laps.length >= (st1 ? 5 : 4) && med) laps.forEach(function (t, i) { if (!flags[i] && (t >= K.outlierHi * med || t <= K.outlierLo * med)) flags[i] = "atypical"; });
     var valid = laps.filter(function (t, i) { return !flags[i]; });
     return { sid: s.id, date: s.date, mode: s.mode, status: s.status || "completed", track: s.track || "", trackName: s.trackName || "",
              pid: p.pid, name: p.name, dk: droneKey(p), droneName: p.droneName || "", ctx: ctxKey(s.track, droneKey(p)),

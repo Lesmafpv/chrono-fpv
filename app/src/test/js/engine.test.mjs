@@ -114,3 +114,43 @@ test("classements : meilleur tour et 3 consécutifs", () => {
   [1, 4, 8, 12, 15].forEach(t => c.pass(1, t));      // 3, 4, 4, 3 : meilleurs 3 = 11
   assert.deepEqual(c.standings(), [1, 0]);
 });
+
+// ---- 1.0 RC, audit lot 2 (chronométrage) ----
+test("course N tours : le tour 1 (du GO à la gate) compte pour la course, jamais pour les records", () => {
+  const s = new Session({ mode: "race", laps: 5, pilots: 1 });
+  s.go(100);
+  const r1 = s.pass(0, 101.2);
+  assert.equal(r1.lap, 1); assert.equal(r1.best, false); assert.equal(s.pilots[0].best, null);
+  s.pass(0, 107.2); s.pass(0, 113.4);
+  assert.equal(s.pilots[0].consec, null);                 // 1,2 + 6 + 6,2 n'est pas un trio de vrais tours
+  assert.ok(Math.abs(s.pilots[0].best - 6) < 1e-9);
+  s.pass(0, 119.4); const f = s.pass(0, 125.4);
+  assert.equal(f.finished, true); assert.ok(Math.abs(f.totalS - 25.4) < 1e-9);   // 5 tours, temps depuis le GO : règle inchangée
+  assert.ok(Math.abs(s.pilots[0].consec - 18) < 1e-9 || Math.abs(s.pilots[0].consec - 18.2) < 1e-9);
+});
+
+test("course : C5 redémarrée avant le 1er passage, le tour 1 part de la gate et redevient un tour normal", () => {
+  const s = new Session({ mode: "race", laps: 3, pilots: 1 });
+  s.go(100); s.clockReset(); s.goT = 0;
+  assert.equal(s.pass(0, 5).kind, "resume");
+  const r = s.pass(0, 11); assert.equal(r.best, true); assert.equal(s.pilots[0].best, 6);
+});
+
+test("fin du temps : c'est l'heure du passage qui compte, pas celle de son annonce", () => {
+  const s = new Session({ mode: "timed", pilots: 1, timeS: 60 });
+  s.go(0); s.pass(0, 1); s.pass(0, 30);
+  s.expire(60.1);                                          // l'appli apprend la fin du temps...
+  assert.equal(s.pass(0, 59.85).finished, false);          // ...avant l'annonce d'une gate franchie juste avant
+  assert.equal(s.pass(0, 88).finished, true);              // le tour en cours à la fin compte
+  assert.equal(s.pilots[0].laps.length, 3);
+});
+
+test("reprise : GO recalé, pilotes en course à leur prochain passage, pilote arrivé avec son temps", () => {
+  const s = new Session({ mode: "race", laps: 2, pilots: 2 });
+  s.pilots[0].laps = [2.8, 2.5]; s.pilots[0].finished = true; s.pilots[1].laps = [4.3]; s.pilots[1].goLap = true;
+  s.resumeAt(894);
+  assert.ok(Math.abs(s.pilots[0].finishT - 899.3) < 1e-9);
+  assert.equal(s.pass(1, 902).kind, "holeshot");
+  const f = s.pass(1, 905); assert.equal(f.finished, true); assert.ok(Math.abs(f.totalS - 11) < 1e-9);
+  assert.deepEqual(s.standings(), [0, 1]);
+});

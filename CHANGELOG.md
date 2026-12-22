@@ -14,6 +14,23 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 
 ## 1.0 RC1 — Release Candidate (versionName `1.0-rc1`, versionCode 43) — non publiée
 
+### Corrections de l'audit, lots 1 et 2 (22/12/2026, branche `ui-reorg`, non publiée)
+Suite à l'audit du 21/12 (verdict B, numéros AN-xx du rapport). Protocoles, détection, seuils, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone ni en vol** : tests automatisés avec récepteur simulé, et émulateur Android 11 pour AN-01.
+**Lot 1, données**
+- **AN-01** : au démarrage, la copie de secours de l'historique est relue **avant** la migration. Avant, si le stockage de la page avait été vidé, la migration écrivait une liste vide par-dessus la copie et tout était perdu. Une copie illisible est mise de côté (`history-copy-unreadable-…`).
+- **AN-02** : `saveHistory` vérifie ses écritures. Stockage de la page plein : la liste complète reste en mémoire et dans la copie native, `history()`, la sauvegarde complète et le tour minimum à N % s'en servent, un message s'affiche. Aucune écriture possible : message, session en direct conservée, nouvel essai toutes les 30 s.
+- **AN-04** : après une restauration, la copie native suit (ou est marquée périmée, `c5x.mirrorStale`) : les anciennes sessions ne reviennent plus.
+- **AN-08** : identifiants neutralisés à l'affichage, textes des bilans de réception importés nettoyés (`rxSafe`), et sauvegarde refusée si un identifiant contient un caractère HTML.
+- **AN-40** : `backup()` rend son résultat ; archive au-delà de 300 sessions, « Tout effacer », suppression / séparation / fusion de fiches ne se font plus si la copie de sécurité échoue.
+- **AN-41** : `stop()` ne supprime la session en direct qu'après un enregistrement réussi ; un vieux bilan de réception abîmé n'empêche plus d'enregistrer.
+**Lot 2, chronométrage** (accord de l'utilisateur le 22/12)
+- **AN-03** : reprise d'une course après fermeture : le GO est recalé sur la première mesure reçue (`Session.resumeAt`), jamais sur 0 ; un pilote déjà arrivé garde son temps.
+- **AN-07** : « Premier à N tours » : le tour 1 (du GO au premier passage) compte toujours pour la course, son temps total et le classement, mais plus pour les records, les 3 consécutifs, la moyenne, la régularité, le coach et le tour minimum à N %. Il est affiché « départ ». Champ `goLap` dans l'historique ; les anciennes courses terminées sont reconnues quand le temps total est la somme des tours.
+- **AN-11** : fin du temps décidée sur l'heure du passage et non sur celle de son annonce.
+- **AN-12** : un passage avant le GO ou pendant une pause n'arme plus le tour minimum ; 1 s reste bloquée contre le double comptage du même franchissement.
+- **AN-14** (1re partie) : « 3 consécutifs » de la Vue générale et du Comparateur jamais à cheval sur deux sessions. Reste à faire : les pauses et reprises.
+- Tests : 185 JS (dont 8 nouveaux), `t90` (données) et `t91` (chronométrage, `simmock.js`), scénarios de l'audit rejoués ; précision inchangée (1 357 passages sur 1 357 en 2 h simulées, σ 3,9 ms).
+
 ### Mise à jour du pont XIAO par Bluetooth, 10e lot (20/12/2026, branche `ui-reorg`, non publiée)
 Ajout seulement : le flash USB (XIAO et C5), le chronométrage, la détection, les protocoles de la C5, la clé API, la clé de signature et l'identifiant d'application sont inchangés. **Aucun essai sur matériel réel** (ni XIAO ni téléphone) : seuls les calculs, la compilation et l'interface simulée sont testés.
 - **Pont v9** (source dans `sources/pont-xiao-s3-source.zip`, patch `pont-v9-ota-bluetooth.patch`) : commande `!ota begin <taille> <sha256>`, réception du firmware par blocs de 4 Ko écrits dans la zone inactive (`Update`), accusés `OTA ack`, activation seulement si le SHA-256 est le bon, puis redémarrage. Abandon sans toucher au firmware qui tourne : empreinte différente, 15 s sans données, liaison coupée, erreur d'écriture. Pendant l'envoi : plus de mesures ni de lignes vers la C5. `!info` annonce « bridge ble 9 … ota 1 ».

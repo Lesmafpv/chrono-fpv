@@ -876,8 +876,8 @@
       s.pilots.forEach(function (p) {
         if (!p.laps || !p.laps.length) return;
         var r = rec[k] || (rec[k] = { name: s.trackName || L("Sans piste", "No track"), best: null, bestBy: "", c3: null, c3By: "", n: 0, last: 0 });
-        var st = C5Data.stats(p.laps), who = pilotName(p.pid, p.name) + (p.drone || p.droneName ? " · " + droneLabel(p.drone || ("n:" + (p.droneName || "")), p.droneName) : "");
-        if (r.best === null || st.best < r.best) { r.best = st.best; r.bestBy = who; }
+        var st = C5Data.stats(C5Data.recLaps(s.mode, p)), who = pilotName(p.pid, p.name) + (p.drone || p.droneName ? " · " + droneLabel(p.drone || ("n:" + (p.droneName || "")), p.droneName) : "");
+        if (st.best !== null && (r.best === null || st.best < r.best)) { r.best = st.best; r.bestBy = who; }
         if (st.consec3 !== null && (r.c3 === null || st.consec3 < r.c3)) { r.c3 = st.consec3; r.c3By = who; }
       });
       if (rec[k]) { rec[k].n++; rec[k].last = Math.max(rec[k].last, s.date); }
@@ -902,19 +902,20 @@
           ((s.rx.checks || []).some(function (c) { return c.level === "warn"; }) ? " ⚠" : "") + "</button>" : "") +
         '<button class="ghost del" data-del="' + esc(s.id) + '" aria-label="' + L("Supprimer cette session", "Delete this session") + '">✕</button></div>';
       s.pilots.forEach(function (p) {
-        var st = C5Data.stats(p.laps || []);
+        var st = C5Data.stats(C5Data.recLaps(s.mode, p)), nl = (p.laps || []).length;
         var dn = p.drone || p.droneName ? droneLabel(p.drone || ("n:" + (p.droneName || "")), p.droneName) : "";
-        html += '<div class="c5x-p"><b>' + esc(pilotName(p.pid, p.name)) + "</b>" + (dn ? "<span>" + esc(dn) + "</span>" : "") + "<span>" + esc(p.ch || "") + "</span><span>" + st.n + " " + L(st.n > 1 ? "tours" : "tour", st.n === 1 ? "lap" : "laps") +
+        html += '<div class="c5x-p"><b>' + esc(pilotName(p.pid, p.name)) + "</b>" + (dn ? "<span>" + esc(dn) + "</span>" : "") + "<span>" + esc(p.ch || "") + "</span><span>" + nl + " " + L(nl > 1 ? "tours" : "tour", nl === 1 ? "lap" : "laps") +
           '</span><span>' + L("meilleur ", "best ") + '<span class="best">' + fmt(st.best) + "</span></span><span>" + L("moyenne ", "average ") + fmt(st.mean) + "</span>" +
           (p.total != null ? "<span>total " + fmt(p.total) + "</span>" : "") + (p.pidBy === "name" ? '<span class="c5x-tag" title="' + L("Ancienne session rattachée par le nom", "Old session matched by name") + '">' + L("par le nom", "by name") + "</span>" : "") + "</div>";
       });
       html += '<details class="c5x-laps"><summary>' + L("Détail des tours", "Lap details") + "</summary>";
       s.pilots.forEach(function (p) {
         if (!p.laps || !p.laps.length) return;
-        var st = C5Data.stats(p.laps);
+        var st = C5Data.stats(C5Data.recLaps(s.mode, p)), go1 = C5Data.startLap(s.mode, p);
         html += (s.pilots.length > 1 ? '<p style="margin-top:8px"><b>' + esc(pilotName(p.pid, p.name)) + "</b></p>" : "") +
           "<table><tr><th>" + L("Tour", "Lap") + '</th><th class="num">' + L("Temps", "Time") + "</th></tr>" + p.laps.map(function (t, k) {
-            return '<tr class="' + (t === st.best ? "best" : "") + '"><td>' + (k + 1) + '</td><td class="num">' + fmt(t) + "</td></tr>";
+            var g1 = go1 && k === 0;   // tour du départ : affiché, hors record
+            return '<tr class="' + (t === st.best && !g1 ? "best" : "") + '"><td>' + (k + 1) + (g1 ? L(" (départ)", " (start)") : "") + '</td><td class="num">' + fmt(t) + "</td></tr>";
           }).join("") + "</table>";
       });
       html += "</details></div>";
@@ -1775,7 +1776,7 @@
         "<div><span>" + L("Tours", "Laps") + "</span><b>" + an.cur.laps.length + "</b></div>" +
         "<div><span>" + L("Tours valides", "Valid laps") + "</span><b>" + an.cur.valid.length + "</b></div></div>" +
         (rm ? '<p class="muted c5x-small">' + L("Écarts par rapport à tes ", "Differences vs your ") + an.ref.length + L(" sessions précédentes comparables (même piste, même drone).", " previous comparable sessions (same track, same drone).") + "</p>" : "") +
-        (an.cur.laps.length !== an.cur.valid.length ? '<p class="muted c5x-small">' + L("Tours écartés de l'analyse : ", "Laps left out of the analysis: ") + an.cur.flags.map(function (f, i) { return f ? (i + 1) + " (" + (f === "radio" ? L("réception", "reception") : L("atypique", "atypical")) + ")" : null; }).filter(Boolean).join(", ") + ".</p>" : "") +
+        (an.cur.laps.length !== an.cur.valid.length ? '<p class="muted c5x-small">' + L("Tours écartés de l'analyse : ", "Laps left out of the analysis: ") + an.cur.flags.map(function (f, i) { return f ? (i + 1) + " (" + (f === "radio" ? L("réception", "reception") : f === "start" ? L("départ", "start") : L("atypique", "atypical")) + ")" : null; }).filter(Boolean).join(", ") + ".</p>" : "") +
         '<h3 class="c5x-h3">' + L("Ce que montrent les données", "What the data shows") + "</h3>" +
         an.findings.map(function (f) { return '<div class="c5x-sw' + (f.k === "radioCaveat" ? " warn" : "") + '"><span>' + esc(C5Coach.findingText(f)) + "</span>" + confChip(f.conf) + "</div>"; }).join("") +
         (r.goals.length ? '<h3 class="c5x-h3">' + L("Objectifs", "Goals") + "</h3>" + r.goals.filter(function (g, i, all) { return all.findIndex(function (o) { return o.type === g.type && o.text === g.text; }) === i; }).map(function (g) {
@@ -1846,8 +1847,8 @@
     var can = C5Data.canResume(recov, con), canIfCon = C5Data.canResume(recov, true);
     var n = C5Data.liveLapCount(recov);
     var dt = new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(recov.startedAt || recov.savedAt));
-    var who = recov.pilots.map(function (p) { return esc(p.name) + " : " + p.laps.length + " " + L(p.laps.length > 1 ? "tours" : "tour", p.laps.length === 1 ? "lap" : "laps") +
-      (p.laps.length ? " · " + L("meilleur ", "best ") + fmt(Math.min.apply(null, p.laps)) : ""); }).join("<br>");
+    var who = recov.pilots.map(function (p) { var rl = C5Data.recLaps(recov.mode, p); return esc(p.name) + " : " + p.laps.length + " " + L(p.laps.length > 1 ? "tours" : "tour", p.laps.length === 1 ? "lap" : "laps") +
+      (rl.length ? " · " + L("meilleur ", "best ") + fmt(Math.min.apply(null, rl)) : ""); }).join("<br>");
     o.innerHTML = '<div class="c5x-recov-in" role="dialog" aria-modal="true" aria-labelledby="c5xRecovT">' +
       '<h2 id="c5xRecovT">' + L("Session interrompue", "Interrupted session") + "</h2>" +
       '<p class="muted" style="margin:0 0 10px">' + L("L'appli a été fermée pendant une session (", "The app was closed during a session (") + esc(dt) + ", " + esc(modeLabel(recov)) +
@@ -1897,7 +1898,8 @@
     var mine = history().map(function (s) {
       if (tr && s.track !== tr) return null;
       var p = s.pilots.filter(function (q) { return (pid && q.pid ? q.pid === pid : q.name === pname) && q.laps.length && (!did || q.drone === did); })[0];
-      return p ? { t: s.date, best: Math.min.apply(null, p.laps), n: p.laps.length } : null;
+      var rl = p && window.C5Data ? C5Data.recLaps(s.mode, p) : p ? p.laps : [];
+      return rl.length ? { t: s.date, best: Math.min.apply(null, rl), n: rl.length } : null;
     }).filter(Boolean);
     if (!mine.length) {
       box.innerHTML = '<div class="c5x-rec"><div class="lbl">Record perso · ' + esc(name) + '</div><div class="big">–</div>' +
@@ -2052,7 +2054,7 @@
         var n = p.laps.length;
         if (!osd.wasRunning) { osd.wasRunning = true; osd.lastN = n; osd.hold = null; osd.summaryUntil = 0; }
         if (n > osd.lastN) {
-          var lap = p.laps[n - 1], prev = n > 1 ? Math.min.apply(null, p.laps.slice(0, -1)) : null;
+          var lap = p.laps[n - 1], before = p.laps.slice(p.goLap ? 1 : 0, -1), prev = before.length ? Math.min.apply(null, before) : null;
           var d = prev === null ? "" : "  " + (lap - prev > 0 ? "+" : "-") + Math.abs(lap - prev).toFixed(2);
           osd.hold = { until: now + 3000, text: W.lap + " " + n + "  " + oT(lap, 2) + d };
           osd.lastN = n;
@@ -2065,7 +2067,8 @@
       } else if (osd.wasRunning) {
         osd.wasRunning = false;
         if (p && p.laps.length) {
-          osd.summary = W.end + "  " + p.laps.length + " " + W.laps + "  " + W.best + " " + oT(Math.min.apply(null, p.laps), 2);
+          var rl = p.goLap ? p.laps.slice(1) : p.laps;
+          osd.summary = W.end + "  " + p.laps.length + " " + W.laps + (rl.length ? "  " + W.best + " " + oT(Math.min.apply(null, rl), 2) : "");
           osd.summaryUntil = now + 6000;
         }
       }
@@ -3991,7 +3994,7 @@
   // du record de toutes les séances. Passe par le réglage existant (#minLapIn) : aucun changement de détection.
   var recRaw = null, recKey = null, recBest = null, applying = false;
   function trackRecord() {
-    var raw = null; try { raw = localStorage.getItem(HIST_KEY); } catch (e) {}
+    var raw = histRaw();
     var key = raw + "|" + (prefs.track || "");
     if (key === recKey) return recBest;
     recKey = key; recBest = null;
@@ -4000,7 +4003,7 @@
       if (Array.isArray(list)) list.forEach(function (x) {
         if (!x || (prefs.track && x.track !== prefs.track)) return;
         (x.pilots || []).forEach(function (p) {
-          (p.laps || []).forEach(function (l) { if (typeof l === "number" && isFinite(l) && l > 0 && (recBest === null || l < recBest)) recBest = l; });
+          (window.C5Data ? C5Data.recLaps(x.mode, p) : p.laps || []).forEach(function (l) { if (typeof l === "number" && isFinite(l) && l > 0 && (recBest === null || l < recBest)) recBest = l; });
         });
       });
     } catch (e) {}

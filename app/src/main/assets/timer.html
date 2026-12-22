@@ -1239,10 +1239,19 @@ class Session {
   // compte du GO au premier passage dans la gate (un passage normal, pas un déclencheur).
   // Un pilote repris après un redémarrage de l'appli (tours déjà comptés) garde le comportement
   // existant : son prochain passage relance son chrono.
+  // Ce tour 1 est partiel (il part de la grille, pas de la gate) : il compte pour la course, son temps
+  // total et son classement, mais jamais pour les records ni les 3 consécutifs (goLap, 1.0 RC).
   go(tChip) {
     this.goT = tChip;
-    if (this.mode === "race") this.pilots.forEach(p => { if (p.lastT === null && !p.finished && p.laps.length === 0) p.lastT = tChip; });
+    if (this.mode === "race") this.pilots.forEach(p => { if (p.lastT === null && !p.finished && p.laps.length === 0) { p.lastT = tChip; p.goLap = true; } });
   }
+  // Session reprise après une fermeture : le GO est recalé d'après la première mesure reçue. Les pilotes en
+  // course repartent à leur prochain passage ; un pilote déjà arrivé garde son temps (somme de ses tours).
+  resumeAt(tGo) {
+    this.goT = tGo;
+    this.pilots.forEach(p => { if (p.finished) p.finishT = tGo + p.laps.reduce((a, b) => a + b, 0); else p.lastT = null; });
+  }
+  static recLaps(p) { return p.goLap ? p.laps.slice(1) : p.laps; }
 
   get raced() { return this.mode !== "practice"; }
   get timed() { return this.mode === "timed" || this.mode === "bestlap" || this.mode === "consec3"; }
@@ -1277,6 +1286,7 @@ class Session {
     if (p.resume && !p.finished && !(this.raced && (this.goT === null || t < this.goT))) {   // Android app (1.1.1)
       p.resume = false;
       p.lastT = t;
+      if (!p.laps.length) p.goLap = false;   // his lap 1 now starts at the gate: an ordinary lap
       return { kind: "resume", lap: p.laps.length };
     }
     if (this.raced) {
@@ -1292,14 +1302,14 @@ class Session {
     const lapS = t - p.lastT;
     p.lastT = t;
     p.laps.push(lapS);
-    const best = p.best === null || lapS < p.best;
+    const best = !(p.goLap && p.laps.length === 1) && (p.best === null || lapS < p.best);
     if (best) p.best = lapS;
     const lap = p.laps.length;
     let finished = false, totalS = null;
     const prevConsec = p.consec ?? null;
-    p.consec = Session.consec(p.laps);
+    p.consec = Session.consec(Session.recLaps(p));
     const bestConsec = p.consec !== null && (prevConsec === null || p.consec < prevConsec);
-    if ((this.mode === "race" && lap >= this.lapsToWin) || (this.timed && this.timeUp)) {
+    if ((this.mode === "race" && lap >= this.lapsToWin) || (this.timed && t >= this.goT + this.timeS)) {   // time of the pass, not of its announcement (1.0 RC)
       p.finished = finished = true;
       p.finishT = t;
       totalS = t - this.goT;
@@ -2327,15 +2337,18 @@ async function start(resume) {
   // Android app: continuous save. A resumed session keeps its id (no duplicate in the history)
   // and its counted laps; the lap that was in progress is lost: each pilot's next pass
   // restarts their timing (practice: "start"; races: like a holeshot, not counted).
-  liveMeta = { id: resume ? resume.id : Date.now(), startedAt: resume ? resume.startedAt : Date.now(), lastSave: 0 };
+  liveMeta = { id: resume ? resume.id : Date.now(), startedAt: resume ? resume.startedAt : Date.now(), lastSave: 0,
+               elapsedS: resume && Number.isFinite(resume.elapsedS) ? resume.elapsedS : null };
   window.C5X?.rxBegin?.(cfg.pilots.map((p, i) => ({ pid: p.id, name: p.name, enterDb: detectors[i]?.enterDb, exitDb: detectors[i]?.exitDb })), !!resume);
   if (resume) {
     resume.pilots.forEach((rp, i) => {
       const sp = session.pilots[i];
       if (!sp) return;
       sp.laps = rp.laps.slice();
-      sp.best = sp.laps.length ? Math.min(...sp.laps) : null;
-      sp.consec = Session.consec(sp.laps);
+      sp.goLap = cfg.mode === "race" && !!rp.goLap && sp.laps.length > 0;
+      const rl = Session.recLaps(sp);
+      sp.best = rl.length ? Math.min(...rl) : null;
+      sp.consec = Session.consec(rl);
       if (cfg.mode === "race" && sp.laps.length >= cfg.laps) { sp.finished = true; sp.finishT = 0; }
     });
   }
@@ -2350,8 +2363,15 @@ async function start(resume) {
   // read once the page's translation has run.
   setTimeout(() => { if (running) try { window.C5Native?.sessionActive?.(true, $("runWhat").textContent || ""); } catch (e) {} }, 300);
   if (resume) {
-    lanes.forEach((lane, i) => { const sp = session.pilots[i]; if (lane && sp && sp.laps.length) { lane.best.textContent = formatLap(sp.best); window.C5X?.hud?.laps?.(lane, sp.laps, session.mode); } });
-    if (session.raced) session.go((nowChip() ?? 0) - (Number.isFinite(resume.elapsedS) ? resume.elapsedS : 0));
+    lanes.forEach((lane, i) => { const sp = session.pilots[i]; if (lane && sp && sp.laps.length) { lane.best.textContent = formatLap(sp.best); window.C5X?.hud?.laps?.(lane, sp.laps, session.mode, sp.goLap); } });
+    if (session.raced) {
+      // The C5 clock is unknown until a first reading arrives (it was forgotten when the channels were set
+      // again): the GO is placed only then, never from 0 (1.0 RC). Passes before that are ignored.
+      const s0 = session;
+      while (running && session === s0 && nowChip() === null) await sleep(20);
+      if (!running || session !== s0) return;
+      s0.resumeAt(nowChip() - (liveMeta.elapsedS ?? 0));
+    }
     liveSave(true);
     say("Ready");
     return;
@@ -2373,10 +2393,10 @@ function liveSave(force) {
   try {
     window.C5X.live.save(window.C5Data.liveSnapshot({
       id: liveMeta.id, startedAt: liveMeta.startedAt, savedAt: t, mode: cfg.mode, lapsToWin: cfg.laps, timeMin: cfg.timeMin ?? 3,
-      elapsedS: session.goT !== null && now !== null ? now - session.goT : null,
+      elapsedS: session.goT !== null && now !== null ? now - session.goT : liveMeta.elapsedS ?? null,
       ...(window.C5X.sessionContext?.() || {}),
       pilots: cfg.pilots.map((p, i) => ({ pid: p.id, name: p.name, ch: channelName(p.mhz), mhz: p.mhz, drone: p.drone || null,
-                                          droneName: window.C5X?.droneName?.(p.drone) || null, laps: session.pilots[i].laps })),
+                                          droneName: window.C5X?.droneName?.(p.drone) || null, laps: session.pilots[i].laps, goLap: !!session.pilots[i].goLap })),
     }));
   } catch (e) { console.error(e); }
 }
@@ -2413,7 +2433,13 @@ function onPass(i, pass) {
   const prevBest = session.pilots[i].best;   // Android app: gap to the record
   const r = session.pass(i, pass.t);
   const p = cfg.pilots[i], lane = lanes[i];
-  if (r.kind === "ignored") return;
+  if (r.kind === "ignored") {
+    // Pass before GO or during a pause: it doesn't start the minimum lap time, otherwise the next real pass
+    // was refused too (1.0 RC). One second stays blocked, so the same crossing isn't seen twice.
+    const d = detectors[i];
+    if (d && d.lastLapT !== null) d.lastLapT = pass.t - Math.max(0, d.minLapS - 1);
+    return;
+  }
   window.C5X?.rxLive?.lap(i, pass.t, r.kind);   // Android app: laps for the reception report
   const who = cfg.pilots.length > 1 ? p.name + ", " : "";
   lane.el.classList.remove("flash");
@@ -2440,7 +2466,7 @@ function onPass(i, pass) {
     return `<span class="chip${best ? " best" : ""}">${formatLap(s)}</span>`;
   });
   lane.recent.innerHTML = chips.join("");
-  window.C5X?.hud?.laps?.(lane, session.pilots[i].laps, session.mode);   // Android app: lap cards and bar chart
+  window.C5X?.hud?.laps?.(lane, session.pilots[i].laps, session.mode, session.pilots[i].goLap);   // Android app: lap cards and bar chart
   if (r.finished) {
     const place = session.standings().indexOf(i) + 1;
     const pos = cfg.pilots.length > 1 ? `, position ${place}` : "";
@@ -2448,7 +2474,7 @@ function onPass(i, pass) {
     else say(`${who}finished${pos}. ${spoken(r.totalS)} seconds`);
     if (session.finished()) setTimeout(stop, 1500);
   } else {
-    const tag = session.mode === "consec3" && r.bestConsec && r.lap > 3 ? ", best three" : r.best && r.lap > 1 ? ", best" : "";
+    const tag = session.mode === "consec3" && r.bestConsec && r.lap > 3 ? ", best three" : r.best && prevBest !== null ? ", best" : "";
     say(`${who}lap ${r.lap}, ${spoken(r.lapS)}${tag}`);
   }
 }
@@ -2472,7 +2498,7 @@ function stop() {
       rx: window.C5X?.rxEnd?.(),   // Android app: reception report
       pilots: cfg.pilots.map((p, i) => {
         const s = session.pilots[i];
-        return { pid: p.id, name: p.name, ch: channelName(p.mhz), mhz: p.mhz, laps: s.laps.slice(),
+        return { pid: p.id, name: p.name, ch: channelName(p.mhz), mhz: p.mhz, laps: s.laps.slice(), goLap: cfg.mode === "race" ? !!s.goLap : undefined,
                  drone: p.drone || null, droneName: window.C5X?.droneName?.(p.drone) || null,
                  total: s.finished && session.goT !== null ? s.finishT - session.goT : null };
       }),
@@ -2569,7 +2595,7 @@ function renderResults() {
       const order = session.raced ? session.standings() : cfg.pilots.map((_, i) => i);
       window.C5X.hud.results($("resultsCard"), {
         mode: cfg.mode, lapsToWin: cfg.laps, timeMin: cfg.timeMin ?? 3, date: Date.now(),
-        pilots: order.map(i => ({ name: cfg.pilots[i].name, ch: channelName(cfg.pilots[i].mhz), color: COLORS[i], laps: session.pilots[i].laps.slice(),
+        pilots: order.map(i => ({ name: cfg.pilots[i].name, ch: channelName(cfg.pilots[i].mhz), color: COLORS[i], laps: session.pilots[i].laps.slice(), goLap: !!session.pilots[i].goLap,
           droneName: window.C5X?.droneName?.(cfg.pilots[i].drone) || null,
           total: session.pilots[i].finished && session.goT !== null ? session.pilots[i].finishT - session.goT : null })),
       });
@@ -2722,7 +2748,7 @@ window.C5X?.hooks?.({
     countdown: $("countdown").hidden ? null : ($("countdown").dataset.osd || $("countdown").textContent),
     pilots: cfg.pilots.map((p, i) => {
       const s = session && session.pilots[i];
-      return { name: p.name, laps: s ? s.laps.slice() : [], lastT: s ? s.lastT : null,
+      return { name: p.name, laps: s ? s.laps.slice() : [], goLap: !!(s && s.goLap), lastT: s ? s.lastT : null,
                finished: !!(s && s.finished), total: s && s.finished && session.goT !== null ? s.finishT - session.goT : null };
     }),
   }),

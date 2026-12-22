@@ -59,6 +59,18 @@
     return "low";
   }
 
+  // « Premier à N tours » (1.0 RC) : le tour 1 va du GO au premier passage. Parti de la grille, c'est un tour
+  // partiel : il compte pour la course, jamais pour les records ni les statistiques. Les sessions récentes le
+  // disent (goLap) ; pour celles d'avant, on le reconnaît quand le temps total est la somme des tours.
+  function startLap(mode, p) {
+    if (mode !== "race" || !p || !Array.isArray(p.laps) || !p.laps.length) return false;
+    if (typeof p.goLap === "boolean") return p.goLap;
+    if (!isNum(p.total)) return false;
+    var sum = 0; p.laps.forEach(function (t) { sum += t; });
+    return Math.abs(p.total - sum) < 0.02;
+  }
+  function recLaps(mode, p) { var l = p && Array.isArray(p.laps) ? p.laps : []; return startLap(mode, p) ? l.slice(1) : l; }
+
   // ---- historique : lecture prudente --------------------------------------------------------
   // 1.1.1 : rien n'est jamais supprimé en silence. Une session est soit valide, soit réparée (cas
   // sûrs : date écrite en texte, identifiant ou nom de pilote manquant, identifiant en double),
@@ -226,7 +238,7 @@
       mode: o.mode, lapsToWin: o.lapsToWin, timeMin: o.timeMin, elapsedS: isNum(o.elapsedS) ? o.elapsedS : null,
       track: o.track || null, trackName: o.trackName || null, gate: o.gate || null, gateName: o.gateName || null,
       pilots: o.pilots.map(function (p) {
-        return { pid: p.pid || null, name: p.name, ch: p.ch, mhz: p.mhz, drone: p.drone || null, droneName: p.droneName || null, laps: validLaps(p.laps) };
+        return { pid: p.pid || null, name: p.name, ch: p.ch, mhz: p.mhz, drone: p.drone || null, droneName: p.droneName || null, laps: validLaps(p.laps), goLap: !!p.goLap };
       }),
     };
   }
@@ -254,7 +266,7 @@
       mode: live.mode, lapsToWin: live.lapsToWin, timeMin: live.timeMin, interruptedAt: live.savedAt,
       track: live.track || undefined, trackName: live.trackName || undefined, gate: live.gate || undefined, gateName: live.gateName || undefined,
       pilots: live.pilots.map(function (p) {
-        return { pid: p.pid, name: p.name, ch: p.ch, mhz: p.mhz, drone: p.drone, droneName: p.droneName, laps: p.laps.slice(), total: null };
+        return { pid: p.pid, name: p.name, ch: p.ch, mhz: p.mhz, drone: p.drone, droneName: p.droneName, laps: p.laps.slice(), goLap: live.mode === "race" ? !!p.goLap : undefined, total: null };
       }),
     };
   }
@@ -280,7 +292,7 @@
       var tr = s.track || "";
       if (f.track !== undefined && f.track !== "*" && tr !== f.track) return;
       s.pilots.forEach(function (p) {
-        var laps = validLaps(p.laps);
+        var laps = validLaps(recLaps(s.mode, p));
         if (!laps.length) return;
         if (f.pid && p.pid !== f.pid) return;
         if (f.drone && (p.drone || ("n:" + (p.droneName || ""))) !== f.drone) return;
@@ -295,6 +307,8 @@
     var all = [], sessions = {}, tracks = {};
     rs.forEach(function (r) { all = all.concat(r.laps); sessions[r.sid] = true; tracks[r.track] = true; });
     var st = stats(all);
+    // jamais à cheval sur deux sessions (AN-14) : le meilleur de chaque session, puis le meilleur de tous
+    st.consec3 = rs.reduce(function (b, r) { var c = consec(r.laps, 3); return c !== null && (b === null || c < b) ? c : b; }, null);
     var series = rs.slice().sort(function (a, b) { return a.date - b.date; }).map(function (r) {
       var x = stats(r.laps, st.best);
       return { date: r.date, sid: r.sid, n: x.n, best: x.best, mean: x.mean, median: x.median, sd: x.sd, nearPb: x.nearPb, consec3: x.consec3 };
@@ -339,6 +353,7 @@
 
   return {
     SCHEMA: SCHEMA, NEAR_PB: NEAR_PB, MIN_LAPS: MIN_LAPS,
+    startLap: startLap, recLaps: recLaps,
     stats: stats, consec: consec, quantile: quantile, reliability: reliability,
     parseHistory: parseHistory, validateSession: validateSession, checkSessions: checkSessions, upsert: upsert, newId: newId,
     migrate: migrate, detachByName: detachByName, mergePilots: mergePilots,

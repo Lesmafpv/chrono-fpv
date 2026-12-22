@@ -7,6 +7,15 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
 
+**Fiabilité (corrections de l'audit, version de test, non essayée sur téléphone)**
+- L'historique est récupéré depuis sa copie de secours si le stockage de l'appli a été vidé.
+- Stockage plein : tes sessions sont gardées et un message te prévient.
+- Restaurer une sauvegarde remplace vraiment toutes les données.
+- Reprendre une course interrompue : le chrono repart au bon endroit.
+- « Premier à N tours » : le tour du départ compte pour la course, mais plus pour les records ni les moyennes.
+- Fin du temps et compte à rebours : plus de tour perdu quand la gate est franchie au mauvais moment.
+- « 3 consécutifs » : calculé session par session.
+
 **Mise à jour du pont XIAO par Bluetooth (10e lot, version de test, non essayée sur matériel)**
 - Nouveau bloc « Pont XIAO en Bluetooth » dans « Mettre à jour un firmware » : envoi du firmware du pont sans câble, avec vérification d'intégrité ; en cas d'échec le boîtier garde son firmware.
 - Une écriture par USB du pont v9 est nécessaire une première fois ; le flash USB reste inchangé.
