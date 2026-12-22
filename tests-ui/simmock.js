@@ -19,5 +19,5 @@
   N.getDevices = () => window.__known ? JSON.stringify([{ vendorId: 0x303A, productId: 0x1001 }]) : "[]";
   N.read = () => { if (!open) return "!"; const now = S.speed ? window.__now() : performance.now() / 1000 - S.lat / 1000; if (S.mute || !live) { last = now; } else { if (last === null) last = now; const dt = 1 / S.rate; let k = 0; while (last < now && k++ < 20000) { rec(last); last += dt; } }
     if (!q.length) return ""; const u = Uint8Array.from(q); q = []; return b64(u); };
-  N.write = s => { const t = atob(s); w0(s); const m = /pilots ([\d,]+)/.exec(t); if (m) list = m[1].split(",").map(Number); if (/status/.test(t)) { live = true; push(frame("T", new TextEncoder().encode("C5MK firmware 1.3.1 sim"))); } return t.length; };
+  N.write = s => { const t = atob(s); w0(s); const m = /pilots ([\d,]+)/.exec(t); if (m) list = m[1].split(",").map(Number); if (/status/.test(t)) { live = true; push(frame("T", new TextEncoder().encode("C5MK firmware 1.3.1 sim"))); } if (S.ant && /^ant\b/m.test(t)) push(frame("T", new TextEncoder().encode("ant " + S.ant + "\n"))); if (S.info && /^!info/m.test(t)) push(frame("T", new TextEncoder().encode(S.info + "\n"))); return t.length; };
 })();
