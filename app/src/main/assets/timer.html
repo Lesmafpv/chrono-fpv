@@ -521,7 +521,7 @@ body .vx .vx-ch, body .vx .vx-big { font-weight: 500; }
         <h2>Sensitivity</h2>
         <div class="seg" id="segSens"><button data-v="vlow">Very low</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button><button data-v="auto">Auto</button></div>
         <p class="muted" id="sensHint" style="margin-top:8px;white-space:pre-line"></p>
-        <div id="algoBox" style="margin-top:16px">
+        <div id="algoBox" style="margin-top:16px" hidden>
           <p id="algoTitle" style="margin:0 0 8px;font-weight:700;color:var(--soft)">Detection algorithm</p>
           <div class="seg" id="segAlgo"><button data-v="classic">Classic</button><button data-v="peak">Smoothed peak</button></div>
           <p class="muted" id="algoHint" style="margin-top:8px"></p>
@@ -1676,6 +1676,10 @@ const cfg = Object.assign({
   algo: "classic", algoCompare: false,   // Android app: detection algorithm ("classic" | "peak"), side-by-side comparison
 }, (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (e) {} };
+// Android app (1.0 RC): « Pic lissé » (PeakDetector) is withdrawn for now, it doesn't work well enough. Its code stays
+// here, unused: true brings the option and the comparison back. An older setting or a restored backup goes back to Classic.
+const PEAK_OPTION = false;
+if (!PEAK_OPTION && (cfg.algo !== "classic" || cfg.algoCompare)) { cfg.algo = "classic"; cfg.algoCompare = false; save(); }
 // Android app: every pilot has a permanent id; the name is only a label (history, stats).
 const newPilotId = () => "p" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
 if (cfg.pilots.some(p => !p.id)) { cfg.pilots.forEach(p => { if (!p.id) p.id = newPilotId(); }); save(); }
@@ -1985,7 +1989,7 @@ function calResults() {
 const link = new C5Link();
 let detectors = [];                 // one per pilot
 let shadows = [];                   // comparison mode: the OTHER algorithm, same readings, never counts laps
-const detClass = a => a === "peak" ? PeakDetector : PassDetector;
+const detClass = a => PEAK_OPTION && a === "peak" ? PeakDetector : PassDetector;
 const makeDet = (p, alt) => new (detClass(alt ? (cfg.algo === "peak" ? "classic" : "peak") : cfg.algo))({ ...thresholds(p), minLapS: cfg.minLapS });
 const buildDetectors = () => {
   detectors = cfg.pilots.map(p => makeDet(p, false));
@@ -2304,6 +2308,7 @@ $("btnAddPilot").onclick = () => {
 };
 // Android app: detection algorithm (classic thresholds / smoothed peak), only changed on the setup screen.
 function renderAlgo() {
+  $("algoBox").hidden = !PEAK_OPTION;
   const en = window.C5LANG === "en";
   $("algoTitle").textContent = en ? "Detection algorithm" : "Algorithme de détection";
   const bs = $("segAlgo").children;

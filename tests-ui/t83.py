@@ -58,10 +58,6 @@ async def main():
                     await pg.click("#segSens [data-v=%s]"%sv); await pg.wait_for_timeout(350)
                     cs=[colored(await paint("#segSens [data-v=%s]"%k)) for k in ["vlow","low","medium","high","auto"]]
                     check(cs==[k==sv for k in ["vlow","low","medium","high","auto"]], "%s : sensibilité %s : seul ce bouton est coloré"%(tag,sv))
-                for al in ["peak","classic"]:
-                    await pg.click("#segAlgo [data-v=%s]"%al); await pg.wait_for_timeout(350)
-                    cs=[colored(await paint("#segAlgo [data-v=%s]"%k)) for k in ["classic","peak"]]
-                    check(cs==[k==al for k in ["classic","peak"]], "%s : algorithme %s : seul ce bouton est coloré"%(tag,al))
                 await pg.click("#c5xHmSess [data-v=practice]"); await pg.wait_for_timeout(500)
                 a=await paint("#c5xHmSess [data-v=practice]"); r=await paint("#c5xHmSess [data-v=race]")
                 check(colored(a) and not colored(r) and (await state())[0]=="practice", "%s : Entraînement touché (la souris reste dessus) : bien coloré"%tag)

@@ -39,6 +39,11 @@ Le détecteur Classique (par défaut) n'est pas modifié. **Aucun essai en vol.*
 - Mesuré en simulation, avant → après : 1 pilote USB 51 → 72 passages sur 72 ; tours de 18 à 24 s 526 → 560 sur 560 ; tours de 35 à 50 s 531 → 560 sur 560. **Contrepartie : un peu plus de faux passages** sur signal très bruité (11 → 16 pour 560 tours de 35 à 50 s ; Classique : 0). Écart de datation inchangé (≈ 70 ms sur signal bruité ; Classique ≈ 5 ms).
 - Tests : 3 nouveaux dans `peak.test.mjs`, qui échouent sur l'ancien code ; vraie page (t08, t10 de l'audit), `t78`.
 
+### « Pic lissé » retiré de l'appli (22/12/2026, branche `ui-reorg`, à la demande de l'utilisateur)
+- Le détecteur ne fonctionne pas correctement pour le moment : l'option « Algorithme de détection » et la comparaison ne sont plus affichées, Classique est utilisé partout. Un ancien réglage ou une sauvegarde restaurée avec « Pic lissé » revient à Classique ; les autres réglages sont gardés.
+- Le code (`PeakDetector`) et ses tests restent en réserve, inactifs : `PEAK_OPTION` dans `timer.html`, `peak.test.mjs`, `reserve_pic_lisse.py`. Le détecteur Classique n'est pas modifié.
+- Tests : `t78` réécrit (option absente, réglages anciens), `t83` adapté.
+
 ### Corrections de l'audit, lot 5 (22/12/2026, branche `ui-reorg`, non publiée, demandées par l'utilisateur)
 Chronométrage, détection, seuils, protocoles, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone ni en vol.**
 - **AN-21** : une seule écoute à la fois (`ListenGate`) ; démarrer, arrêter, démarrer pendant le chargement du modèle ne laisse plus un second micro ouvert.

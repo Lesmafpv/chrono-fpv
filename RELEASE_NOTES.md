@@ -15,7 +15,6 @@ Le détail technique est dans `CHANGELOG.md`.
 - « Premier à N tours » : le tour du départ compte pour la course, mais plus pour les records ni les moyennes.
 - Fin du temps et compte à rebours : plus de tour perdu quand la gate est franchie au mauvais moment.
 - « 3 consécutifs » : calculé session par session.
-- « Pic lissé (bêta) » : ne perd plus de passages, y compris en USB avec un seul pilote.
 - Branchement USB : la connexion automatique ne se coupe plus toute seule.
 - Pendant une session : la touche Retour, la mise à jour d'un firmware ou un changement de taille du texte ne peuvent plus l'interrompre.
 - Mise à jour d'un firmware par USB : « Annuler » avant l'écriture laisse la carte intacte.
@@ -82,7 +81,6 @@ Le détail technique est dans `CHANGELOG.md`.
   pour les démarrages suivants dans Réglages › Affichage et voix › « Au démarrage ».
 
 **Améliorations**
-- Nouveau (bêta) : « Algorithme de détection » dans la sensibilité. « Classique » est inchangé et reste le réglage par défaut. « Pic lissé » lisse le signal et chronomètre le sommet de chaque passage, avec une hauteur minimale qui s'adapte à tes passages. Une case permet de comparer les deux sur la même séance (seul celui que tu as choisi compte les tours). Expérimental : pas encore essayé en vol.
 - Page Chrono réorganisée : « Paramètres de session » (drone, gate, piste, pilotes), puis « Mode de session », puis « Calibrer la gate ou utiliser un preset » (calibrage, sensibilité, tour minimum). La carte « Record perso » n'est plus affichée sur cette page (tes records sont conservés).
 - Réglages : nouvelle page « Outils de diagnostic » (diagnostic USB, liaison, puissance Bluetooth, niveau de la C5, test Wi-Fi OSD), avec un retour vers « Matériel et firmware ».
 - Le conseil « Petit circuit et petites gates » est retiré.

@@ -1,51 +1,28 @@
-# Détecteur « Pic lissé » (option) : réglage, persistance, comparaison, et une vraie séance avec le récepteur simulé.
+# « Pic lissé » retiré de l'appli (22/12/2026) : option invisible, détecteur Classique partout, anciens réglages ramenés à Classique.
+# Les tests de l'option elle-même sont dans reserve_pic_lisse.py.
 import asyncio, json
 from base import *
 ok=True
 def check(c,m):
     global ok
-    print(("OK  " if c else "FAIL")+" "+m); ok=ok and c
+    print(("OK  " if c else "FAIL")+" "+m); ok=ok and bool(c)
+VU="[...document.querySelectorAll('body *')].filter(e=>e.children.length===0&&e.getClientRects().length&&/pic liss|smoothed peak|algorithme de d|detection algorithm/i.test(e.textContent)).length"
+P=[{"id":"p1","name":"Marc","mhz":5658},{"id":"p2","name":"Léo","mhz":5843}]
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch()
-        ctx,pg=await page(b,{"theme":"neon","uiLang":"fr","voiceLang":"fr"}); E=pg.evaluate
-        cfg=lambda: E("JSON.parse(localStorage.getItem('c5mk.timer'))")
-        check(await E("!!document.getElementById('c5xHomeSensBox').querySelector('#segAlgo')"), "le choix d'algorithme est dans la section Calibrer/preset de la page Chrono")
-        check((await cfg()).get("algo","classic")=="classic" and (await E("C5X.algoState().active[0]"))=="PassDetector", "par défaut : Classique (PassDetector)")
-        check("Classique" in await E("document.querySelector('#segAlgo .on').innerText"), "bouton Classique actif")
-        await E("document.querySelector('#segAlgo [data-v=peak]').click()"); await pg.wait_for_timeout(300)
-        check((await cfg())["algo"]=="peak" and (await E("C5X.algoState().active[0]"))=="PeakDetector", "choisir Pic lissé : enregistré et détecteur remplacé")
-        check("Pic lissé" in await E("document.getElementById('algoHint').innerText") or "Lisse" in await E("document.getElementById('algoHint').innerText"), "explication affichée")
-        # séance avec le pic lissé, comparaison activée
-        await E("document.getElementById('chkAlgoCmp').click()"); await pg.wait_for_timeout(300)
-        check((await cfg())["algoCompare"]==True and (await E("C5X.algoState().shadow.length"))==1 and (await E("C5X.algoState().shadow[0]"))=="PassDetector", "comparaison : le détecteur classique tourne en parallèle")
-        await E("window.__peak=20; document.getElementById('btnStart').click()"); await pg.wait_for_timeout(22000)
-        laps=await E("(window.__lapsCount||0)")
-        txt=await E("document.getElementById('algoCmp').innerText")
-        print("   comparaison :", txt.replace("\n"," | "))
-        c=(await E("C5X.algoState().cmp[0]"))
-        check(len(c["main"])>=3, f"le pic lissé a compté {len(c['main'])} passages en 22 s (boucle simulée ~4 s)")
-        check(len(c["alt"])>=3, f"le classique a vu {len(c['alt'])} passages en parallèle")
-        check("communs" in txt and "Pic lissé" in txt, "texte de comparaison affiché")
-        await E("document.getElementById('btnStop').click()"); await pg.wait_for_timeout(600)
-        # retour au classique : rien d'autre ne change
-        await E("document.querySelector('#segAlgo [data-v=classic]').click()"); await pg.wait_for_timeout(300)
-        check((await E("C5X.algoState().active[0]"))=="PassDetector" and (await E("C5X.algoState().shadow[0]"))=="PeakDetector", "retour à Classique : rôles inversés pour la comparaison")
-        await E("document.getElementById('chkAlgoCmp').click()"); await pg.wait_for_timeout(300)
-        check((await E("C5X.algoState().shadow.length"))==0 and await E("document.getElementById('algoCmp').hidden"), "comparaison désactivée : plus de second détecteur, texte masqué")
-        # persistance après rechargement
-        await E("document.querySelector('#segAlgo [data-v=peak]').click()"); await pg.wait_for_timeout(300)
-        await pg.reload(); await pg.wait_for_timeout(2500)
-        check((await E("C5X.algoState().algo"))=="peak" and True, "le choix survit au rechargement")
-        # réglages > chronométrage : même bloc
-        await E("C5X.openSettings('timing')"); await pg.wait_for_timeout(600)
-        check(await E("!!document.querySelector('#c5xSlotSens #segAlgo')"), "le choix est aussi dans Réglages › Chronométrage")
-        check(not pg.errs, "aucune erreur JS "+str(pg.errs[:2])); await ctx.close()
-        # tailles / langue
-        for th,w,lang in [("neon",320,"fr"),("soleil",360,"en"),("osd",412,"fr"),("oled",1280,"en")]:
-            ctx,pg=await page(b,{"theme":th,"uiLang":lang,"voiceLang":lang},w=w,h=800); E=pg.evaluate; await pg.wait_for_timeout(800)
-            ov=await E("document.documentElement.scrollWidth>innerWidth"); t=await E("document.getElementById('algoTitle').innerText")
-            check(not ov and (t=="Detection algorithm")==(lang=="en") and not pg.errs, f"{th} {w}px {lang} : titre « {t} », débordement={ov}"); await ctx.close()
+        for lang in ("fr","en"):
+            for old in (None,{"algo":"peak","algoCompare":True}):
+                cfg={"pilots":P,"mode":"practice","laps":3,"minLapS":3,"sens":"high","customThresholds":False}; cfg.update(old or {})
+                ctx,pg=await page(b,{"theme":"neon","uiLang":lang,"voiceLang":lang},cfg=cfg); E=pg.evaluate; n=f"{lang}, {'ancien réglage Pic lissé + comparaison' if old else 'réglage normal'}"
+                a=await E("C5X.algoState()"); c=await E("JSON.parse(localStorage.getItem('c5mk.timer'))")
+                check(a["active"]==["PassDetector","PassDetector"] and a["shadow"]==[], f"{n} : Classique pour tous les pilotes")
+                check(not old or (c["algo"]=="classic" and not c["algoCompare"]), f"{n} : réglage ramené à Classique et enregistré"); check(c["sens"]=="high" and c["minLapS"]==3 and len(c["pilots"])==2, f"{n} : autres réglages gardés")
+                await E("document.querySelectorAll('#c5xHome details,#scrSetup details').forEach(d=>d.open=true);document.getElementById('btnToggleGraph').click()"); await pg.wait_for_timeout(300); v1=await E(VU)
+                await E("C5X.openSettings('timing')"); await pg.wait_for_timeout(500); v2=await E(VU); check(v1==0 and v2==0, f"{n} : option invisible sur la page Chrono et dans Réglages › Chronométrage")
+                check(await E("document.getElementById('segSens').getClientRects().length")>0, f"{n} : la sensibilité est toujours là"); check(not pg.errs, f"{n} : aucune erreur JS {pg.errs[:1]}"); await ctx.close()
+        ctx,pg=await page(b,{"uiLang":"fr"},cfg={"pilots":P[:1],"algo":"peak","algoCompare":True,"mode":"practice","minLapS":2,"sens":"medium"}); E=pg.evaluate
+        await E("window.__peak=20;document.getElementById('btnStart').click()"); await pg.wait_for_timeout(15000); check(len((await E("C5X.hooksRef().osdState().pilots[0].laps")))>=2 and await E("document.getElementById('algoCmp').hidden"), "séance : les tours sont comptés par Classique, pas de texte de comparaison"); await ctx.close()
         await b.close()
     print("RESULT","OK" if ok else "FAIL")
 asyncio.run(main())
