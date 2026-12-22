@@ -17,7 +17,7 @@
   function finir() { document.documentElement.classList.remove("attend"); }
   function langue(l) {
     if (l === "en" && !window.CF_EN) {
-      var sc = document.createElement("script"); sc.src = (document.documentElement.dataset.base || "") + "assets/js/en.js?v=20261222c";
+      var sc = document.createElement("script"); sc.src = (document.documentElement.dataset.base || "") + "assets/js/en.js?v=20261222e";
       sc.onload = function () { if (window.CF_EN) langue("en"); else finir(); }; sc.onerror = finir;
       document.head.appendChild(sc); return;
     }
@@ -309,7 +309,7 @@
   if (b3 && "IntersectionObserver" in window) {
     var io3 = new IntersectionObserver(function (e) {
       if (!e[0].isIntersecting) return; io3.disconnect();
-      var s = document.createElement("script"); s.src = (document.documentElement.dataset.base || "") + "assets/js/boitier3d.js?v=20261222c"; document.head.appendChild(s);
+      var s = document.createElement("script"); s.src = (document.documentElement.dataset.base || "") + "assets/js/boitier3d.js?v=20261222e"; document.head.appendChild(s);
     }, { rootMargin: "600px 0px" });
     io3.observe(b3);
   }
