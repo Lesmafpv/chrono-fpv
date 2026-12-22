@@ -43,7 +43,7 @@ async def main():
                 await E("document.getElementById('c5xMin70').scrollIntoView({block:'center'})"); await pg.screenshot(path="/tmp/t86_home.png")
                 await E("document.getElementById('c5xHcHead').click()"); await pg.wait_for_timeout(600)
                 txt=await E("(document.getElementById('c5xCalHelp')||{}).textContent||''")
-                check(("3" in txt) and ("IMD6" in txt) and await E("!!document.querySelector('#c5xCalHelp details.c5x-caldet')"), "fr : aide de calibration présente (inchangée)")
+                check(("À refaire si tu changes le circuit" in txt) and ("IMD6" in txt) and await E("!!document.querySelector('#c5xCalHelp details.c5x-caldet')"), "fr : aide de calibration présente")
             check(not await E("document.documentElement.scrollWidth>innerWidth") and not pg.errs, f"{lang} : pas de débordement ni d'erreur {pg.errs[:2]}")
             await ctx.close()
         ctx,pg=await page(b,{"theme":"neon","uiLang":"fr"},400,860); E=pg.evaluate; await pg.wait_for_timeout(1000)

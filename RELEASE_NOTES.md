@@ -7,6 +7,13 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ## Chrono FPV – Version 1.0 RC 1 (Release Candidate, pas encore publiée)
 
+**Calibration de la gate en vol (version de test, non essayée sur téléphone ni en vol)**
+- Nouvelle calibration : tu fais 5 tours normaux, tu dis combien de fois tu es passé dans la gate, et l'appli apprend à la reconnaître. Elle remplace la calibration avec le drone tenu à la main.
+- Petits circuits : l'appli apprend aussi les endroits qui passent tout près de la gate, pour les ignorer et éviter les faux tours.
+- Le résultat montre ton vol, les passages reconnus et tes temps, dit si la gate se détache bien et conseille quoi changer.
+- Une calibration par pilote ; tes anciennes gates restent utilisables.
+- Tutoriel et aides mis à jour.
+
 **Fiabilité (corrections de l'audit, version de test, non essayée sur téléphone)**
 - L'historique est récupéré depuis sa copie de secours si le stockage de l'appli a été vidé.
 - Stockage plein : tes sessions sont gardées et un message te prévient.
@@ -37,14 +44,14 @@ Le détail technique est dans `CHANGELOG.md`.
 
 **Conseils FPVGate pour la C5 (9e lot, version de test)**
 - Temps de tour minimum : case « Régler à N % de votre meilleur tour » (50 à 95 %, 70 % par défaut), basée sur le record de la piste choisie (décochée par défaut ; un réglage à la main la décoche).
-- Assistant « Calibrer la gate » : conseils (gate libre, passages de contrôle) et aide sur les canaux voisins (IMD6, puissance en pit).
+- Assistant « Calibrer la gate » : aide sur les canaux voisins (IMD6, puissance en pit).
 
 **Présentation (8e lot, version de test)**
 - Page Chrono : « Paramètres de session », « Mode de session » et « Calibrer la gate ou utiliser un preset » ont le même style (flèche et couleur d'accent).
 
 **Modifications (7e lot, version de test)**
 - Le code source du pont XIAO n'est plus dans l'appli (il reste sur GitHub) ; la communication avec le pont est inchangée.
-- Le calibrage de la gate est marqué « BÊTA » (il fonctionne comme avant).
+- Le calibrage de la gate est marqué « BÊTA ».
 - Le conseil pour les petits circuits (prise IPEX) est de retour dans Matériel et firmware › Antenne.
 
 **Corrections (6e lot, version de test)**

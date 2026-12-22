@@ -39,19 +39,6 @@ async def go(b):
     ctx,pg=await sim(b,{"up":900},C(),{"f1Start":False}); E=pg.evaluate; await E(GO); await pg.wait_for_timeout(1000); await E("__s.mute=true"); await pg.wait_for_timeout(8500)
     check(not await E(RUN) and "Départ annulé" in await E(NOTE), f"mesures jamais revenues : départ annulé après 5 s (en cours {await E(RUN)}, message « {(await E(NOTE))[:40]} »)"); await ctx.close()
     ctx,pg=await sim(b,{"up":900,"mute":True},C("practice"),{}); E=pg.evaluate; await E(GO); await pg.wait_for_timeout(3500); check(await E(RUN), "entraînement : démarre comme avant (pas de GO)"); await ctx.close()
-async def cal(pg,i,lv,mhz):
-    E=pg.evaluate; await E("C5X.hooksRef().calibrate()"); await pg.wait_for_timeout(200)
-    await E("(i)=>{const s=document.querySelector('#calPilot [data-i=\"'+i+'\"]');if(s)s.click()}",i); await E("document.getElementById('calGo').click()")
-    for k,v in enumerate(lv):
-        await E("([m,v])=>{__s.base=__s.base||{};__s.base[m]=v}",[str(mhz),v]); await pg.wait_for_timeout(250); await E("document.getElementById('calMeasure').click()"); await pg.wait_for_timeout(4500 if k==0 else 3500)
-    r=await E("[document.getElementById('calGateName')?.value,document.getElementById('calOthers')?.innerText||'']"); await E("document.getElementById('calApply')?.click()"); await pg.wait_for_timeout(300); return r
-async def gate(b):
-    ctx,pg=await sim(b,{"up":900},C("practice",2,sens="auto",customThresholds=False),{}); E=pg.evaluate; G="JSON.parse(localStorage.getItem('c5x.gates')).map(g=>[g.name,g.enter,g.exit])"
-    a=await cal(pg,0,[-60,-40,-41,-39,-40,-36,-54],5658); g0=await E(G); check(a[0]=="Gate 1" and "Léo" in a[1] and "Moyenne" in a[1], f"calibration de Marc : prévient pour Léo « {a[1]} »")
-    c=await cal(pg,1,[-60,-48,-49,-47,-48,-45,-56],5843); g1=await E(G)
-    check(c[0]=="Gate 2" and g1[0]==g0[0] and len(g1)==2, f"calibration de Léo : nouveau nom, gate de Marc gardée {g1}")
-    d=await cal(pg,0,[-60,-42,-43,-41,-42,-38,-55],5658); g2=await E(G); check(d[0]=="Gate 1" and len(g2)==2 and g2[1]==g1[1], f"Marc recalibré : sa propre gate est reproposée {d[0]}"); check(not pg.errs,f"aucune erreur JS {pg.errs[:1]}"); await ctx.close()
-    ctx,pg=await sim(b,{"up":900},C("practice",1),{}); a=await cal(pg,0,[-60,-40,-41,-39,-40,-36,-54],5658); c=await cal(pg,0,[-60,-42,-43,-41,-42,-38,-55],5658); check(a[0]==c[0]=="Gate 1" and not a[1], "un seul pilote : comme avant (même modèle mis à jour)"); await ctx.close()
 OLD="delete Array.prototype.at;"
 async def webview(b):
     for ver,lang,dead in ((74,"fr",True),(83,"fr",False),(83,"en",False)):
@@ -100,7 +87,7 @@ async def vue(b):
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(); sel=sys.argv[1] if len(sys.argv)>1 else ""
-        for f in (go,gate,webview,cle,perm,vue):
+        for f in (go,webview,cle,perm,vue):
             if not sel or f.__name__ in sel.split(","):
                 try: await f(b)
                 except Exception as e: check(False,f"{f.__name__} : exception {str(e)[:200]}")

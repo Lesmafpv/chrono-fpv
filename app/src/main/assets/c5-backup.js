@@ -25,7 +25,7 @@
     "c5x.prefs":   { what: "thème, couleurs, affichage, voix, OSD, piste choisie, analyse de réception", type: "object" },
     "c5x.history": { what: "historique des sessions (tours, statistiques, réception)", type: "array", check: checkHistory },
     "c5x.history.quarantine": { what: "sessions abîmées mises de côté, avec leurs données d'origine", type: "array" },
-    "c5x.calLog":  { what: "journal des 10 dernières calibrations de la gate (diagnostic)", type: "array" },
+    "c5x.calLog":  { what: "journal des 10 dernières calibrations de la gate, sans le signal (diagnostic)", type: "array" },
     "c5x.pilots":  { what: "fiches pilotes et leurs identifiants permanents", type: "array", check: checkIdList },
     "c5x.schema":  { what: "version du format de l'historique", type: "number" },
     "c5x.drones":  { what: "drones et leurs identifiants permanents", type: "array", check: checkIdList },

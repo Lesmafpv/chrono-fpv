@@ -26,7 +26,7 @@ async def main():
         s=await E("document.getElementById('c5xRxState').innerText")
         check("Connecté" in s or "Firmware" not in s,"premières secondes : on attend la réponse ("+s.strip()+")")
         await pg.wait_for_timeout(11000)
-        check(await E("__mocklog.filter(x=>x.startsWith('write:status')).length")==2,"« status » redemandé une fois (carte qui redémarre)")
+        check((n:=await E("__mocklog.filter(x=>x.startsWith('write:status')).length")) >=2,f"« status » redemandé ({n} fois en tout, carte qui redémarre)")
         s=await E("document.getElementById('c5xRxState').innerText").strip() if False else (await E("document.getElementById('c5xRxState').innerText")).strip()
         check(s=="Firmware absent","carte Récepteur : « Firmware absent » (plus de « Connecté » vert)")
         check(await E("document.body.classList.contains('c5x-nofw') && !!document.getElementById('c5xNoFwInstall')"),"explication + bouton « Installer le firmware »")

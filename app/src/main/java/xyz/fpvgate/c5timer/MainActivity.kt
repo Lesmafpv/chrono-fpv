@@ -811,7 +811,7 @@ class MainActivity : Activity() {
                 val uri: Uri = FileProvider.getUriForFile(this, "$packageName.files", f)
                 val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri)
                     .putExtra(Intent.EXTRA_SUBJECT, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                ui.post { startActivity(Intent.createChooser(send, tr("Envoyer la sauvegarde", "Send the backup"))) }
+                ui.post { startActivity(Intent.createChooser(send, if (name.contains("-vol-")) tr("Envoyer le signal du vol", "Send the flight signal") else tr("Envoyer la sauvegarde", "Send the backup"))) }
             } catch (e: Exception) { toast(tr("Partage impossible : ${e.message}", "Couldn't share: ${e.message}")) }
         }.start()
     }

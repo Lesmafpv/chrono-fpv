@@ -39,6 +39,19 @@ Le détecteur Classique (par défaut) n'est pas modifié. **Aucun essai en vol.*
 - Mesuré en simulation, avant → après : 1 pilote USB 51 → 72 passages sur 72 ; tours de 18 à 24 s 526 → 560 sur 560 ; tours de 35 à 50 s 531 → 560 sur 560. **Contrepartie : un peu plus de faux passages** sur signal très bruité (11 → 16 pour 560 tours de 35 à 50 s ; Classique : 0). Écart de datation inchangé (≈ 70 ms sur signal bruité ; Classique ≈ 5 ms).
 - Tests : 3 nouveaux dans `peak.test.mjs`, qui échouent sur l'ancien code ; vraie page (t08, t10 de l'audit), `t78`.
 
+### Calibration de la gate en vol (22/12/2026, branche `ui-reorg`, à la demande de l'utilisateur)
+Remplace l'ancienne calibration (drone tenu à la main dans les coins), qui ne voyait ni les vrais tours ni les branches du circuit proches de la gate. **Aucun essai sur téléphone ni en vol : chiffres issus de vols simulés.**
+- **Écrans** (`c5-flyui.js`) : consignes, enregistrement de 5 tours normaux, nombre de passages annoncé par le pilote, courbe du vol avec les passages reconnus, temps des tours, verdict (bien reconnue / marge moyenne / difficile) et conseils, nom de la gate. Si le compte semble faux, un autre nombre est proposé.
+- **Calcul** (`c5-flycal.js`) : cherche la suite de bosses la plus forte et la plus régulière, puis apprend la force de la gate, et la force et le moment dans le tour des autres endroits.
+- **Détection avec une gate calibrée** (`FlyDetector`, accord de l'utilisateur le 22/12) : `PassDetector` découpe le signal, un filtre décide si la bosse est la gate ou un autre endroit (`rejected: "elsewhere"`, compté dans l'analyse de réception). Temps minimum : celui du réglage, plafonné à 60 % du tour appris. Signal resté haut plus de 4 s (drone allumé ou posé) : nouveau niveau de fond (8 s avec `PassDetector`). **Sans gate calibrée en vol, `PassDetector`, les préréglages et l'Auto sont inchangés.**
+- Réglages : modèle par pilote (`p.fly`), `cfg.flyOn` ; choisir une sensibilité ou des seuils à la main l'arrête, choisir la gate dans la liste la remet. Un modèle abîmé est ignoré. Les anciennes gates restent utilisables, marquées « ancienne calibration ».
+- « Envoyer le signal du vol » : fichier JSON (temps, niveaux, résultat, sans nom de pilote) pour vérifier la méthode sur un vrai circuit.
+- Tutoriel et aides réécrits pour cette méthode, français et anglais.
+- Simulation, 100 circuits type RaceGOW, branche à 45-70 cm de la gate, séances de 20 tours : 78 % de séances sans aucune erreur (1,9 % de passages manqués, 0,7 % de faux) ; avec un blindage de 8 dB sur les côtés : 97 %. Ancienne calibration, même méthode de mesure : 15 % et 48 %. Annonce du passage et précision des temps au moins aussi bonnes qu'avant (écart médian 7 à 11 ms).
+- Limites : une branche à moins de 40 cm sans blindage reste difficile (60 %) ; un signal très agité aussi (35 %). Drone allumé moins de 3 s avant de voler : les 1 à 2 premiers passages peuvent être perdus (comme avant).
+- Retirés : `c5-calib.js`, `calib.test.mjs`, l'animation « bon côté du drone », `t24`, `t68`.
+- Tests : `flycal.test.mjs` (9, vols simulés `flysim.mjs`), `t95` (vraie page, vols rejoués) ; `t8`, `t59`, `t79`, `t86`, `t93`, `t94`, `tuto.test.mjs` adaptés. `t61` attendait 2 envois de « status » : la relecture du firmware en fait plus depuis une correction précédente, attente mise à jour.
+
 ### « Pic lissé » retiré de l'appli (22/12/2026, branche `ui-reorg`, à la demande de l'utilisateur)
 - Le détecteur ne fonctionne pas correctement pour le moment : l'option « Algorithme de détection » et la comparaison ne sont plus affichées, Classique est utilisé partout. Un ancien réglage ou une sauvegarde restaurée avec « Pic lissé » revient à Classique ; les autres réglages sont gardés.
 - Le code (`PeakDetector`) et ses tests restent en réserve, inactifs : `PEAK_OPTION` dans `timer.html`, `peak.test.mjs`, `reserve_pic_lisse.py`. Le détecteur Classique n'est pas modifié.

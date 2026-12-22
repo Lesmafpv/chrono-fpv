@@ -99,9 +99,9 @@ async def main():
             if i<8: await nxt(E,pg,350)
         check("votre récepteur est connecté, en câble USB" in tx[1],"C5 déjà connecté : détecté et dit")
         check("Lesma" in tx[2] and "pas de pilote à sélectionner" in tx[2],"pilote existant : expliqué (nommé, pas de sélection inventée)")
-        check("déjà calibrée, « Gate RG »" in tx[3] and "Pas besoin de recommencer" in tx[3],"calibration déjà faite : signalée, sans demander de recommencer")
+        check("ancienne calibration" in tx[3] and "refaites-la en vol" in tx[3],"gate d'une ancienne calibration : conseille la calibration en vol")
         check("Course, max de tours" in tx[4],"mode réel annoncé (Max de tours)")
-        check("seuils" in tx[6] and "gate calibrée" in tx[6],"réglages : explique les seuils de la gate au lieu de la sensibilité")
+        check("seuils fixes" in tx[6] and "ancienne calibration" in tx[6],"réglages : explique les seuils de la gate au lieu de la sensibilité")
         # appuis bloqués : un tap sur Démarrer pendant le tutoriel ne lance rien
         await E("C5Tuto.start(6)"); await pg.wait_for_timeout(500)
         await E("document.getElementById('btnStart').scrollIntoView({block:'center'})"); await pg.wait_for_timeout(300)

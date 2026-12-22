@@ -16,7 +16,8 @@
 <script src="c5-update.js"></script>
 <script src="c5-clock.js"></script>
 <script src="c5-say.js"></script>
-<script src="c5-calib.js"></script>
+<script src="c5-flycal.js"></script>
+<script src="c5-flyui.js"></script>
 <script src="c5-extras.js"></script>
 <script src="c5-flash.js"></script>
 <script src="c5-hud.js"></script>
@@ -172,19 +173,28 @@
   #countdown { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(10,12,15,.88);
     font: 900 min(40vw, 220px)/1 var(--mono); color: #fff; }
   #countdown.go { color: var(--ok); }
-  /* Android app: gate calibration */
+  /* Android app: gate calibration, in flight (c5-flyui.js) */
   #calib { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow-y: auto; }
   .calib-in { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 16px; }
   .calib-top { display: flex; align-items: baseline; gap: 10px; font-size: 20px; }
   .calib-top .muted { margin-left: auto; }
-  .calib-gate { width: 100%; max-width: 280px; height: auto; margin: 0 auto; display: block; }
   .calib-level { font: 600 44px/1.1 var(--mono); text-align: center; }
   .calib-level small { display: block; font: 14px var(--font-body); color: var(--muted); }
   .calib-bar { height: 14px; border-radius: 7px; background: var(--panel2); overflow: hidden; }
   .calib-bar i { display: block; height: 100%; width: 0; background: var(--accent-fill); transition: width .1s; }
-  .calib-cd { font: 700 64px/1 var(--mono); text-align: center; color: var(--accent); }
-  .calib-res td.num b { color: var(--ok); }
   .calib-warn { color: var(--warn); }
+  #calibBody { display: grid; gap: 14px; }
+  body.calib-run #c5xCalHelp, body.calib-run #calib .c5x-calnote { display: none; }   /* consignes : premier écran seulement */
+  .c5f-map { width: 100%; max-width: 340px; height: auto; margin: 0 auto; display: block; }
+  .c5f-steps { margin: 10px 0 0; padding-left: 22px; display: grid; gap: 6px; color: var(--soft); }
+  .c5f-live { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; } .c5f-live b { font-family: var(--mono); text-align: right; }
+  .c5f-shake { color: var(--warn); animation: c5fshake .4s; } @keyframes c5fshake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .c5f-rec { text-align: center; color: var(--bad); font-weight: 700; margin: 0; } .c5f-rec i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--bad); margin-right: 8px; animation: c5fblink 1.2s infinite; } @keyframes c5fblink { 50% { opacity: .25; } }
+  .c5f-cv { width: 100%; height: 150px; display: block; margin-top: 10px; background: var(--panel2); border-radius: 10px; }
+  .c5f-step { justify-content: center; margin: 16px 0 6px; } .c5f-step output { font-size: 44px; min-width: 80px; } .c5f-step button { width: 64px; min-height: 56px; }
+  .c5f-v { border-left: 6px solid var(--ok) !important; } .c5f-v.mid { border-left-color: var(--warn) !important; } .c5f-v.bad { border-left-color: var(--bad) !important; } .c5f-v h1 { margin: 0 0 6px; } .c5f-tip { color: var(--soft); margin: 8px 0 0; }
+  .c5f-leg { margin: 6px 0 0; } .c5f-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; } .c5f-leg i.g { background: var(--ok); } .c5f-leg i.o { border: 2px solid var(--warn); margin-left: 12px; }
+  .c5f-laps { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0; } .c5f-laps b { font-family: var(--mono); }
   body.calib-open { overflow: hidden; }
 
   /* results */
@@ -595,7 +605,7 @@ body .vx .vx-ch, body .vx .vx-big { font-weight: 500; }
 
 <div id="countdown" hidden></div>
 
-<!-- Android app: gate calibration assistant -->
+<!-- Android app: gate calibration, in flight (c5-flyui.js) -->
 <div id="calib" hidden><div class="calib-in">
   <div class="calib-top"><b>Calibrer la gate</b><span id="calibStep" class="muted"></span></div>
   <div id="calibBody"></div>
@@ -1673,6 +1683,7 @@ const DEFAULT_CHANNELS = [5658, 5732, 5843, 5917];   // R1 R3 R6 R8: the usual w
 const cfg = Object.assign({
   pilots: [{ name: window.C5LANG === "en" ? "Pilot 1" : "Pilote 1", mhz: 5658 }],
   mode: "practice", laps: 3, timeMin: 3, sens: "medium", voice: true, minLapS: 3, customThresholds: false,
+  flyOn: false,   // Android app: gates learned in flight in use (each pilot's model: p.fly)
   algo: "classic", algoCompare: false,   // Android app: detection algorithm ("classic" | "peak"), side-by-side comparison
 }, (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (e) {} };
@@ -1754,25 +1765,13 @@ function autoHint() {
   $("sensHint").textContent = SENSITIVITY.auto.hint + "\n" + parts.join("\n");
 }
 
-// ---- Android app: gate calibration ------------------------------------------------------
-// With the quad's VTX on at race power, the pilot measures the level 2 m from
-// the gate (the floor during a lap: on a small track the quad is never far from the
-// gate, and a 10 m reference set Entry too high, so passes were missed), then holds the quad in each corner of the
-// gate and in the middle, then just outside the gate, where false laps happen.
-// Entry goes halfway between that outside level and the weakest spot inside the
-// gate. With a shielded receiver the corners can be barely above the outside
-// level: then Entry targets the middle of the gate, so a pass beside the gate
-// no longer counts.
+// ---- Android app: gate calibration, in flight (1.0 RC) ------------------------------------
+// The old one measured the quad held by hand in the corners of the gate: it never saw the real laps, nor the part of
+// a small track that runs 50 cm from the gate, and false laps were counted. Now the pilot flies a few normal laps and
+// says how many times they went through the gate; c5-flycal.js finds the gate in that flight and learns what it looks
+// like, and what the other strong spots of the track look like. Screens: c5-flyui.js.
 let calib = null;
-const CAL_POINTS = [
-  { key: "far", label: "À 2 m de la gate", say: "Recule le drone à 2 mètres de la gate, face à elle.", en: "Move the quad back 2 metres from the gate, facing it.", hint: "À 2 m devant la gate, dans l'axe d'arrivée, à hauteur de vol. C'est le niveau de fond du vol sur un petit circuit. VTX allumé à la puissance de course (pas de pit mode).", ms: 4000 },
-  { key: "tl", label: "Coin haut gauche", say: "Coin haut gauche. Tourne le côté du drone qui émet le plus vers le centre de la gate.", en: "Top left corner. Turn the side of the quad that transmits the most towards the centre of the gate.", ms: 3000, x: 0, y: 0 },
-  { key: "tr", label: "Coin haut droit", say: "Coin haut droit.", en: "Top right corner.", ms: 3000, x: 1, y: 0 },
-  { key: "br", label: "Coin bas droit", say: "Coin bas droit.", en: "Bottom right corner.", ms: 3000, x: 1, y: 1 },
-  { key: "bl", label: "Coin bas gauche", say: "Coin bas gauche.", en: "Bottom left corner.", ms: 3000, x: 0, y: 1 },
-  { key: "c", label: "Centre de la gate", say: "Centre de la gate.", en: "Centre of the gate.", ms: 3000, x: .5, y: .5 },
-  { key: "out", label: "À côté de la gate", say: "À côté de la gate, sans passer dedans.", en: "Next to the gate, without going through it.", hint: "Là où tu as de faux tours : à 1 ou 2 m de la gate, sur le côté ou derrière, sans la traverser. Tiens le drone comme en vol.", ms: 3000 },
-];
+const calF1 = v => Number.isFinite(v) ? (window.C5LANG === "en" ? v.toFixed(1) : v.toFixed(1).replace(".", ",")) : "–";
 function calSay(fr, en) {
   try {
     if (!cfg.voice || !("speechSynthesis" in window)) return;
@@ -1780,217 +1779,82 @@ function calSay(fr, en) {
     speechSynthesis.speak(new SpeechSynthesisUtterance(window.C5X?.lang?.() === "en" ? en : fr));
   } catch (e) {}
 }
-const calMedian = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : NaN; };
-const calPct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : NaN; };
-const calF1 = v => Number.isFinite(v) ? (window.C5LANG === "en" ? v.toFixed(1) : v.toFixed(1).replace(".", ",")) : "–";
-
-function gateSvg(active) {
-  const pts = CAL_POINTS.filter(p => p.x !== undefined);
-  let s = '<svg class="calib-gate" viewBox="0 0 220 200" aria-hidden="true">' +
-    '<rect x="30" y="20" width="160" height="150" rx="6" fill="none" stroke="var(--line2)" stroke-width="10"/>' +
-    '<line x1="30" y1="170" x2="20" y2="195" stroke="var(--line2)" stroke-width="6"/><line x1="190" y1="170" x2="200" y2="195" stroke="var(--line2)" stroke-width="6"/>';
-  for (const p of pts) {
-    const done = calib && calib.results[p.key] !== undefined, on = active === p.key;
-    if (on && p.key !== "c") {   // Android app (1.1.1): arrow = strongest side of the quad towards the centre
-      const x0 = 48 + p.x * 124, y0 = 38 + p.y * 114, dx = 110 - x0, dy = 95 - y0, n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n;
-      const ax = x0 + ux * 20, ay = y0 + uy * 20, bx = x0 + ux * 52, by = y0 + uy * 52;
-      s += `<line x1="${ax}" y1="${ay}" x2="${bx - ux * 8}" y2="${by - uy * 8}" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/>` +
-        `<polygon points="${bx},${by} ${bx - ux * 12 - uy * 7},${by - uy * 12 + ux * 7} ${bx - ux * 12 + uy * 7},${by - uy * 12 - ux * 7}" fill="var(--accent)"/>` +
-        `<circle cx="110" cy="95" r="4" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
-    }
-    s += `<circle cx="${48 + p.x * 124}" cy="${38 + p.y * 114}" r="${on ? 15 : 10}" fill="${on ? "var(--accent-fill)" : done ? "var(--ok)" : "var(--panel2)"}" stroke="${on ? "var(--text)" : "var(--line2)"}" stroke-width="2"/>`;
+// A pilot whose gate was learned in flight: PassDetector only cuts the signal into bumps, the filter says which are the gate.
+const flyOn = p => !!(cfg.flyOn && p.fly && window.C5FlyCal?.valid(p.fly));
+class FlyDetector extends PassDetector {
+  constructor(model, opts) { super(opts); this.filter = new window.C5FlyCal.Filter(model); this.model = model; this.configure(opts); }
+  configure(o = {}) {
+    super.configure({ ...o, minLapS: 0, maxPassS: 4 });
+    // The minimum lap time still applies, but never beyond 60 % of the learned lap: it can't block a real pass.
+    this.guardS = this.model ? Math.min(o.minLapS ?? 3, 0.6 * this.model.T) : 0;
   }
-  return s + "</svg>";
+  reset() { super.reset(); this.filter?.reset(); }
+  newSession() { super.newSession(); this.filter.reset(); }
+  push(t, db) {
+    // Quad powered on or parked: longer than any pass, this is the room now (4 s here, 8 s in PassDetector).
+    if (this.inPass && t - this.start > this.maxPassS) { this.inPass = false; this.floor = this.v; this.samples = []; }
+    const last = this.lastLapT, pass = super.push(t, db);
+    if (!pass || pass.rejected) return pass;
+    this.lastLapT = last;
+    if (this.filter.push(pass) !== "gate") pass.rejected = "elsewhere";
+    else if (last !== null && pass.t - last < this.guardS) pass.rejected = "too-soon";
+    else this.lastLapT = pass.t;
+    return pass;
+  }
 }
-
 function openCalib() {
   const en = window.C5LANG === "en";
   if (!link.connected) { notice("Connect the receiver first.", true); window.C5X?.say?.(en ? "Connect the receiver first." : "Connecte d'abord le récepteur."); return; }
   if (running || scanning) { window.C5X?.say?.(running ? (en ? "Stop the running session before calibrating the gate." : "Arrête la séance en cours avant de calibrer la gate.") : (en ? "Finding your quad: wait for it to finish." : "Recherche du drone en cours : attends la fin.")); return; }
-  calib = { pilot: 0, step: -1, results: {}, samples: [], measuring: false, live: [], timer: null, feed: calFeed };
   $("calib").hidden = false;
   document.body.classList.add("calib-open");
   beep(1, 1, 0);   // unlock audio on this tap
-  calIntro();
-}
-function calFeed(i, db, x) {
-  if (!Number.isFinite(db) || i !== calib.pilot) return;
-  calib.live.push(db);
-  if (calib.live.length > 200) calib.live.shift();
-  if (calib.measuring) {
-    calib.samples.push(db);
-    if (x && ((x.flags & FLAG.CLIP) || x.clips > 0)) calib.sat = (calib.sat || 0) + 1;   // Android app (1.1.1): saturation
-  }
+  calib = window.C5FlyUI.open({
+    box: $("calibBody"), step: $("calibStep"), Detector: PassDetector, say: calSay, beep: (f, ms) => beep(f, ms),
+    // With several pilots, the name offered is this pilot's own gate, or a new one (never another pilot's).
+    pilots: cfg.pilots.map(p => ({ name: p.name, gate: window.C5X?.gateName?.(cfg.pilots.length > 1 ? p.gateProfile : cfg.gateProfile) || "" })),
+    nextGate: () => window.C5X?.nextGateName?.() || "",
+    note: i => {   // the others keep their sensitivity until they are calibrated too
+      const others = cfg.pilots.filter((q, k) => k !== i), rest = others.filter(q => !flyOn(q)).map(q => q.name), old = others.filter(flyOn).map(q => q.name), out = [];
+      if (rest.length) out.push(en ? `${rest.join(", ")}: still on the sensitivity setting. Calibrate each pilot in turn, one quad powered at a time.`
+        : `${rest.join(", ")} : toujours sur la sensibilité choisie. Calibre chaque pilote à son tour, un seul drone allumé à la fois.`);
+      if (old.length) out.push(en ? `${old.join(", ")}: keeps the earlier calibration. Do it again if the track or the receiver has moved.`
+        : `${old.join(", ")} : garde sa calibration précédente. Refais-la si le circuit ou le récepteur a changé.`);
+      return out.join(" ");
+    },
+    onApply: (i, r, name) => {
+      const p = cfg.pilots[i];
+      if (!cfg.flyOn) cfg.pilots.forEach(q => { delete q.fly; });   // models from another day must not come back by surprise (saved ones are in the gate list)
+      p.fly = r.model;
+      cfg.flyOn = true;
+      cfg.customThresholds = false;
+      name = name || window.C5X?.nextGateName?.() || "Gate";   // always saved: it can be picked again after a sensitivity
+      cfg.gateProfile = window.C5X?.saveGate ? window.C5X.saveGate(name, r.model) : null;
+      if (cfg.gateProfile) p.gateProfile = cfg.gateProfile; else delete p.gateProfile;
+      save(); closeCalib(); buildDetectors(); renderSetup();
+      const who = cfg.pilots.length > 1 ? (en ? " for " : " pour ") + p.name : "";
+      notice(en ? `Gate learned${who}. Saved as “${name}”. Fly a few laps to check that each pass counts once.`
+        : `Gate apprise${who}. Enregistrée sous « ${name} ». Fais quelques tours pour vérifier que chaque passage compte une fois.`);
+    },
+    onClose: () => closeCalib(),
+  });
 }
 function closeCalib() {
-  if (calib?.timer) clearInterval(calib.timer);
   calib = null;
   $("calib").hidden = true;
+  $("calibBody").innerHTML = "";
   document.body.classList.remove("calib-open");
   everyDet().forEach(d => d.reset());   // floors start again from the room
   tuners = cfg.pilots.map(() => new AutoTune());
 }
-function calIntro() {
-  $("calibStep").textContent = "";
-  const who = cfg.pilots.length > 1
-    ? `<h2>Quel pilote ?</h2><div class="seg" id="calPilot">${cfg.pilots.map((p, i) => `<button data-i="${i}" class="${i === calib.pilot ? "on" : ""}">${escapeHtml(p.name)}</button>`).join("")}</div>` : "";
-  $("calibBody").innerHTML = `<div class="card">${gateSvg(null)}
-    <p style="margin-top:12px">L'appli mesure le signal de ton drone à 2 m de la gate, dans chacun des 4 coins, au centre, puis juste à côté de la gate. Elle règle ensuite l'entrée et la sortie pour détecter les passages dans la gate sans compter ceux d'à côté.</p>
-    <ul class="muted" style="margin:10px 0 0;padding-left:20px;display:grid;gap:4px">
-      <li>Allume le drone, VTX sur le canal du pilote, à la puissance de course (pas de pit mode).</li>
-      <li>Tiens-le comme en vol, antenne vers le récepteur, dans l'ouverture de la gate.</li>
-      <li>Pour chaque position : mets-toi en place, touche « Mesurer » et ne bouge plus pendant 3 secondes.</li>
-    </ul></div>
-    ${window.C5X?.yawDemo ? C5X.yawDemo.html() : ""}
-    ${who ? `<div class="card">${who}</div>` : ""}
-    <button class="primary big" id="calGo">Commencer</button><button id="calCancel">Annuler</button>`;
-  const seg = $("calPilot");
-  if (seg) seg.onclick = e => { const b = e.target.closest("button"); if (b) { calib.pilot = +b.dataset.i; calIntro(); } };
-  $("calGo").onclick = () => calNext();
-  $("calCancel").onclick = closeCalib;
-  // Android app (1.1.1): "the right side of the quad" demo + live signal of this pilot
-  if (window.C5X?.yawDemo) {
-    C5X.yawDemo.start();
-    if (calib.timer) clearInterval(calib.timer);
-    calib.timer = setInterval(() => { if (calib) C5X.yawDemo.live(calMedian(calib.live.slice(-8))); }, 200);
-  }
-}
-function calNext() {
-  calib.step++;
-  if (calib.step >= CAL_POINTS.length) return calResults();
-  calPoint();
-}
-function calPoint(again) {
-  const P = CAL_POINTS[calib.step];
-  $("calibStep").textContent = `étape ${calib.step + 1} / ${CAL_POINTS.length}`;
-  if (!again) calSay(P.say, P.en);
-  $("calibBody").innerHTML = `<div class="card">${gateSvg(P.key)}
-      <h1 style="text-align:center;margin-top:10px">${P.label}</h1>
-      ${P.hint ? `<p class="muted" style="text-align:center">${P.hint}</p>` : `<p class="muted" style="text-align:center">${P.key === "c" ? "Drone dans l'ouverture de la gate, au centre." : "Drone dans l'ouverture de la gate, collé à ce coin, le côté qui émet le plus tourné vers le centre de la gate."}</p>`}
-    </div>
-    <div class="card"><div class="calib-level" id="calLevel">–<small id="calLevelSub">signal en direct</small></div>
-      <div class="calib-bar" style="margin-top:10px"><i id="calBar"></i></div></div>
-    <div id="calCd" class="calib-cd" hidden></div>
-    <button class="primary big" id="calMeasure">Mesurer</button>
-    <div class="row"><button id="calBack">${calib.step ? "← Position précédente" : "← Retour"}</button><button id="calCancel">Annuler</button></div>`;
-  $("calMeasure").onclick = calMeasure;
-  $("calCancel").onclick = closeCalib;
-  $("calBack").onclick = () => {
-    if (calib.step === 0) { calib.step = -1; return calIntro(); }
-    delete calib.results[CAL_POINTS[calib.step].key];
-    calib.step--; delete calib.results[CAL_POINTS[calib.step].key]; calPoint();
-  };
-  if (calib.timer) clearInterval(calib.timer);
-  calib.timer = setInterval(calLive, 100);
-}
-function calLive() {
-  if (!calib || !$("calLevel")) return;
-  const recent = calib.live.slice(-40), v = calMedian(recent), base = calib.results.far;
-  if (!Number.isFinite(v)) { $("calLevel").firstChild.textContent = "–"; $("calLevelSub").textContent = "aucune lecture : vérifie le canal du pilote"; return; }
-  const rel = Number.isFinite(base) ? v - base : null;
-  $("calLevel").firstChild.textContent = rel === null ? `${calF1(v)} dB` : `${rel >= 0 ? "+" : ""}${calF1(rel)} dB`;
-  $("calLevelSub").textContent = rel === null ? "signal en direct" : "au-dessus du niveau à 2 m de la gate";
-  $("calBar").style.width = `${Math.max(2, Math.min(100, rel === null ? (v + 90) * 1.6 : rel * 3.3))}%`;
-}
-function calMeasure() {
-  const P = CAL_POINTS[calib.step];
-  $("calMeasure").disabled = true;
-  $("calBack").disabled = true;
-  calib.samples = [];
-  calib.sat = 0;
-  calib.measuring = true;
-  beep(880, 120);
-  const t0 = performance.now(), cd = $("calCd");
-  cd.hidden = false;
-  const tick = setInterval(() => {
-    if (!calib) { clearInterval(tick); return; }
-    const left = P.ms - (performance.now() - t0);
-    cd.textContent = Math.max(0, Math.ceil(left / 1000));
-    if (left > 0) return;
-    clearInterval(tick);
-    calib.measuring = false;
-    beep(1320, 160);
-    const n = calib.samples.length;
-    if (n < 5) {
-      cd.hidden = true;
-      notice("");
-      $("calLevelSub").textContent = "Pas de signal reçu pendant la mesure : vérifie le canal du pilote et le VTX, puis recommence.";
-      $("calMeasure").disabled = false; $("calBack").disabled = false;
-      return;
-    }
-    calib.results[P.key] = calMedian(calib.samples);
-    calib.p90 = calib.p90 || {};
-    calib.p90[P.key] = calPct(calib.samples, 0.9);   // the strongest moments (reflections, a tilt of the quad)
-    if (P.key === "far") calib.spread = calPct(calib.samples, 0.9) - calMedian(calib.samples);
-    if (window.C5Calib) { calib.pts = calib.pts || {}; calib.pts[P.key] = C5Calib.stats(calib.samples, calib.sat); }   // Android app (1.1.1)
-    calNext();
-  }, 100);
-}
-function calResults() {
-  if (calib.timer) { clearInterval(calib.timer); calib.timer = null; }
-  $("calibStep").textContent = "résultat";
-  const r = calib.results, base = r.far, spread = Math.max(0, calib.spread || 0);
-  const pts = CAL_POINTS.slice(1).filter(p => p.key !== "out");
-  const rel = pts.map(p => ({ p, d: r[p.key] - base }));
-  // Android app (1.1.1): calculation and validation in c5-calib.js (same thresholds as before when
-  // the calibration is valid; refused with a precise reason when the thresholds don't fit the readings).
-  const labels = Object.fromEntries(CAL_POINTS.map(p => [p.key, window.C5T ? window.C5T(p.label) : p.label]));
-  const cr = C5Calib.compute(calib.pts || {}, labels);
-  const weakest = rel.find(x => x.p.key === cr.weakest) || rel[0];
-  const ok = cr.ok, enter = cr.enter, exit = cr.exit;
-  const warn = [...cr.reasons, ...cr.warnings].map(x => escapeHtml(x.text)).join("<br>");
-  try {   // the last 10 calibrations, to understand a failed one later
-    const log = JSON.parse(localStorage.getItem("c5x.calLog") || "[]");
-    log.push(C5Calib.diag(calib.pts || {}, cr, { pilot: cfg.pilots[calib.pilot]?.name, mhz: cfg.pilots[calib.pilot]?.mhz }));
-    localStorage.setItem("c5x.calLog", JSON.stringify(log.slice(-10)));
-  } catch (e) {}
-  const sgn = v => (v >= 0 ? "+" : "") + calF1(v);
-  const p = cfg.pilots[calib.pilot];
-  // Android app (1.0 RC): with several pilots, the name offered is this pilot's own gate model, or a new one.
-  // It used to be the last model of the session: calibrating a second pilot overwrote the first one's.
-  const ownGate = window.C5X?.gateName?.(cfg.pilots.length > 1 ? p.gateProfile : cfg.gateProfile) || "";
-  // Leaving Auto applies to everyone: the pilots without values of their own get the "Medium" ones. Said beforehand.
-  const others = cfg.sens === "auto" ? cfg.pilots.filter(q => q !== p && !Number.isFinite(q.enterDb)).map(q => q.name) : [];
-  const med = SENSITIVITY.medium;
-  const othersTxt = !others.length ? "" : window.C5LANG === "en"
-    ? ` ${others.join(", ")}: the Medium setting (${med.enterDb} / ${med.exitDb} dB) will be used instead of Auto until calibrated too.`
-    : ` ${others.join(", ")} : passage d'Auto au réglage Moyenne (${med.enterDb} / ${med.exitDb} dB) jusqu'à sa propre calibration.`;
-  calSay(ok ? "Calibration terminée." : "Calibration impossible.", ok ? "Calibration done." : "Calibration failed.");
-  $("calibBody").innerHTML = `<div class="card">${gateSvg(weakest.p.key)}
-      <table class="calib-res" style="margin-top:10px"><tr><th>Position</th><th class="num">écart</th></tr>
-      ${rel.map(x => `<tr><td>${x.p.label}${x === weakest ? " <span class=\"calib-warn\">(le plus faible)</span>" : ""}</td><td class="num">${sgn(x.d)} dB</td></tr>`).join("")}
-      ${Number.isFinite(r.out) ? `<tr><td>À côté de la gate <span class="calib-warn">(hors gate)</span></td><td class="num">${sgn(r.out - base)} dB</td></tr>` : ""}
-      </table><p class="muted" style="margin-top:8px">Niveau à 2 m de la gate : ${calF1(base)} dB · bruit ±${calF1(spread)} dB</p></div>
-    ${ok ? `<div class="card"><h2>Réglage proposé${cfg.pilots.length > 1 ? " pour " + escapeHtml(p.name) : ""}</h2>
-      <div class="calib-level">${calF1(enter)} / ${calF1(exit)} dB<small>entrée / sortie, au-dessus du niveau de fond</small></div>
-      <p class="muted" style="margin-top:8px">Appliqué comme valeurs personnalisées (Avancé : valeurs personnalisées). Tu pourras les ajuster sur le graphique RSSI.${cfg.sens === "auto" ? " La sensibilité Auto sera remplacée par ces valeurs fixes." : ""}</p>${othersTxt ? `<p class="calib-warn" id="calOthers" style="margin-top:8px">${escapeHtml(othersTxt.trim())}</p>` : ""}
-      <label style="display:block;margin-top:12px;color:var(--soft)">Enregistrer comme modèle de gate (facultatif)<input type="text" id="calGateName" maxlength="24" autocomplete="off" placeholder="ex. Gate 60 cm" value="${escapeHtml(ownGate || window.C5X?.nextGateName?.() || "")}" style="margin-top:6px"></label></div>` : ""}
-    ${warn ? `<div class="notice${ok ? "" : " err"}">${warn}</div>` : ""}
-    ${ok ? '<button class="primary big" id="calApply">Appliquer</button>' : ""}
-    <div class="row"><button id="calRedo">Recommencer</button><button id="calCancel">Annuler</button></div>`;
-  if (ok) $("calApply").onclick = () => {
-    const gateName = ($("calGateName")?.value || "").trim();   // Android app: gate models
-    cfg.gateProfile = gateName && window.C5X?.saveGate ? window.C5X.saveGate(gateName, enter, exit) : null;
-    if (cfg.gateProfile) p.gateProfile = cfg.gateProfile; else delete p.gateProfile;
-    p.enterDb = enter; p.exitDb = exit;
-    cfg.customThresholds = true;
-    if (cfg.sens === "auto") cfg.sens = "medium";
-    save();
-    closeCalib();
-    applyThresholds();
-    renderSetup();
-    notice(`Gate calibrée${cfg.pilots.length > 1 ? " pour " + p.name : ""} : entrée ${calF1(enter)} dB, sortie ${calF1(exit)} dB.` +
-      (cfg.gateProfile ? ` Modèle « ${gateName} » enregistré.` : ""));
-  };
-  $("calRedo").onclick = () => { calib.results = {}; calib.pts = {}; calib.step = -1; calNext(); };
-  $("calCancel").onclick = closeCalib;
-}
+// Back to a sensitivity setting: the learned gates are kept, pick one in the gate list to use it again.
+function flyOff() { if (!cfg.flyOn) return false; cfg.flyOn = false; cfg.gateProfile = null; save(); buildDetectors(); return true; }
 
 const link = new C5Link();
 let detectors = [];                 // one per pilot
 let shadows = [];                   // comparison mode: the OTHER algorithm, same readings, never counts laps
 const detClass = a => PEAK_OPTION && a === "peak" ? PeakDetector : PassDetector;
-const makeDet = (p, alt) => new (detClass(alt ? (cfg.algo === "peak" ? "classic" : "peak") : cfg.algo))({ ...thresholds(p), minLapS: cfg.minLapS });
+const makeDet = (p, alt) => !alt && flyOn(p) ? new FlyDetector(p.fly, { ...thresholds(p), minLapS: cfg.minLapS }) : new (detClass(alt ? (cfg.algo === "peak" ? "classic" : "peak") : cfg.algo))({ ...thresholds(p), minLapS: cfg.minLapS });
 const buildDetectors = () => {
   detectors = cfg.pilots.map(p => makeDet(p, false));
   shadows = cfg.algoCompare ? cfg.pilots.map(p => makeDet(p, true)) : [];
@@ -2024,6 +1888,7 @@ const lanes = [];                   // per pilot: running-screen elements
 let graphs = [];
 
 function thresholds(p) {
+  if (flyOn(p)) return { enterDb: p.fly.low, exitDb: p.fly.lowExit };   // Android app: only cuts the bumps, see FlyDetector
   const preset = SENSITIVITY[cfg.sens] || SENSITIVITY.medium;
   if (!cfg.customThresholds || cfg.sens === "auto") return preset;
   const enterDb = Number.isFinite(p.enterDb) ? Math.max(0.5, Math.min(80, p.enterDb)) : preset.enterDb;
@@ -2162,6 +2027,7 @@ link.addEventListener("state", e => {
 // Android app (1.1.1): the C5 restarted (or another C5 answers). Detection starts again from the
 // new readings; the lap in progress of each pilot isn't counted (no reliable start time).
 function onClockReset(info) {
+  calib?.clockReset();
   everyDet().forEach(d => d.reset());
   if (running && session) {
     session.clockReset();
@@ -2196,7 +2062,7 @@ link.addEventListener("record", e => {
     }
     if (i === 0 && Number.isFinite(x.filt)) { lvlAcc[0] += x.filt; lvlAcc[1]++; }   // niveau moyen (test de puissance Bluetooth), lecture seule
     if (rxa) { rxa.reading(i, x, detectors[i].floor, detectors[i].above()); if (pass) rxa.pass(i, pass, detectors[i].enterDb, detectors[i].exitDb); }
-    if (Number.isFinite(x.filt) && tuners[i] && tuners[i].push(x.t, x.filt, detectors[i], cfg.sens === "auto")) autoHint();
+    if (Number.isFinite(x.filt) && tuners[i] && tuners[i].push(x.t, x.filt, detectors[i], cfg.sens === "auto" && !flyOn(cfg.pilots[i]))) autoHint();
     if (Number.isFinite(x.filt)) graphs[i]?.push(x.t, detectors[i].above(), pass && !pass.rejected ? pass.t : null);
     if (pass && !pass.rejected) onPass(i, pass);
   }
@@ -2327,7 +2193,7 @@ for (const b of $("segAlgo").children) b.onclick = () => { cfg.algo = b.dataset.
 $("chkAlgoCmp").onchange = e => { cfg.algoCompare = e.target.checked; save(); buildDetectors(); renderSetup(); };
 { const p = document.createElement("p"); p.id = "algoCmp"; p.className = "muted"; p.hidden = true; p.style.cssText = "margin:10px 0 0;white-space:pre-line;font-size:13px"; $("signalCard").appendChild(p); }
 for (const b of $("segMode").children) b.onclick = () => { cfg.mode = b.dataset.v; save(); renderSetup(); };
-for (const b of $("segSens").children) b.onclick = () => { cfg.sens = b.dataset.v; save(); applyThresholds(); renderSetup(); };
+for (const b of $("segSens").children) b.onclick = () => { cfg.sens = b.dataset.v; save(); flyOff(); applyThresholds(); renderSetup(); };
 $("lapsMinus").onclick = () => { cfg.laps = Math.max(1, cfg.laps - 1); save(); renderSetup(); };
 $("timeMinus").onclick = () => { cfg.timeMin = Math.max(1, (cfg.timeMin ?? 3) - 1); save(); renderSetup(); };
 $("timePlus").onclick = () => { cfg.timeMin = Math.min(15, (cfg.timeMin ?? 3) + 1); save(); renderSetup(); };
@@ -2346,7 +2212,7 @@ $("minLapIn").onkeydown = e => { if (e.key === "Enter") e.target.blur(); };
 $("minLapIn").onfocus = e => e.target.select();
 $("minLapPlus").onclick = () => { cfg.minLapS = Math.min(60, +(cfg.minLapS + minLapStep(cfg.minLapS, true)).toFixed(1)); save(); applyThresholds(); renderSetup(); };
 $("chkVoice").onchange = e => { cfg.voice = e.target.checked; save(); };
-$("chkThresholds").onchange = e => { cfg.customThresholds = e.target.checked; save(); applyThresholds(); renderSetup(); };
+$("chkThresholds").onchange = e => { cfg.customThresholds = e.target.checked; if (e.target.checked) flyOff(); save(); applyThresholds(); renderSetup(); };
 
 // ---- sounds and voice -----------------------------------------------------------------------
 let audio = null;
@@ -2775,6 +2641,14 @@ $("btnCalib").onclick = openCalib;   // Android app
 function applyGateModel(id) {   // Android app
   const g = (window.C5X?.gates?.() || []).find(x => x.id === id);
   if (!g) return;
+  if (g.fly) {   // learned in flight: the same gate for every pilot, until each one is calibrated
+    cfg.pilots.forEach(p => { p.fly = JSON.parse(JSON.stringify(g.fly)); p.gateProfile = g.id; });
+    cfg.flyOn = true; cfg.customThresholds = false; cfg.gateProfile = g.id;
+    save(); buildDetectors(); renderSetup();
+    notice(window.C5LANG === "en" ? `Gate “${g.name}” in use.` : `Gate « ${g.name} » utilisée.`);
+    return;
+  }
+  flyOff();
   cfg.pilots.forEach(p => { p.enterDb = g.enter; p.exitDb = g.exit; delete p.gateProfile; });   // shared model: a later calibration gets a new name
   cfg.customThresholds = true;
   if (cfg.sens === "auto") cfg.sens = "medium";
@@ -2811,11 +2685,11 @@ window.C5X?.hooks?.({
   say: t => say(t, { key: "rx" }),   // Android app: reception alerts (voice off if the user turned it off)
   // Settings summary (c5-extras.js): read-only.
   summary: () => ({ pilots: cfg.pilots.map(p => ({ id: p.id, name: p.name, ch: channelName(p.mhz), mhz: p.mhz, drone: p.drone || null })),
-                    sens: cfg.sens, minLapS: cfg.minLapS, custom: cfg.customThresholds, voice: cfg.voice, mode: cfg.mode, laps: cfg.laps,
+                    sens: cfg.sens, minLapS: cfg.minLapS, custom: cfg.customThresholds, fly: cfg.pilots.map(p => flyOn(p) ? { gate: p.fly.gm, side: p.fly.others.filter(o => o.w >= 0.3).reduce((m, o) => Math.max(m, o.m), -Infinity), name: window.C5X?.gateName?.(p.gateProfile) || "" } : null), voice: cfg.voice, mode: cfg.mode, laps: cfg.laps,
                     thresholds: cfg.pilots.map(p => thresholds(p)) }),
   quick: i => {
     const p0 = cfg.pilots[Number.isInteger(i) && cfg.pilots[i] ? i : 0], gates = window.C5X?.gates?.() || [], g = gates.find(x => x.id === cfg.gateProfile);
-    const gateOn = g && cfg.customThresholds && cfg.sens !== "auto" && cfg.pilots.every(p => p.enterDb === g.enter && p.exitDb === g.exit);
+    const gateOn = g && g.fly ? cfg.flyOn && cfg.pilots.some(p => p.fly && p.gateProfile === g.id) : g && !cfg.flyOn && cfg.customThresholds && cfg.sens !== "auto" && cfg.pilots.every(p => p.enterDb === g.enter && p.exitDb === g.exit);
     return { pilots: cfg.pilots.map(p => p.name), drone: p0.drone || "", gate: gateOn ? g.id : "", running };
   },
   setDrone: (id, i) => { const p = cfg.pilots[Number.isInteger(i) && cfg.pilots[i] ? i : 0]; p.drone = id || null; save(); renderSetup(); },
@@ -2847,6 +2721,9 @@ window.C5X?.hooks?.({
   calibBlock: () => running ? "run" : scanning ? "scan" : null,
   applyGate: id => applyGateModel(id),
   calibrate: () => openCalib(),
+  flyOff: () => { const was = flyOff(); if (was) renderSetup(); return was; },
+  calibState: () => calib ? calib.state() : null,   // read-only (tests)
+  calibBack: () => { if (!calib) return false; calib.back(); return true; },
   // Boîtier 2 cartes (c5-extras.js) : lignes de commande vers la C5 (« bp … »)
   // et ses réponses texte.
   c5Send: l => link.send(l),

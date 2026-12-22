@@ -42,29 +42,7 @@ async def main():
         check(await E("document.getElementById('calib').hidden && !document.getElementById('scrSetup').hidden && !document.getElementById('c5xPrefs').offsetParent"), "Annuler : retour à l'écran Chrono")
         await E("document.getElementById('c5xHcHead').click()"); await pg.wait_for_timeout(600)
         check(await E("!document.getElementById('calib').hidden"), "« Calibrer la gate » ouvre la même calibration")
-        # parcours complet : mesures simulées, puis nom proposé par défaut et gate enregistrée
-        await ctx.close()
-        ctx,pg=await page(b,{"theme":"neon","uiLang":"fr","voiceLang":"fr"},init=GATES); E=pg.evaluate; await pg.wait_for_timeout(1000)
-        await E("document.getElementById('c5xHcHead').click()"); await pg.wait_for_timeout(600)
-        await E("document.getElementById('calGo').click()"); await pg.wait_for_timeout(300)
-        for k in range(8):
-            if not await E("!!document.getElementById('calMeasure')"): break
-            lvl = -60 if k == 0 else (-58 if k >= 6 else -45 + (k % 3))   # 2 m : faible ; dans la gate : fort ; à côté : faible
-            await E(f"window.__lvl={lvl}; document.getElementById('calMeasure').click()"); await pg.wait_for_timeout(4200)
-        txt=await E("document.getElementById('calibBody').innerText")
-        hasname=await E("!!document.getElementById('calGateName')")
-        if hasname:
-            nm=await E("document.getElementById('calGateName').value")
-            check(nm=="Gate 3" and await E("C5X.nextGateName()")=="Gate 3", "nom proposé par défaut : « "+nm+" » (jamais un nom déjà pris)")
-            await E("document.getElementById('calApply').click()"); await pg.wait_for_timeout(500)
-            names=await E("JSON.parse(localStorage.getItem('c5x.gates')).map(g=>g.name)")
-            check("Gate 3" in names and len(names)==3, "la calibration enregistre la gate : "+str(names))
-            opts=await E("[...document.querySelectorAll('#c5xQGate option')].map(o=>o.textContent)")
-            check(any(o.startswith("Gate 3") for o in opts), "la nouvelle gate apparaît dans la liste")
-        else:
-            print("   (étape nom non atteinte : "+txt[:700].replace(chr(10)," | ")+")")
-            await E("window.__lvl=undefined; document.getElementById('calCancel')&&document.getElementById('calCancel').click()")
-        await E("window.__lvl=undefined")
+        # (parcours complet de la calibration en vol : t95)
         await ctx.close()
         # calibration impossible : message visible (séance en cours)
         ctx,pg=await page(b,{"theme":"neon","uiLang":"fr","voiceLang":"fr"}); E=pg.evaluate; await pg.wait_for_timeout(800)

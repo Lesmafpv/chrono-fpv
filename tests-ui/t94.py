@@ -36,15 +36,6 @@ FR=re.compile(r"[éèêàùçœ«»]|\b(le|la|les|des|une|dans|pas|est|sur)\b")
 async def anglais(b):
     ctx,pg=await page(b,{"uiLang":"en","voiceLang":"en"},init=TTS); E=pg.evaluate
     check(await E("window.__uil")=="en","langue transmise à Android")
-    # 7 refus et avertissements de calibration
-    st=lambda med,p10=None,p90=None,sat=0:{"n":200,"med":med,"p10":med-1 if p10 is None else p10,"p90":med+1 if p90 is None else p90,"sat":sat}
-    base={k:st(-40) for k in("tl","tr","br","bl","c")}; base.update(far=st(-60),out=st(-56))
-    cas=[{**base,"tl":None},{**{k:st(-59.5) for k in base},"far":st(-60)},{**base,"out":st(-41)},{**base,"far":st(-60,-64,-48)},{**base,"far":st(-60,-62,-55)},{**base,"tl":st(-40,-52,-30)},{**base,"far":st(-60,sat=.9)},{**base,"c":st(-40,sat=.9)},{**base,"tl":st(-55)},{k:(st(-51) if k not in("far","out") else base[k]) for k in base}]
-    codes=set(); bad=[]
-    for c in cas:
-        r=await E("p=>{const l={tl:C5T('Coin haut gauche'),far:C5T('À 2 m de la gate'),c:C5T('Centre de la gate')};const r=C5Calib.compute(p,l);return r.reasons.concat(r.warnings).map(x=>[x.code,x.text])}",c)
-        for k,t in r: codes.add(k); (bad.append(t) if FR.search(t) else None)
-    check(len(codes)>=9 and not bad, f"calibration : {len(codes)} messages différents, tous en anglais {bad[:2]}")
     r=await E("['x','{}',JSON.stringify({format:'chrono-fpv-backup',formatVersion:99})].map(t=>C5Backup.inspect(t).error)"); check(all(r) and not any(FR.search(x) for x in r), f"sauvegarde refusée : en anglais {r[0]}")
     r=await E("C5Data.checkSessions([{id:1,date:'2026-01-01',pilots:[{laps:[-1]}]},{id:2,date:5,pilots:[{name:'A',laps:'x'}]},{date:'2026-01-02',pilots:[{laps:[5]}]}])"); s=json.dumps([r["repaired"],[x["problems"] for x in r["invalid"]],[x["label"] for x in r["invalid"]]],ensure_ascii=False); check("impossible time" in s and "rebuilt from the date" in s and not re.search(r"[éèàç«]",s), "sessions réparées ou mises de côté : en anglais")
     check(await E("C5Update.plainNotes('**Nouveautés**\\n- Un\\n\\n**English**\\n- One',700,'en')")=="• One","notes de version : partie anglaise seulement dans les réglages"); check(not pg.errs,f"aucune erreur JS {pg.errs[:1]}"); await ctx.close()

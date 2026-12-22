@@ -26,6 +26,7 @@ contraire ; **aucune version n'a encore été essayée sur le matériel réel** 
 | 1.0 RC1 + audit lot 4 | 22/12/2026 | branche ui-reorg (locale) | corrections AN-13, 15, 18, 19, 24, 28, 29, 30, 31, 34, 35 | 188 JS + 26 Kotlin + lint + UI (t93 …) : OK ; émulateur Android 11 pour AN-18 et AN-31 ; téléphone et vol : aucun | à valider | Chrono-FPV-1.0-rc1-interface26-test.apk |
 | 1.0 RC1 + audit lot 5 | 22/12/2026 | branche ui-reorg (locale) | corrections AN-21, 22, 23, 27, 32, 36 | 194 JS + 33 Kotlin + lint + UI (t94 …) : OK ; émulateur Android 11 (langue, notification, écoute vocale) ; téléphone et vol : aucun | à valider | Chrono-FPV-1.0-rc1-interface27-test.apk |
 | 1.0 RC1 sans Pic lissé | 22/12/2026 | branche ui-reorg (locale) | option « Pic lissé » retirée, code en réserve | 194 JS + 33 Kotlin + lint + UI (t78, t83, t91 …) : OK ; téléphone et vol : aucun | à valider | Chrono-FPV-1.0-rc1-interface28-test.apk |
+| 1.0 RC1 + calibration en vol | 22/12/2026 | branche ui-reorg (locale) | calibration de la gate en vol, filtre des autres endroits du circuit, ancienne calibration retirée | 190 JS + 33 Kotlin + lint + UI (t95 …) : OK ; vols simulés ; téléphone et vol : aucun | à valider | Chrono-FPV-1.0-rc1-interface29-test.apk |
 
 ## 1.0 RC1 — détail des tests
 - Référence avant modifications (bêta 4, mêmes tests) : JS 164/164, Kotlin 11/11, interface 39/39 (t24 à t71).

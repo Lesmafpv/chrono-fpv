@@ -45,10 +45,11 @@ async def main():
         async def grab(tag):
             for t in await E(DUMP): seen.add(t)
         async def hold_stop():
-            if not await pg.locator("#btnStop").is_visible(): return
-            await pg.locator("#btnStop").scroll_into_view_if_needed()
-            box = await pg.locator("#btnStop").bounding_box()
-            await pg.mouse.move(box["x"]+50, box["y"]+20); await pg.mouse.down(); await pg.wait_for_timeout(900); await pg.mouse.up(); await pg.wait_for_timeout(300)
+            for _ in range(4):   # machine chargée : un appui peut être trop court
+                if not await pg.locator("#btnStop").is_visible(): return
+                await pg.locator("#btnStop").scroll_into_view_if_needed()
+                box = await pg.locator("#btnStop").bounding_box()
+                await pg.mouse.move(box["x"]+50, box["y"]+20); await pg.mouse.down(); await pg.wait_for_timeout(1600); await pg.mouse.up(); await pg.wait_for_timeout(500)
         await grab("connect")
         await E("document.getElementById('btnConnect').click()"); await pg.wait_for_timeout(800)
         await E("document.getElementById('btnToggleGraph').click(); document.getElementById('btnSignalHelp').click(); document.querySelector('#advanced').open=true"); await pg.wait_for_timeout(500)
@@ -68,12 +69,7 @@ async def main():
         await pg.screenshot(path=f"l_{LANG}_prefs.png", full_page=True)
         await E("document.querySelector('#c5xTabs [data-tab=chrono]').click()"); await pg.wait_for_timeout(300)
         await E("document.getElementById('btnCalib').click()"); await pg.wait_for_timeout(200); await grab("cal0")
-        await E("document.getElementById('calGo').click()")
-        for lvl in [-70,-55,-58,-52,-54,-48]:
-            await E(f"window.__lvl={lvl}"); await pg.wait_for_timeout(400); await grab("cal")
-            await E("document.getElementById('calMeasure').click()"); await pg.wait_for_timeout(4500)
-        await grab("calres"); await pg.screenshot(path=f"l_{LANG}_cal.png")
-        await E("document.getElementById('calApply').click()"); await pg.wait_for_timeout(300); await grab("applied")
+        await E("document.getElementById('calCancel').click()"); await pg.wait_for_timeout(300)   # suite de la calibration en vol : t95
         await E("delete window.__lvl")
         open(f"seen_{LANG}.txt","w").write("\n".join(sorted(seen)))
         print("errors:", errs)

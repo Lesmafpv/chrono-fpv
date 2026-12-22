@@ -13,6 +13,8 @@ const variants = [
   { ...base, pilots: [{ name: "Pilote 1", ch: "R1" }, { name: "Pilote 2", ch: "R3" }], defaultPilots: false, allDefault: true },
   { ...base, pilots: [{ name: "Lesma", ch: "R1" }, { name: "Léo", ch: "R3" }], defaultPilots: false, allDefault: false },
   { ...base, gateTh: true, gateName: "Gate RG", enter: 14.5, exit: 7, sens: "low", sensLabel: "Basse" },
+  { ...base, gateTh: true, fly: true, flyAll: true, gateName: "Gate RG", sens: "low", sensLabel: "Basse" },
+  { ...base, gateTh: true, fly: true, flyAll: false, gateName: "", sens: "low", sensLabel: "Basse" },
   { ...base, sens: "auto", sensLabel: "Auto", mode: "consec3", fmtVisible: true, sessions: 12 },
 ];
 
@@ -48,12 +50,17 @@ test("adaptation aux états réels", () => {
   assert.match(C.STEPS[1].text(variants[1], "fr"), /connecté, en Bluetooth/);
   assert.match(C.STEPS[2].text(base, "fr"), /pilote par défaut/);
   assert.match(C.STEPS[2].text(variants[3], "fr"), /Lesma et Léo/);
-  assert.match(C.STEPS[3].text(variants[4], "fr"), /déjà calibrée, « Gate RG », avec une entrée à 14,5 décibels et une sortie à 7,0 décibels\. Pas besoin de recommencer/);
+  assert.match(C.STEPS[3].text(variants[4], "fr"), /ancienne calibration : refaites-la en vol/);
+  assert.match(C.STEPS[3].text(variants[5], "fr"), /déjà calibrée, « Gate RG »\. Pas besoin de recommencer/);
+  assert.match(C.STEPS[3].text(variants[6], "fr"), /Calibrez les autres à leur tour, un seul drone allumé à la fois/);
+  assert.match(C.STEPS[3].text(base, "fr"), /La calibration se fait en volant.*cinq tours normaux.*comptant vos passages/);
+  assert.match(C.STEPS[3].text(base, "en"), /Calibration is done in flight.*five normal laps/);
+  for (const v of variants) for (const l of ["fr", "en"]) assert.doesNotMatch(C.STEPS[3].text(v, l), /coins|corners|2 m|deux mètres/);   // plus rien de l'ancienne méthode
   assert.match(C.STEPS[3].text(base, "fr"), /préréglage de sensibilité Moyenne/);
   assert.match(C.STEPS[5].text(base, "fr"), /apparaissent ici dès que vous choisissez Course/);
-  assert.doesNotMatch(C.STEPS[5].text(variants[5], "fr"), /apparaissent ici/);
+  assert.doesNotMatch(C.STEPS[5].text(variants[7], "fr"), /apparaissent ici/);
   assert.match(C.STEPS[7].text(base, "fr"), /encore vide/);
-  assert.match(C.STEPS[7].text(variants[5], "fr"), /12 sessions enregistrées/);
+  assert.match(C.STEPS[7].text(variants[7], "fr"), /12 sessions enregistrées/);
 });
 
 test("découpage en phrases (pause / reprise à la phrase près)", () => {

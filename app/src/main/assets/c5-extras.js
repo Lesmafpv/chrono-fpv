@@ -372,11 +372,13 @@
       drones().map(function (d) { return '<option value="' + esc(d.id) + '"' + (d.id === sel ? " selected" : "") + ">" + esc(d.name) + "</option>"; }).join("") +
       '<option value="__manage">' + (en ? "+ Add / manage drones…" : "+ Ajouter / gérer les drones…") + "</option>";
   }
-  function saveGate(name, enter, exit) {
+  // Une gate apprise en vol garde son modèle (fly) ; les anciennes n'ont qu'une entrée et une sortie (écrites aussi
+  // avec le modèle : une sauvegarde relue par une ancienne version reste lisible).
+  function saveGate(name, fly) {
     var g = gates(), key = name.trim().toLowerCase();
     var found = g.filter(function (x) { return x.name.trim().toLowerCase() === key; })[0];
-    if (found) { found.name = name.trim(); found.enter = enter; found.exit = exit; found.date = Date.now(); }
-    else { found = { id: newId("g"), name: name.trim(), enter: enter, exit: exit, date: Date.now() }; g.push(found); }
+    if (found) { found.name = name.trim(); found.fly = fly; found.enter = fly.low; found.exit = fly.lowExit; found.date = Date.now(); }
+    else { found = { id: newId("g"), name: name.trim(), fly: fly, enter: fly.low, exit: fly.lowExit, date: Date.now() }; g.push(found); }
     saveJson(GATES_KEY, g);
     return found.id;
   }
@@ -402,13 +404,13 @@
     if (document.activeElement !== dSel) dSel.innerHTML = droneOptions(st.drone);
     if (document.activeElement !== gSel) {
       var sm = summary(), th0 = sm && sm.thresholds && sm.thresholds[0];
-      var curLbl = sm && sm.custom && sm.sens !== "auto" && th0 && !st.gate
+      var curLbl = sm && (sm.fly || []).some(Boolean) && !st.gate ? L("— gate calibrée en vol —", "— gate calibrated in flight —") : sm && sm.custom && sm.sens !== "auto" && th0 && !st.gate
         ? (en ? "— custom thresholds (" : "— seuils personnalisés (") + nb1(th0.enterDb) + " / " + nb1(th0.exitDb) + " dB) —"
         : (en ? "— current setting —" : "— réglage actuel —");
       gSel.innerHTML = (gs.length
         ? '<option value="">' + curLbl + "</option>" +
-          gs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === st.gate ? " selected" : "") + ">" + esc(g.name) + " (" + nb1(g.enter) + " / " + nb1(g.exit) + " dB)</option>"; }).join("")
-        : '<option value="">' + (sm && sm.custom && sm.sens !== "auto" && th0 && !st.gate ? curLbl + (en ? " · no saved gate" : " · aucune gate enregistrée") : (en ? "No saved gate" : "Aucune gate enregistrée")) + "</option>") +
+          gs.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === st.gate ? " selected" : "") + ">" + esc(g.name) + (g.fly ? "" : " (" + nb1(g.enter) + " / " + nb1(g.exit) + " dB)") + "</option>"; }).join("")
+        : '<option value="">' + (sm && ((sm.fly || []).some(Boolean) || sm.custom && sm.sens !== "auto" && th0) && !st.gate ? curLbl + (en ? " · no saved gate" : " · aucune gate enregistrée") : (en ? "No saved gate" : "Aucune gate enregistrée")) + "</option>") +
         '<option value="__calib">' + (en ? "+ Calibrate a gate…" : "+ Calibrer une gate…") + "</option>";
     }
   }
@@ -1298,10 +1300,10 @@
     linkLoss: [L("Mesures perdues entre la C5 et le téléphone", "Readings lost between the C5 and the phone"), L("Câble USB, adaptateur OTG ou téléphone trop chargé.", "USB cable, OTG adapter or overloaded phone.")],
     fails: [L("Mesures ratées par la C5", "Measurements failed on the C5"), L("Rare en temps normal : si ça dure, redémarre la C5 ou vérifie le firmware.", "Rare normally: if it persists, restart the C5 or check the firmware.")],
     saturation: [L("Saturation au passage", "Saturation at the gate"), L("Le signal dépasse ce que mesure la C5 : antenne de la gate trop près de la trajectoire. Éloigne-la un peu ; les temps restent bons mais la mesure du pic est écrêtée.", "The signal exceeds the C5's range: gate antenna too close to the line. Move it back a little; times stay fine but the peak is clipped.")],
-    lowMargin: [L("Passages souvent proches du seuil", "Passes often close to the threshold"), L("Un tour peut être manqué. Refais la calibration de la gate ou baisse la sensibilité d'entrée.", "A lap may be missed. Redo the gate calibration or lower the entry threshold.")],
+    lowMargin: [L("Passages souvent proches du seuil", "Passes often close to the threshold"), L("Un tour peut être manqué. Refais la calibration en vol ou baisse le seuil d'entrée.", "A lap may be missed. Redo the in-flight calibration or lower the entry threshold.")],
     floorUnstable: [L("Fond de bruit instable", "Unstable noise floor"), L("Autre émetteur, Wi-Fi ou vidéo proche du canal.", "Another transmitter, Wi-Fi or video near the channel.")],
-    spikes: [L("Pics de bruit proches du seuil", "Noise spikes near the threshold"), L("Risque de faux tours : refais la calibration ou augmente le seuil d'entrée.", "False lap risk: redo the calibration or raise the entry threshold.")],
-    noPass: [L("Mesures reçues mais aucun passage", "Readings received but no pass"), L("Mauvais canal, drone éteint, ou seuil trop haut : vérifie le canal puis calibre.", "Wrong channel, quad off, or threshold too high: check the channel then calibrate.")],
+    spikes: [L("Pics de bruit proches du seuil", "Noise spikes near the threshold"), L("Risque de faux tours : refais la calibration en vol ou augmente le seuil d'entrée.", "False lap risk: redo the in-flight calibration or raise the entry threshold.")],
+    noPass: [L("Mesures reçues mais aucun passage", "Readings received but no pass"), L("Mauvais canal, drone éteint, ou réglage à refaire : vérifie le canal puis calibre la gate en vol.", "Wrong channel, quad off, or settings to redo: check the channel then calibrate the gate in flight.")],
     fallback: [L("Mode de mesure de secours", "Fallback measuring mode"), L("Signalé par la C5 ; sans effet sur les temps.", "Reported by the C5; no effect on times.")],
   }; };
   function fmtT(t) { if (t == null) return "–"; var m = Math.floor(t / 60); return m + ":" + String(Math.floor(t - 60 * m)).padStart(2, "0"); }
@@ -1313,7 +1315,7 @@
       var t = T[c.k] || [c.k, ""];
       return '<div class="c5x-chk ' + c.level + '"><b>' + (c.i != null && names[c.i] ? esc(names[c.i]) + " · " : "") + t[0] + (c.v != null && (c.k === "linkLoss" || c.k === "fails") ? " (" + c.v + " %)" : "") + "</b><span>" + t[1] + "</span></div>";
     }).join("") + (calib ? '<button class="c5x-gocalib" data-gocalib="1">' + L("Ouvrir la calibration de la gate", "Open the gate calibration") + "</button>" +
-      '<p class="muted c5x-small">' + L("Rien n'est modifié automatiquement : c'est toi qui valides les nouveaux seuils.", "Nothing changes automatically: you confirm any new thresholds.") + "</p>" : "");
+      '<p class="muted c5x-small">' + L("Rien n'est modifié automatiquement : c'est toi qui appliques la nouvelle calibration.", "Nothing changes automatically: you apply the new calibration yourself.") + "</p>" : "");
   }
   function rxChart(p, rxs) {
     var se = p.series; if (!se || !se.mx || se.mx.length < 3) return '<p class="muted">' + L("Courbe non conservée pour cette session (ancienne session allégée).", "Chart not kept for this session (older session, trimmed).") + "</p>";
@@ -1373,7 +1375,8 @@
         '<h3 class="c5x-h3">' + L("Qualité de mesure dans le temps", "Measurement quality over time") + "</h3>" + rxTimeBar(p.time) +
         '<h3 class="c5x-h3">' + L("Passages", "Passes") + " (" + p.passes.length + ")</h3>" +
         '<div class="c5x-qleg">' + ["excellent", "good", "medium", "weak"].map(function (k) { return '<span><i style="background:' + RXC[k] + '"></i>' + lv[k] + " : " + (passLv[k] || 0) + "</span>"; }).join("") +
-          (p.rejected && (p.rejected["too-soon"] || p.rejected["too-long"]) ? '<span>' + L("rejetés : ", "rejected: ") + ((p.rejected["too-soon"] || 0) + (p.rejected["too-long"] || 0)) + "</span>" : "") + "</div>" +
+          (p.rejected && (p.rejected["too-soon"] || p.rejected["too-long"]) ? '<span>' + L("rejetés : ", "rejected: ") + ((p.rejected["too-soon"] || 0) + (p.rejected["too-long"] || 0)) + "</span>" : "") +
+          (p.rejected && p.rejected.elsewhere ? "<span>" + L("autres endroits du circuit ignorés : ", "other spots on the track ignored: ") + p.rejected.elsewhere + "</span>" : "") + "</div>" +
         '<h3 class="c5x-h3">' + L("Évolution du signal", "Signal over the session") + "</h3>" + rxChart(p, r) +
         '<h3 class="c5x-h3">' + L("Anomalies", "Anomalies") + "</h3>" + rxAnomHtml(p) + "</div>";
     });
@@ -2732,6 +2735,7 @@
     switch (id) {
       case "timing":
         if (!s) return "";
+        if ((s.fly || []).every(Boolean) && s.fly) return L("Gate calibrée en vol", "Gate calibrated in flight") + " · " + L("tour min ", "min lap ") + nb1(s.minLapS) + " s";
         return L("Sensibilité ", "Sensitivity ") + (window.C5LANG === "en" ? SENS_EN : SENS_FR)[s.sens] +
           (s.custom && s.sens !== "auto" ? L(" · seuils perso", " · custom thresholds") : "") + " · " + L("tour min ", "min lap ") + nb1(s.minLapS) + " s";
       case "pilots":
@@ -3226,14 +3230,14 @@
       case "timing": return sec(L("Sensibilité de détection", "Detection sensitivity"), '<div id="c5xSlotSens"></div>') +
         muted(L("Le temps de tour minimum se règle dans « Mode de session », sur l'écran Chrono.", "The minimum lap time is set in “Session mode” on the Chrono screen."), 0) +
         sec(L("Calibration de la gate", "Gate calibration"),
-          muted(L("L'assistant mesure le signal de ton drone à 2 m de la gate, dans les 4 coins, au centre et à côté, puis règle l'entrée et la sortie. Branche le récepteur et allume le drone avant.",
-            "The assistant measures your quad's signal 2 m from the gate, in the 4 corners, in the centre and beside it, then sets entry and exit. Plug in the receiver and power the quad first."), 0) +
+          muted(L("Tu fais 5 tours normaux : l'appli apprend à reconnaître ta gate et à ignorer les endroits du circuit qui lui ressemblent. Pose le récepteur à sa place définitive et allume le drone avant.",
+            "You fly 5 normal laps: the app learns to recognise your gate and to ignore the spots on the track that look like it. Put the receiver in its final place and power the quad first."), 0) +
           '<div id="c5xSlotCalib" style="margin-top:10px"></div>' +
           '<p style="margin:16px 0 6px;color:var(--soft);font-weight:700">' + L("Modèles de gate enregistrés", "Saved gate models") + "</p>" + gatesHtml()) +
         sec(L("Seuils d'entrée et de sortie", "Entry and exit thresholds") + ' <span class="c5x-badge">' + L("avancé", "advanced") + "</span>",
           '<div id="c5xThrSum"></div>' +
-          muted(L("Pour des valeurs à la main : ouvre le graphique, déplie « Avancé », coche « Valeurs personnalisées », puis fais glisser les poignées Entrée / Sortie ou tape les valeurs. Sans effet en sensibilité Auto.",
-            "For hand-set values: open the graph, expand “Advanced”, tick “Custom values”, then drag the Entry / Exit handles or type the values. No effect in Auto sensitivity.")) +
+          muted(L("Pour des valeurs à la main : ouvre le graphique, déplie « Avancé », coche « Valeurs personnalisées », puis fais glisser les poignées Entrée / Sortie ou tape les valeurs. Sans effet en sensibilité Auto. Avec une gate calibrée en vol, cocher cette case repasse aux seuils à la main.",
+            "For hand-set values: open the graph, expand “Advanced”, tick “Custom values”, then drag the Entry / Exit handles or type the values. No effect in Auto sensitivity. With a gate calibrated in flight, ticking it goes back to hand-set thresholds.")) +
           '<div id="c5xSlotSignal" style="margin-top:10px"></div>') +
         sec(L("Analyse de la réception", "Reception analysis"), rxSettingsHtml(), "c5xRxSet");
       case "pilots": return '<div id="c5xSlotPilots"></div>' +
@@ -3400,19 +3404,20 @@
   function gatesHtml() {
     var gs = gates(), cur = hooks.quick ? hooks.quick().gate : "";
     return gs.length ? '<div class="c5x-list">' + gs.map(function (g) {
-      return '<div class="c5x-item"><span>' + esc(g.name) + ' <span class="muted">' + nb1(g.enter) + " / " + nb1(g.exit) + " dB</span>" + (g.id === cur ? ' <b class="c5x-on">' + L("actif", "active") + "</b>" : "") + "</span>" +
+      return '<div class="c5x-item"><span>' + esc(g.name) + ' <span class="muted">' + (g.fly ? L("calibrée en vol", "calibrated in flight") : nb1(g.enter) + " / " + nb1(g.exit) + " dB · " + L("ancienne calibration", "old calibration")) + "</span>" + (g.id === cur ? ' <b class="c5x-on">' + L("actif", "active") + "</b>" : "") + "</span>" +
         (g.id === cur ? "" : '<button data-applygate="' + esc(g.id) + '">' + L("Appliquer", "Apply") + "</button>") +
-        '<button class="ghost" data-delgate="' + esc(g.id) + '">Supprimer</button></div>';
-    }).join("") + "</div>" : '<p class="muted">Aucun modèle de gate. À la fin d\'une calibration, donne-lui un nom pour l\'enregistrer.</p>';
+        '<button class="ghost" data-delgate="' + esc(g.id) + '">' + L("Supprimer", "Delete") + '</button></div>';
+    }).join("") + "</div>" : '<p class="muted">' + L("Aucun modèle de gate. Il est enregistré à la fin d'une calibration.", "No gate model. It is saved at the end of a calibration.") + "</p>";
   }
   function thrRender() {
     var el = $("c5xThrSum"), s = summary();
     if (!el || !s) return;
     el.innerHTML = '<div class="c5x-kvs">' + s.pilots.map(function (p, i) {
       var t = s.thresholds[i] || {};
+      if (s.fly && s.fly[i]) return '<div class="c5x-kv"><span>' + esc(p.name) + "</span><b>" + L("gate calibrée en vol", "gate calibrated in flight") + "</b></div>";
       return '<div class="c5x-kv"><span>' + esc(p.name) + "</span><b>" + L("entrée ", "entry ") + nb1(t.enterDb) + " · " + L("sortie ", "exit ") + nb1(t.exitDb) + " dB</b></div>";
-    }).join("") + '<div class="c5x-kv"><span>' + L("Origine", "Source") + "</span><b>" +
-      (s.sens === "auto" ? L("Auto (ajustés en vol)", "Auto (adjusted in flight)") : s.custom ? L("Valeurs personnalisées", "Custom values") : L("Préréglage de sensibilité", "Sensitivity preset")) + "</b></div></div>";
+    }).join("") + (s.fly && s.fly.every(Boolean) ? "</div>" : '<div class="c5x-kv"><span>' + L("Origine", "Source") + "</span><b>" +
+      (s.sens === "auto" ? L("Auto (ajustés en vol)", "Auto (adjusted in flight)") : s.custom ? L("Valeurs personnalisées", "Custom values") : L("Préréglage de sensibilité", "Sensitivity preset")) + "</b></div></div>");
   }
 
   function renderPrefs() {
@@ -3601,7 +3606,7 @@
         s.pilots.map(function (p) { return esc(p.name) + " · " + esc(p.ch) + (p.drone && droneName(p.drone) ? " · " + esc(droneName(p.drone)) : ""); }).join("<br>") +
         '</span></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>' +
       '<button class="c5x-sumrow" data-go="timing"><span class="ic">' + icon("timing") + '</span><span class="tx"><b>' + L("Détection", "Detection") + "</b><span>" +
-        L("Sensibilité ", "Sensitivity ") + esc(sens) + (s.custom && s.sens !== "auto" ? L(" (seuils perso)", " (custom thresholds)") : "") + " · " + L("tour min ", "min lap ") + nb1(s.minLapS) + " s · " +
+        ((s.fly || []).some(Boolean) ? L("Gate calibrée en vol", "Gate calibrated in flight") : L("Sensibilité ", "Sensitivity ") + esc(sens)) + (!(s.fly || []).some(Boolean) && s.custom && s.sens !== "auto" ? L(" (seuils perso)", " (custom thresholds)") : "") + " · " + L("tour min ", "min lap ") + nb1(s.minLapS) + " s · " +
         (s.voice ? L("voix activée", "voice on") : L("voix coupée", "voice off")) +
         '</span></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>' +
       fwRowHtml() + "</div>";
@@ -3955,18 +3960,19 @@
     $("timeBox") && $("timeBox").querySelector("h2") && ($("timeBox").querySelector("h2").innerHTML = hicon("time") + "<span>" + L("Durée de course", "Race time") + "</span>");
     var hs = mk("c5xHomeSensBox", "c5x-hsec",
       '<div id="c5xHsPreset" class="c5x-hsec"><div class="c5x-hlbl">' + hicon("sens") + L("Sensibilité", "Sensitivity") + '</div><div id="c5xHomeSens"></div></div>' +
-      // Gate calibrée appliquée : ses seuils remplacent la sensibilité (le préréglage ne sert plus).
-      '<div id="c5xHsGate" class="c5x-hsec" hidden><div class="c5x-hlbl">' + hicon("calib") + L("Détection : seuils de la gate", "Detection: gate thresholds") + "</div>" +
+      // Gate calibrée en vol (ou seuils d'une ancienne calibration) : la sensibilité ne sert plus.
+      '<div id="c5xHsGate" class="c5x-hsec" hidden><div class="c5x-hlbl">' + hicon("calib") + L("Détection : gate calibrée", "Detection: calibrated gate") + "</div>" +
         '<div class="c5x-hgate"><b id="c5xHsGateName"></b><span id="c5xHsGateVal"></span></div>' +
-        '<p class="muted" style="margin:0;font-size:13px">' + L("La sensibilité ne s'applique pas : ce sont les seuils mesurés pour cette gate qui détectent les passages.",
-          "Sensitivity doesn't apply: the thresholds measured for this gate detect the passes.") + "</p>" +
+        '<p class="muted" id="c5xHsGateTxt" style="margin:0;font-size:13px"></p>' +
         '<button class="ghost" id="c5xHsUsePreset">' + L("Utiliser une sensibilité à la place", "Use a sensitivity instead") + "</button></div>" +
       '<div id="c5xHomeVoice"></div>');
     lt.insertAdjacentElement("afterend", hs);
     $("c5xHsUsePreset").onclick = function () {   // même effet que décocher « valeurs personnalisées »
-      var c = $("chkThresholds"); if (!c || !c.checked) return;
-      c.checked = false; c.dispatchEvent(new Event("change"));
-      toast(L("Sensibilité utilisée. Pour revenir aux seuils de la gate : choisis-la dans « Paramètres de session ».", "Sensitivity in use. To go back to the gate thresholds: pick it in “Session settings”."), 3500);
+      var c = $("chkThresholds"), done = hooks.flyOff ? hooks.flyOff() : false;
+      if (c && c.checked) { c.checked = false; c.dispatchEvent(new Event("change")); done = true; }
+      if (!done) return;
+      homeRender(); syncQuick();
+      toast(L("Sensibilité utilisée. Pour revenir à ta gate : choisis-la dans « Paramètres de session ».", "Sensitivity in use. To go back to your gate: pick it in “Session settings”."), 3500);
     };
 
     // Réorganisation de la page Chrono (1.1.2). Les éléments existants sont déplacés tels quels (mêmes identifiants,
@@ -4076,8 +4082,8 @@
     var top = document.querySelector("#calib .calib-top"); if (!top || $("c5xCalHelp")) return;
     var d = document.createElement("div"); d.id = "c5xCalHelp";
     d.innerHTML =
-      '<p class="muted c5x-calnote">' + L("Conseils FPVGate pour la C5 : garde la gate libre (aucun autre quad allumé à proximité) pendant les mesures. Après la calibration, fais au moins 3 passages de contrôle par pilote, à puissance de course, puis une manche d'essai : chaque passage doit compter une seule fois.",
-        "FPVGate tips for the C5: keep the gate clear (no other quad powered on nearby) during the measurements. After calibrating, fly at least 3 check passes per pilot at race power, then a short test heat: each pass must count exactly once.") + "</p>" +
+      '<p class="muted c5x-calnote">' + L("À refaire si tu changes le circuit, la place du récepteur, le blindage, l'antenne ou la puissance du VTX. Garde les autres drones éteints pendant le vol.",
+        "Do it again if you change the track, the receiver's place, the shield, the antenna or the VTX power. Keep other quads off during the flight.") + "</p>" +
       '<details class="c5x-caldet"><summary>' + L("Plusieurs pilotes : vérifier les canaux voisins", "Several pilots: check neighbouring channels") + "</summary><p class=\"muted c5x-calnote\">" +
       L("Allume un seul quad à la fois et vérifie sur le graphique RSSI que seule la ligne de ce pilote monte. Si le canal voisin monte presque aussi haut que le passage d'un pilote plus faible, choisis des canaux plus espacés (par exemple IMD6, un jeu de canaux conçu pour limiter les interférences) ou baisse la puissance du VTX en pit.",
         "Power one quad at a time and check on the RSSI graph that only that pilot's line rises. If a neighbouring channel rises almost as high as a weaker pilot's pass, pick channels that are further apart (for example IMD6, a channel set designed to limit interference) or lower the VTX pit power.") + "</p></details>";
@@ -4236,16 +4242,25 @@
     // Calibration : seulement ce que l'appli sait (seuils appliqués, modèle de gate).
     var q = null; try { q = hooks.quick ? hooks.quick() : null; } catch (e) {}
     var th = s.thresholds && s.thresholds[0], sens = (window.C5LANG === "en" ? SENS_EN : SENS_FR)[s.sens] || s.sens, ct;
-    if (s.sens === "auto") ct = L("Sensibilité Auto : seuils ajustés en vol", "Auto sensitivity: thresholds adjusted in flight");
+    var fly = s.fly || [], flyN = fly.filter(Boolean).length, flyTh = flyN > 0;
+    if (flyTh) ct = L("Calibrée en vol", "Calibrated in flight") + (flyN < s.pilots.length ? " · " + flyN + " / " + s.pilots.length + L(" pilotes", " pilots") : q && q.gate ? " · " + gateName(q.gate) : "");
+    else if (s.sens === "auto") ct = L("Sensibilité Auto : seuils ajustés en vol", "Auto sensitivity: thresholds adjusted in flight");
     else if (s.custom && th) ct = L("Seuils perso · entrée ", "Custom thresholds · entry ") + nb1(th.enterDb) + " / " + L("sortie ", "exit ") + nb1(th.exitDb) + " dB" +
       (q && q.gate ? " · " + gateName(q.gate) : "");
     else ct = L("Non calibrée · préréglage ", "Not calibrated · preset ") + sens + (th ? " (" + nb1(th.enterDb) + " / " + nb1(th.exitDb) + " dB)" : "");
     if (!homeCon()) ct += L(" · récepteur requis", " · receiver needed");
     // Sensibilité ou seuils de la gate (même règle que le chrono : seuils perso sauf en Auto).
-    var gateTh = !!(s.custom && s.sens !== "auto" && th);
-    $("c5xHsPreset").hidden = gateTh;
-    $("c5xHsGate").hidden = !gateTh;
-    if (gateTh) {
+    var gateTh = !flyTh && !!(s.custom && s.sens !== "auto" && th);
+    $("c5xHsPreset").hidden = gateTh || flyN === s.pilots.length;   // un pilote pas encore calibré garde la sensibilité
+    $("c5xHsGate").hidden = !gateTh && !flyTh;
+    $("c5xHsGateTxt").textContent = flyTh
+      ? L("L'appli reconnaît la gate apprise pendant ta calibration en vol et ignore les endroits du circuit qui lui ressemblent. La sensibilité ne s'applique pas.", "The app recognises the gate learned during your in-flight calibration and ignores the spots on the track that look like it. Sensitivity doesn't apply.")
+      : L("Seuils d'une ancienne calibration ou réglés à la main. Refais une calibration en vol : elle distingue mieux la gate.", "Thresholds from an old calibration or set by hand. Do an in-flight calibration: it tells the gate apart better.");
+    if (flyTh) {
+      var one = function (f) { return L("gate ", "gate ") + Math.round(f.gate) + " dB" + (isFinite(f.side) ? L(" · autre endroit ", " · other spot ") + Math.round(f.side) + " dB" : ""); };
+      $("c5xHsGateName").textContent = q && q.gate ? L("Gate « ", "Gate “") + gateName(q.gate) + L(" »", "”") : L("Gate calibrée en vol", "Gate calibrated in flight");
+      $("c5xHsGateVal").textContent = s.pilots.length === 1 ? one(fly[0]) : s.pilots.map(function (p, i) { return p.name + " : " + (fly[i] ? one(fly[i]) : L("pas encore calibré", "not calibrated yet")); }).join(" · ");
+    } else if (gateTh) {
       var same = s.thresholds.every(function (x) { return x.enterDb === th.enterDb && x.exitDb === th.exitDb; });
       $("c5xHsGateName").textContent = q && q.gate ? L("Gate « ", "Gate “") + gateName(q.gate) + L(" »", "”") : L("Seuils perso (calibration)", "Custom thresholds (calibration)");
       $("c5xHsGateVal").textContent = same
@@ -4265,89 +4280,8 @@
 
   // ---- crochets appelés par le script du chronomètre ----------------------------------------
   var colors = null, hooks = {};
-  // ---- Calibration : « le bon côté du drone » (1.1.1) ------------------------------------------------
-  // Un drone émet souvent plus d'un côté (antenne du VTX). Avant la calibration : animation vue de dessus
-  // (le drone pivote sur le yaw, le lobe d'émission tourne avec lui, la courbe du signal monte quand le côté
-  // fort regarde le centre de la gate) + lecture en direct du vrai signal avec le maximum atteint.
-  // Purement explicatif : ne touche ni aux mesures ni aux seuils.
-  var yaw = { raf: 0, hist: [], t0: 0, peak: null, low: null };
-  function yawHtml() {
-    var q = '<g stroke="var(--soft)" stroke-width="4" stroke-linecap="round"><line x1="-15" y1="-15" x2="15" y2="15"/><line x1="15" y1="-15" x2="-15" y2="15"/></g>' +
-      [[-15, -15], [15, -15], [15, 15], [-15, 15]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="none" stroke="var(--muted)" stroke-width="1.5" opacity=".8"/>'; }).join("") +
-      '<rect x="-7" y="-10" width="14" height="20" rx="3" fill="var(--panel2)" stroke="var(--text)" stroke-width="1.5"/>' +
-      '<path d="M0 -10 V-22" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/><circle cx="0" cy="-24" r="3.5" fill="var(--accent)"/>';
-    return '<div class="card c5x-yaw" id="c5xYaw">' +
-      '<h2 style="margin:0 0 6px;color:var(--text)">' + L("Le bon côté du drone", "The right side of the quad") + "</h2>" +
-      '<p style="margin:0">' + L("Un drone émet rarement autant de tous les côtés : un côté, souvent celui de l'antenne du VTX, donne plus de signal. Fais pivoter ton drone sur lui-même (yaw) devant la gate et repère quand le signal est le plus fort. Pour les 4 coins, tourne ce côté vers le centre de la gate.",
-        "A quad rarely transmits equally on every side: one side, often the VTX antenna side, gives more signal. Spin your quad on itself (yaw) in front of the gate and spot where the signal is strongest. For the 4 corners, turn that side towards the centre of the gate.") + "</p>" +
-      '<div class="c5x-yawrow">' +
-      '<svg class="c5x-yawsc" viewBox="0 0 150 160" aria-hidden="true">' +
-      '<line x1="20" y1="18" x2="130" y2="18" stroke="var(--line2)" stroke-width="8" stroke-linecap="round"/>' +
-      '<circle cx="75" cy="18" r="6" fill="var(--accent-fill)" stroke="var(--text)" stroke-width="1.5"/>' +
-      '<text x="75" y="40" text-anchor="middle" font-size="10" fill="var(--muted)">' + L("centre de la gate", "gate centre") + "</text>" +
-      '<line x1="75" y1="46" x2="75" y2="66" stroke="var(--line2)" stroke-width="1.5" stroke-dasharray="3 4"/>' +
-      '<g transform="translate(75 101)"><g id="c5xYawQ">' +
-      '<path d="M0 -12 C-24 -26 -20 -52 0 -56 C20 -52 24 -26 0 -12Z" fill="var(--accent)" opacity=".3"/>' + q + "</g></g></svg>" +
-      '<svg class="c5x-yawgr" viewBox="0 0 200 120" aria-hidden="true">' +
-      '<line x1="0" y1="22" x2="200" y2="22" stroke="var(--ok)" stroke-width="1" stroke-dasharray="4 4" opacity=".7"/>' +
-      '<text x="4" y="16" font-size="10" fill="var(--ok)">' + L("côté fort vers le centre", "strong side to centre") + "</text>" +
-      '<text x="4" y="114" font-size="10" fill="var(--muted)">' + L("côté faible", "weak side") + "</text>" +
-      '<polyline id="c5xYawLine" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" points=""/>' +
-      '<circle id="c5xYawDot" r="4.5" fill="var(--accent)" cx="196" cy="60"/></svg></div>' +
-      '<p class="c5x-yawst" id="c5xYawSt">&nbsp;</p>' +
-      '<div class="c5x-yawlive"><span id="c5xYawLive">' + L("Ton drone : en attente du signal…", "Your quad: waiting for signal…") + '</span>' +
-      '<button class="ghost" id="c5xYawReset">' + L("Remettre à zéro", "Reset") + "</button></div></div>";
-  }
-  function yawSignal(deg) { var r = deg * Math.PI / 180; return 0.5 + 0.5 * Math.cos(r); }   // 1 = côté fort vers le centre
-  function yawStart() {
-    cancelAnimationFrame(yaw.raf); yaw.hist = []; yaw.t0 = 0; yaw.peak = null; yaw.low = null;
-    var rb = $("c5xYawReset"); if (rb) rb.onclick = function () { yaw.peak = null; yaw.low = null; yawLive(yaw.last); };
-    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var PERIOD = reduce ? 14000 : 7000, lastS = -1;
-    function frame(t) {
-      var q = $("c5xYawQ"); if (!q) return;                 // écran quitté : arrêt
-      if (!yaw.t0) yaw.t0 = t;
-      var ph = ((t - yaw.t0) % PERIOD) / PERIOD;
-      // pivote, ralentit quand le côté fort passe face au centre (pour qu'on le voie)
-      var deg = 360 * (ph - Math.sin(2 * Math.PI * ph) / (2 * Math.PI) * 0.55);
-      q.setAttribute("transform", "rotate(" + deg.toFixed(1) + ")");
-      var v = yawSignal(deg) + (Math.sin(t / 97) + Math.sin(t / 41)) * 0.018;
-      yaw.hist.push(v); if (yaw.hist.length > 100) yaw.hist.shift();
-      var pts = yaw.hist.map(function (x, i) { return (196 - (yaw.hist.length - 1 - i) * 1.96).toFixed(1) + "," + (100 - x * 78).toFixed(1); }).join(" ");
-      $("c5xYawLine").setAttribute("points", pts);
-      $("c5xYawDot").setAttribute("cy", (100 - v * 78).toFixed(1));
-      var st = yawSignal(deg) > 0.85 ? 2 : yawSignal(deg) < 0.3 ? 0 : 1;
-      if (st !== lastS) {
-        lastS = st;
-        var e = $("c5xYawSt");
-        e.className = "c5x-yawst" + (st === 2 ? " ok" : "");
-        e.textContent = st === 2 ? L("✓ Côté fort vers le centre : signal au plus haut", "✓ Strong side to the centre: highest signal")
-          : st === 0 ? L("Côté faible vers le centre : le signal baisse", "Weak side to the centre: the signal drops")
-          : L("Le drone pivote…", "The quad turns…");
-      }
-      yaw.raf = requestAnimationFrame(frame);
-    }
-    yaw.raf = requestAnimationFrame(frame);
-  }
-  // Vrai signal du pilote (médiane récente, dBm) : valeur et meilleur niveau atteint.
-  function yawLive(db) {
-    yaw.last = db;
-    var e = $("c5xYawLive"); if (!e) return;
-    if (!Number.isFinite(db)) { e.textContent = L("Ton drone : aucune lecture, vérifie le canal du pilote", "Your quad: no reading, check the pilot's channel"); return; }
-    if (yaw.peak === null || db > yaw.peak) yaw.peak = db;
-    if (yaw.low === null || db < yaw.low) yaw.low = db;
-    // « côté fort » seulement après un tour où le signal a vraiment varié (≥ 3 dB), sinon le premier
-    // relevé serait pris pour le maximum.
-    var turned = yaw.peak - yaw.low >= 3;
-    var f = function (x) { var t = x.toFixed(1); return window.C5LANG === "en" ? t : t.replace(".", ","); };
-    var gap = yaw.peak - db;
-    e.innerHTML = L("Ton drone : ", "Your quad: ") + "<b>" + f(db) + " dB</b> · " + L("meilleur ", "best ") + f(yaw.peak) + " dB" +
-      (!turned ? ' <span class="c5x-yawhint">' + L("Tourne le drone sur lui-même", "Spin the quad on itself") + "</span>"
-        : gap <= 1.5 ? ' <span class="c5x-yawok">' + L("← côté fort", "← strong side") + "</span>" : "");
-  }
 
   window.C5X = {
-    yawDemo: { html: yawHtml, start: yawStart, live: yawLive },
     useColors: function (arr) { colors = arr; arr[0] = pilotOneColor(); },
     hooks: function (h) { hooks = h || {}; },
     say: function (t, ms) { toast(t, ms || 3000); },
@@ -4376,7 +4310,7 @@
       if (closeSheet()) return true;
       if (window.C5Flash && C5Flash.isOpen()) { C5Flash.close(); return true; }
       var c = document.getElementById("calib");
-      if (c && !c.hidden) { var b = document.getElementById("calCancel"); if (b) b.click(); return true; }
+      if (c && !c.hidden) { if (hooks.calibBack) hooks.calibBack(); return true; }   // calibration : écran précédent, puis fermeture
       if (!$("c5xPrefs").hidden && backToHub()) return true;
       if (closePanels()) return true;
       if (hooks.isRunning && hooks.isRunning()) {   // séance en cours : deux Retour fermaient l'appli (AN-26)
@@ -4406,13 +4340,13 @@
     tutoCtx: function () {
       var s = summary() || { pilots: [], thresholds: [] }, q = null;
       try { q = hooks.quick ? hooks.quick() : null; } catch (e) {}
-      var th = s.thresholds && s.thresholds[0], gateTh = !!(s.custom && s.sens !== "auto" && th);
+      var th = s.thresholds && s.thresholds[0], flyN = (s.fly || []).filter(Boolean).length, gateTh = flyN > 0 || !!(s.custom && s.sens !== "auto" && th);
       var dflt = function (p) { return /^(pilote|pilot)\s*\d*$/i.test(String(p.name || "").trim()); };
       return {
         con: homeCon(), ble: linkKind() === "ble", fwMissing: !!(homeCon() && rx.nofw),
         pilots: s.pilots.map(function (p) { return { name: p.name, ch: p.ch }; }),
         defaultPilots: s.pilots.length === 1 && dflt(s.pilots[0]), allDefault: s.pilots.length > 0 && s.pilots.every(dflt),
-        gateTh: gateTh, gateName: gateTh && q && q.gate ? gateName(q.gate) : "", enter: th ? th.enterDb : null, exit: th ? th.exitDb : null,
+        fly: flyN > 0, flyAll: flyN === s.pilots.length, gateTh: gateTh, gateName: gateTh && q && q.gate ? gateName(q.gate) : "", enter: th ? th.enterDb : null, exit: th ? th.exitDb : null,
         sens: s.sens, sensLabel: (window.C5LANG === "en" ? SENS_EN : SENS_FR)[s.sens] || s.sens || "",
         mode: s.mode || "practice", fmtVisible: !!($("c5xHmFmtBox") && !$("c5xHmFmtBox").hidden),
         sessions: history().length, running: !!(hooks.isRunning && hooks.isRunning()),
