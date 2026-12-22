@@ -9,7 +9,7 @@
   if (v >= 92) return;
   try { if (!dead && localStorage.getItem(KEY) === String(v)) return; } catch (e) {}
   var en = false;
-  try { en = (JSON.parse(localStorage.getItem("c5x.prefs") || "{}").uiLang || "fr") === "en"; } catch (e) {}
+  try { var p0 = localStorage.getItem("c5x.prefs"); en = p0 ? JSON.parse(p0).uiLang === "en" : !/^fr\b/i.test(navigator.language || "fr"); } catch (e) {}
   function L(fr, eng) { return en ? eng : fr; }
   function show() {
     if (document.getElementById("c5oldwv")) return;

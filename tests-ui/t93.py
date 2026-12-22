@@ -16,7 +16,9 @@ SET="(l)=>{const n=performance.now()/1000;for(const m in l)__s.passes[m]=l[m].ma
 GO="document.getElementById('btnStart').click()"
 async def sim(b,s,cfg,prefs,w=400,h=860,extra=""):
     pr={"uiLang":"fr","theme":"competition"}; pr.update(prefs)
-    return await page(b,pr,w,h,cfg,"window.__s0=%s;\n%s\n%s"%(json.dumps(s),SIM,extra))
+    ctx,pg=await page(b,pr,w,h,cfg,"window.__s0=%s;\n%s\n%s"%(json.dumps(s),SIM,extra))
+    await pg.wait_for_function("C5X.hooksRef().c5Connected()",timeout=15000)   # machine chargée : la connexion simulée peut être lente
+    return ctx,pg
 async def go(b):
     for f1 in (False,True):
         for mode in ("race","timed"):
@@ -30,12 +32,12 @@ async def go(b):
             await E(SET,{"5658":[1.0,5.0]}); await pg.wait_for_timeout(6500); l=(await E(ST))["pilots"][0]["laps"]
             check(abs(l[-1]-4)<.05 and (len(l)==2 and abs(l[0]-1)<.2 if mode=="race" else len(l)==1), f"{n} : tours justes {[round(x,2) for x in l]}"); check(not pg.errs,f"{n} : aucune erreur JS {pg.errs[:1]}"); await ctx.close()
     # mesures coupées pendant les feux puis revenues : les feux attendent, puis GO
-    for f1,t in ((False,1500),(True,4000)):
+    for f1,t in ((False,1000),(True,4000)):   # coupées bien plus de 1,5 s avant le GO (limite de « mesure récente »)
         ctx,pg=await sim(b,{"up":900},C(),{"f1Start":f1}); E=pg.evaluate; await E(GO); await pg.wait_for_timeout(t); await E("__s.mute=true"); await pg.wait_for_timeout(4800 if not f1 else 6000)
         check(await E(RUN) and (await E(ST))["goT"] is None, "mesures coupées pendant le départ : pas de GO, on attend"); await E("__s.mute=false"); await pg.wait_for_timeout(400)
         o=await E(ST); n=await E("performance.now()/1000+900"); check(o["goT"] is not None and 0<=n-o["goT"]<1.2, "mesures revenues : GO aussitôt"); await ctx.close()
-    ctx,pg=await sim(b,{"up":900},C(),{"f1Start":False}); E=pg.evaluate; await E(GO); await pg.wait_for_timeout(1500); await E("__s.mute=true"); await pg.wait_for_timeout(8000)
-    check(not await E(RUN) and "Départ annulé" in await E(NOTE), "mesures jamais revenues : départ annulé après 5 s"); await ctx.close()
+    ctx,pg=await sim(b,{"up":900},C(),{"f1Start":False}); E=pg.evaluate; await E(GO); await pg.wait_for_timeout(1000); await E("__s.mute=true"); await pg.wait_for_timeout(8500)
+    check(not await E(RUN) and "Départ annulé" in await E(NOTE), f"mesures jamais revenues : départ annulé après 5 s (en cours {await E(RUN)}, message « {(await E(NOTE))[:40]} »)"); await ctx.close()
     ctx,pg=await sim(b,{"up":900,"mute":True},C("practice"),{}); E=pg.evaluate; await E(GO); await pg.wait_for_timeout(3500); check(await E(RUN), "entraînement : démarre comme avant (pas de GO)"); await ctx.close()
 async def cal(pg,i,lv,mhz):
     E=pg.evaluate; await E("C5X.hooksRef().calibrate()"); await pg.wait_for_timeout(200)
@@ -53,7 +55,7 @@ async def gate(b):
 OLD="delete Array.prototype.at;"
 async def webview(b):
     for ver,lang,dead in ((74,"fr",True),(83,"fr",False),(83,"en",False)):
-        ctx=await b.new_context(user_agent=f"Mozilla/5.0 (Linux; Android 10; wv) Chrome/{ver}.0 Mobile",viewport={"width":360,"height":720}); await ctx.add_init_script(MOCK); await ctx.add_init_script(OLD+"localStorage.setItem('c5x.tuto','{\"state\":\"skipped\"}');localStorage.setItem('c5x.prefs','{\"uiLang\":\"%s\"}')"%lang)
+        ctx=await b.new_context(locale="fr-FR", user_agent=f"Mozilla/5.0 (Linux; Android 10; wv) Chrome/{ver}.0 Mobile",viewport={"width":360,"height":720}); await ctx.add_init_script(MOCK); await ctx.add_init_script(OLD+"localStorage.setItem('c5x.tuto','{\"state\":\"skipped\"}');localStorage.setItem('c5x.prefs','{\"uiLang\":\"%s\"}')"%lang)
         pg=await ctx.new_page(); await pg.goto(URL,wait_until="commit"); await pg.wait_for_timeout(1500); E=pg.evaluate
         t=await E("(document.getElementById('c5oldwv')||{}).innerText||''"); check(str(ver) in t and "WebView" in t and (("ne peut pas démarrer" in t) if dead else (("Continuer quand même" if lang=="fr" else "Continue anyway") in t)), f"WebView {ver} ({lang}) : message affiché")
         check(await E("!!document.getElementById('c5oldwv')&&document.documentElement.scrollWidth<=innerWidth"), "   sans débordement"); 

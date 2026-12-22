@@ -345,7 +345,7 @@
     txt.textContent = "GO";
     o.beep(1320, 500, 0.25);
     vibrate([180]);
-    o.say("Go");
+    o.say("Go", { now: true });
     setTimeout(function () { if (me === lightsSeq) { box.hidden = true; box.className = ""; delete box.dataset.osd; } }, 800);
     return true;
   }
@@ -486,7 +486,7 @@
       el.addEventListener("click", goAnt);
       el.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goAnt(); } });
     });
-    sig.setAttribute("aria-label", "Signal · antenne");
+    sig.setAttribute("aria-label", L("Signal · antenne", "Signal · antenna"));
     setInterval(function () {
       var h = window.C5X && C5X.hooksRef ? C5X.hooksRef() : {};
       var con = !!(h.c5Connected && h.c5Connected());

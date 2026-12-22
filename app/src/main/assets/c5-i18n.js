@@ -10,10 +10,13 @@
   try { prefs = JSON.parse(localStorage.getItem("c5x.prefs")) || {}; } catch (e) {}
   var LANG = prefs.uiLang === "en" ? "en" : "fr";
   document.documentElement.lang = LANG;
+  try { if (window.C5Native && C5Native.setUiLang) C5Native.setUiLang(LANG); } catch (e) {}   // messages Android (AN-32)
 
   // [anglais, français]
   var PAIRS = [
     ["Start", "Commencer"],
+    ["The lap-timing look (midnight blue, electric blue and violet), with the background colour of your choice.", "Le look chrono de compétition (bleu nuit, bleu électrique et violet), avec la couleur de fond de ton choix."],
+    ["USB diagnostic", "Diagnostic USB"],
     ["Receiver", "Récepteur"],
     ["My drones", "Mes drones"], ["No drones saved.", "Aucun drone enregistré."], ["Drone name", "Nom du drone"], ["Add", "Ajouter"], ["Delete", "Supprimer"],
     ["Pick each pilot's drone in the session settings: history and best laps are then kept per drone.",

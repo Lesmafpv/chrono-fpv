@@ -69,7 +69,7 @@
       var s = N.read();
       if (s === "!" || s === null || s === undefined) {
         this.opened = false;
-        throw err("NetworkError", "Récepteur déconnecté");
+        throw err("NetworkError", window.C5LANG === "en" ? "Receiver disconnected" : "Récepteur déconnecté");
       }
       if (s.length) {
         var u8 = b64ToBytes(s);
@@ -80,7 +80,7 @@
   };
   NativeUsbDevice.prototype.transferOut = async function (ep, data) {
     var n = N.write(bytesToB64(toU8(data)));
-    if (n < 0) throw err("NetworkError", "Écriture USB impossible");
+    if (n < 0) throw err("NetworkError", window.C5LANG === "en" ? "USB write failed" : "Écriture USB impossible");
     return { status: "ok", bytesWritten: n };
   };
   NativeUsbDevice.prototype.close = async function () {

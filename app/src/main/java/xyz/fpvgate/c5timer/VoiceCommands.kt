@@ -8,8 +8,6 @@ import android.os.Looper
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
-import org.vosk.android.RecognitionListener
-import org.vosk.android.SpeechService
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -31,7 +29,7 @@ import java.util.zip.ZipInputStream
  * commande valable à ce moment-là (pause en entraînement seulement, « stop » à dire deux fois…).
  * L'écoute est mise en sourdine pendant que l'appli parle (sinon le micro capterait sa propre voix).
  */
-class VoiceCommands(private val act: Activity, private val js: (String) -> Unit) {
+class VoiceCommands(private val act: Activity, private val js: (String) -> Unit, private val onListening: () -> Unit = {}) {
     /** Un modèle Vosk officiel (Apache 2.0), vérifié après téléchargement (taille + SHA-256). */
     class Spec(val lang: String, val name: String, val bytes: Long, val sha256: String, val grammar: String) {
         val url get() = "https://alphacephei.com/vosk/models/$name.zip"
@@ -51,6 +49,7 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
         /** Langue du téléphone : français -> modèle français, toute autre langue -> anglais. */
         fun phoneLang(): String = if (Locale.getDefault().language == "fr") "fr" else "en"
         const val REQ_MIC = 4204
+        private const val RETRY_MS = 5000L
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -68,11 +67,15 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
     @Volatile private var downloading = false
     @Volatile private var cancelDl = false
     private var model: Model? = null
-    private var service: SpeechService? = null
+    private val gate = ListenGate()
+    private var mic: MicListener? = null
+    private var micFails = 0
     private var recognizer: Recognizer? = null
     @Volatile var listening = false; private set
     @Volatile private var muted = false
     @Volatile private var wanted = false
+    /** Écoute en cours ou en train de démarrer. */
+    val expected get() = listening || wanted && installed()
 
     private fun ev(o: JSONObject) = js("window.C5Voice&&C5Voice._ev(" + JSONObject.quote(o.toString()) + ")")
     private fun log(m: String) = Diag.log("Commandes vocales : $m")
@@ -90,12 +93,12 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
         if (v !in SPECS || v == lang && prefs.contains("lang")) { ev(JSONObject().put("t", "lang").put("lang", lang)); return }
         stop()
         lang = v
-        worker.execute {
+        main.post { worker.execute {   // après l'arrêt de l'écoute : jamais fermer un modèle encore utilisé
             try { model?.close() } catch (_: Exception) {}
             model = null; loadedLang = null
             SPECS.values.filter { it.lang != v }.forEach { dirOf(it).deleteRecursively() }
             ev(JSONObject().put("t", "lang").put("lang", v).put("installed", installed()))
-        }
+        } }
     }
 
     fun requestMic() {
@@ -116,13 +119,13 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
                 val c = URL(sp.url).openConnection() as HttpURLConnection
                 c.connectTimeout = 15000; c.readTimeout = 30000
                 c.instanceFollowRedirects = true
-                if (c.responseCode !in 200..299) throw Exception("serveur : HTTP ${c.responseCode}")
+                if (c.responseCode !in 200..299) throw Exception(tr("serveur : HTTP ${c.responseCode}", "server: HTTP ${c.responseCode}"))
                 val md = MessageDigest.getInstance("SHA-256")
                 var got = 0L; var lastPct = -1
                 c.inputStream.use { inp -> FileOutputStream(tmp).use { out ->
                     val buf = ByteArray(64 * 1024)
                     while (true) {
-                        if (cancelDl) throw Exception("annulé")
+                        if (cancelDl) throw Exception(tr("annulé", "cancelled"))
                         val n = inp.read(buf); if (n < 0) break
                         out.write(buf, 0, n); md.update(buf, 0, n); got += n
                         val pct = (got * 100 / sp.bytes).toInt()
@@ -130,16 +133,16 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
                     }
                 } }
                 val sha = md.digest().joinToString("") { "%02x".format(it) }
-                if (got != sp.bytes || sha != sp.sha256) throw Exception("fichier différent de celui attendu (vérification échouée)")
+                if (got != sp.bytes || sha != sp.sha256) throw Exception(tr("fichier différent de celui attendu (vérification échouée)", "not the expected file (check failed)"))
                 ev(JSONObject().put("t", "unzip"))
                 unzip(tmp, sp)
                 SPECS.values.filter { it.lang != sp.lang }.forEach { dirOf(it).deleteRecursively() }   // un seul modèle gardé
-                if (!installed()) throw Exception("modèle incomplet après décompression")
+                if (!installed()) throw Exception(tr("modèle incomplet après décompression", "model incomplete after unpacking"))
                 log("modèle installé")
                 ev(JSONObject().put("t", "model").put("ok", true).put("lang", sp.lang))
             } catch (e: Exception) {
                 log("échec du téléchargement : ${e.message}")
-                ev(JSONObject().put("t", "model").put("ok", false).put("m", e.message ?: "erreur"))
+                ev(JSONObject().put("t", "model").put("ok", false).put("m", e.message ?: tr("erreur", "error")))
             } finally {
                 tmp.delete(); downloading = false
             }
@@ -154,80 +157,106 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
             while (true) {
                 val e = z.nextEntry ?: break
                 val out = File(stage, e.name)
-                if (!out.canonicalPath.startsWith(base)) throw Exception("archive invalide")   // pas de chemin hors du dossier
+                if (!out.canonicalPath.startsWith(base)) throw Exception(tr("archive invalide", "invalid archive"))   // pas de chemin hors du dossier
                 if (e.isDirectory) out.mkdirs() else { out.parentFile?.mkdirs(); FileOutputStream(out).use { z.copyTo(it) } }
             }
         }
         val got = File(stage, sp.name)
-        if (!got.isDirectory) throw Exception("archive inattendue")
+        if (!got.isDirectory) throw Exception(tr("archive inattendue", "unexpected archive"))
         dirOf(sp).deleteRecursively()
-        if (!got.renameTo(dirOf(sp))) throw Exception("installation impossible")
+        if (!got.renameTo(dirOf(sp))) throw Exception(tr("installation impossible", "couldn't install it"))
         stage.deleteRecursively()
     }
 
     fun deleteModel() {
         stop()
-        worker.execute {
+        main.post { worker.execute {   // après l'arrêt de l'écoute : jamais fermer un modèle encore utilisé
             try { model?.close() } catch (_: Exception) {}
             model = null; loadedLang = null
             SPECS.values.forEach { dirOf(it).deleteRecursively() }
             ev(JSONObject().put("t", "model").put("ok", false).put("deleted", true))
-        }
+        } }
     }
 
     // ---- écoute ---------------------------------------------------------------------------------
-    private val listener = object : RecognitionListener {
-        override fun onPartialResult(h: String?) {}
-        override fun onResult(h: String?) = heard(h)
-        override fun onFinalResult(h: String?) = heard(h)
-        override fun onError(e: Exception?) { log("erreur : ${e?.message}"); ev(JSONObject().put("t", "error").put("m", e?.message ?: "")) }
-        override fun onTimeout() {}
-    }
-    private fun heard(h: String?) {
-        if (h == null || muted) return
+    private fun heard(h: String) {
+        if (muted) return
         val text = try { JSONObject(h).optString("text", "") } catch (_: Exception) { "" }
         if (text.isBlank() || text == "[unk]") return
         ev(JSONObject().put("t", "heard").put("text", text))
     }
 
     /** Démarre l'écoute (modèle chargé en arrière-plan, ~1 s). Réponse : {t:"listening", ok}. */
-    fun start() {
-        wanted = true
+    fun start() { wanted = true; main.post { micFails = 0; startNow() } }
+    // Départs et arrêts passent tous par le fil principal, dans l'ordre où ils sont demandés.
+    private fun startNow() {
+        if (!wanted) return
         if (listening) { ev(JSONObject().put("t", "listening").put("ok", true)); return }
         if (!micGranted()) { ev(JSONObject().put("t", "listening").put("ok", false).put("m", "mic")); return }
         if (!installed()) { ev(JSONObject().put("t", "listening").put("ok", false).put("m", "model")); return }
+        val g = gate.begin() ?: return   // déjà en route : cette demande-là répondra
         worker.execute {
+            var r: Recognizer? = null
             try {
+                if (!gate.current(g)) return@execute
                 val sp = spec
                 if (model == null || loadedLang != sp.lang) {
                     try { model?.close() } catch (_: Exception) {}
                     model = Model(dirOf(sp).absolutePath); loadedLang = sp.lang
                 }
-                if (!wanted) return@execute
-                val r = Recognizer(model, 16000f, sp.grammar)
-                val s = SpeechService(r, 16000f)
+                if (!gate.current(g)) return@execute
+                r = Recognizer(model, 16000f, sp.grammar)
+                val rec = r
+                val m = MicListener(rec, 16000,
+                    onStarted = { main.post { started(g) } },
+                    onText = { h -> main.post { if (gate.current(g)) heard(h) } },
+                    onError = { e -> main.post { micFailed(g, e) } })
                 main.post {
-                    if (!wanted) { try { s.shutdown(); r.close() } catch (_: Exception) {}; return@post }
-                    recognizer = r; service = s
-                    listening = s.startListening(listener)
-                    s.setPause(muted)
-                    log(if (listening) "écoute démarrée" else "écoute impossible")
-                    ev(JSONObject().put("t", "listening").put("ok", listening))
+                    if (!gate.current(g)) { m.shutdown(); try { rec.close() } catch (_: Exception) {}; return@post }
+                    closeMic()   // au cas où : jamais deux écoutes en même temps
+                    mic = m; recognizer = rec
+                    m.start(muted)
                 }
             } catch (e: Throwable) {
-                log("démarrage impossible : ${e.message}")
-                main.post { ev(JSONObject().put("t", "listening").put("ok", false).put("m", e.message ?: "erreur")) }
+                try { r?.close() } catch (_: Exception) {}
+                main.post { micFailed(g, e.message ?: tr("erreur", "error")) }
             }
         }
+    }
+    private fun started(g: Int) {
+        if (!gate.settle(g)) return
+        listening = true; micFails = 0
+        log("écoute démarrée")
+        ev(JSONObject().put("t", "listening").put("ok", true))
+        onListening()
+    }
+
+    /**
+     * Le micro n'a pas démarré ou s'est arrêté (pris par une autre appli, le plus souvent) : l'écoute est fermée
+     * proprement, la page est prévenue, et on réessaie toutes les 5 s tant que l'écoute est demandée (AN-22).
+     */
+    private fun micFailed(g: Int, why: String) {
+        if (!gate.settle(g)) return
+        val was = listening
+        listening = false
+        closeMic()
+        if (micFails++ == 0 || was) log("écoute impossible ($why), nouvel essai toutes les 5 s")
+        ev(JSONObject().put("t", "listening").put("ok", false).put("m", "busy"))
+        main.postDelayed({ if (wanted && gate.current(g)) startNow() }, RETRY_MS)
+    }
+    private fun closeMic() {
+        val m = mic; val r = recognizer
+        mic = null; recognizer = null
+        val ended = m?.shutdown() ?: true
+        if (ended) try { r?.close() } catch (_: Exception) {}   // jamais pendant que la boucle s'en sert encore
     }
 
     fun stop() {
         wanted = false
+        gate.cancel()   // tout de suite : une demande encore en chargement ne doit plus aboutir (AN-21)
         main.post {
-            val s = service; val r = recognizer
-            service = null; recognizer = null
-            if (s != null) { try { s.stop(); s.shutdown() } catch (_: Exception) {} }
-            try { r?.close() } catch (_: Exception) {}
+            gate.cancel()
+            closeMic()
             if (listening) { listening = false; log("écoute arrêtée"); ev(JSONObject().put("t", "listening").put("ok", false).put("m", "stopped")) }
         }
     }
@@ -235,7 +264,7 @@ class VoiceCommands(private val act: Activity, private val js: (String) -> Unit)
     /** Pendant que l'appli parle : le micro n'écoute pas (sa propre voix n'est jamais prise pour une commande). */
     fun mute(on: Boolean) {
         muted = on
-        main.post { try { service?.setPause(on) } catch (_: Exception) {} }
+        main.post { try { mic?.setPause(on) } catch (_: Exception) {} }
     }
 
     fun shutdown() { stop(); worker.execute { try { model?.close() } catch (_: Exception) {}; model = null } }

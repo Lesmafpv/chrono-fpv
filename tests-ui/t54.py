@@ -5,7 +5,7 @@ import asyncio
 from base import *
 ok=True
 async def page0(b, prefs=None, w=400, h=860, init=None):   # comme base.page, sans toucher « Connecter »
-    ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}, device_scale_factor=2)
+    ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}, device_scale_factor=2)
     await ctx.add_init_script(MOCK)
     if init: await ctx.add_init_script(init)
     if prefs: await ctx.add_init_script("if(!sessionStorage.getItem('__p')){sessionStorage.setItem('__p','1');localStorage.setItem('c5x.prefs', %s)}" % json.dumps(json.dumps(prefs)))

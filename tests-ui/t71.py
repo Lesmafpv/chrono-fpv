@@ -17,7 +17,7 @@ Object.assign(window.C5Native,{ flashDevices(){return '[]'}, flashBundled(){retu
  flashApiIndex(){ fire({t:'api',ok:true,offline:false,index:IDX,hasKey:true}); }, flashApiLoad(v,b){ window.__load=[v,b]; },
  fwNotes(tag){ window.__fwNotes=(window.__fwNotes||[]).concat(tag); setTimeout(()=>C5X.updateEvent(%s ? {t:'fwnotes',tag,ok:true,name:'C5MK '+tag,body:%s.split('{v}').join(tag.slice(1)),published:'2026-12-15T20:38:51Z'} : {t:'fwnotes',tag,ok:false,msg:'HTTP 403'}),60); } }); })();""" % (json.dumps(idx(latest)), json.dumps(bun), "true" if notesOk else "false", json.dumps(NOTES))
 async def run(b, latest, fw, prefs=True, notesOk=True, lang=None, w=400, h=860, connect=True, prior=None):
-    ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h})
+    ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h})
     await ctx.add_init_script(MOCK.replace("C5MK firmware 1.2.3 single pilot", "C5MK firmware %s single pilot\\n" % fw)); await ctx.add_init_script(extra(latest, notesOk))
     p0={"theme":"neon"}
     if lang: p0["uiLang"]=lang

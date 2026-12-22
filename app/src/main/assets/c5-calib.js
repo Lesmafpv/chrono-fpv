@@ -16,6 +16,8 @@
   else root.C5Calib = factory();
 })(this, function () {
   "use strict";
+  // Langue de l'interface (AN-32) ; sans page (tests Node), le français.
+  function L(fr, en) { return typeof window !== "undefined" && window.C5LANG === "en" ? en : fr; }
 
   var INSIDE = ["tl", "tr", "br", "bl", "c"];
   var LIMITS = {
@@ -49,11 +51,12 @@
     var reasons = [], warnings = [];
     var R = function (code, text, key) { reasons.push({ code: code, text: text, key: key }); };
     var W = function (code, text, key) { warnings.push({ code: code, text: text, key: key }); };
-    var f1 = function (v) { return (Math.round(v * 10) / 10).toFixed(1).replace(".", ","); };
+    var f1 = function (v) { return (Math.round(v * 10) / 10).toFixed(1).replace(".", L(",", ".")); };
 
     var miss = ["far"].concat(INSIDE).filter(function (k) { return !pts[k] || !isFinite(pts[k].med); });
     if (miss.length) {
-      R("missing", "Mesure manquante : " + miss.map(name).join(", ") + ". Recommence ces positions.");
+      R("missing", L("Mesure manquante : " + miss.map(name).join(", ") + ". Recommence ces positions.",
+        "Missing reading: " + miss.map(name).join(", ") + ". Measure these positions again."));
       return { ok: false, reasons: reasons, warnings: warnings };
     }
     var base = pts.far.med, spread = Math.max(0, pts.far.p90 - pts.far.med);
@@ -75,42 +78,58 @@
     if (exit > enter - 0.5) exit = enter - 0.5;
 
     // ---- règles de la 1.0 (conservées) ----
-    if (D < 2) R("weak-inside", "Le signal dans la gate est à peine plus fort qu'à 2 m de la gate (" + f1(D) + " dB au point le plus faible) : la détection ne peut pas marcher comme ça. Vérifie le canal, la puissance du VTX, l'antenne du récepteur, et rapproche le récepteur de la gate.");
-    else if (mid - O < 3) R("outside-strong", "À côté de la gate, le signal est presque aussi fort que dans la gate (écart " + f1(mid - (pts.out && isFinite(pts.out.med) ? pts.out.med - base : 0)) + " dB) : la gate ne se distingue pas. Place le récepteur au plus près du passage (au sol sous la gate) et blinde-le sur les côtés.");
+    if (D < 2) R("weak-inside", L("Le signal dans la gate est à peine plus fort qu'à 2 m de la gate (" + f1(D) + " dB au point le plus faible) : la détection ne peut pas marcher comme ça. Vérifie le canal, la puissance du VTX, l'antenne du récepteur, et rapproche le récepteur de la gate.",
+        "The signal inside the gate is barely stronger than 2 m away from it (" + f1(D) + " dB at the weakest point): detection can't work like this. Check the channel, the VTX power and the receiver's antenna, and move the receiver closer to the gate."));
+    else if (mid - O < 3) R("outside-strong", L("À côté de la gate, le signal est presque aussi fort que dans la gate (écart " + f1(mid - (pts.out && isFinite(pts.out.med) ? pts.out.med - base : 0)) + " dB) : la gate ne se distingue pas. Place le récepteur au plus près du passage (au sol sous la gate) et blinde-le sur les côtés.",
+        "Next to the gate the signal is almost as strong as inside it (gap " + f1(mid - (pts.out && isFinite(pts.out.med) ? pts.out.med - base : 0)) + " dB): the gate doesn't stand out. Put the receiver as close as possible to the pass (on the ground under the gate) and shield its sides."));
 
     // ---- nouvelles vérifications (1.1.1) ----
     var target = corners ? D : mid;
     if (!reasons.length && enter + LIMITS.headroomDb > target)
-      R("enter-above-signal", "Marge de détection insuffisante : l'entrée calculée (" + f1(enter) + " dB) n'est pas au-dessous du niveau à détecter (" + f1(target) + " dB, " + (corners ? "coin le plus faible" : "milieu de la gate") + "). Des passages seraient manqués.");
+      R("enter-above-signal", L("Marge de détection insuffisante : l'entrée calculée (" + f1(enter) + " dB) n'est pas au-dessous du niveau à détecter (" + f1(target) + " dB, " + (corners ? "coin le plus faible" : "milieu de la gate") + "). Des passages seraient manqués.",
+        "Not enough detection margin: the computed entry (" + f1(enter) + " dB) isn't below the level to detect (" + f1(target) + " dB, " + (corners ? "weakest corner" : "middle of the gate") + "). Some passes would be missed."));
     if (enter + LIMITS.headroomDb > pts.c.med - base && !reasons.some(function (r) { return r.code === "enter-above-signal" || r.code === "weak-inside"; }))
-      R("centre-below-enter", "Au centre de la gate, le signal (" + f1(pts.c.med - base) + " dB) n'atteint pas l'entrée calculée (" + f1(enter) + " dB).", "c");
+      R("centre-below-enter", L("Au centre de la gate, le signal (" + f1(pts.c.med - base) + " dB) n'atteint pas l'entrée calculée (" + f1(enter) + " dB).",
+        "At the centre of the gate, the signal (" + f1(pts.c.med - base) + " dB) doesn't reach the computed entry (" + f1(enter) + " dB)."), "c");
     if (enter - exit < LIMITS.hysteresisDb)
-      R("hysteresis", "Écart entre entrée et sortie trop faible (" + f1(enter - exit) + " dB) : le bruit ferait compter plusieurs passages. Le signal à 2 m de la gate est trop bruité (±" + f1(spread) + " dB).");
+      R("hysteresis", L("Écart entre entrée et sortie trop faible (" + f1(enter - exit) + " dB) : le bruit ferait compter plusieurs passages. Le signal à 2 m de la gate est trop bruité (±" + f1(spread) + " dB).",
+        "Entry and exit are too close (" + f1(enter - exit) + " dB): noise would count several passes. The signal 2 m from the gate is too noisy (±" + f1(spread) + " dB)."));
     if (exit < spread + LIMITS.exitOverNoiseDb)
-      R("exit-in-noise", "La sortie (" + f1(exit) + " dB) tombe dans le bruit de fond (±" + f1(spread) + " dB) : un passage ne se terminerait pas.");
+      R("exit-in-noise", L("La sortie (" + f1(exit) + " dB) tombe dans le bruit de fond (±" + f1(spread) + " dB) : un passage ne se terminerait pas.",
+        "The exit (" + f1(exit) + " dB) falls into the background noise (±" + f1(spread) + " dB): a pass would never end."));
     if (O > 40 || enter <= O)
-      R("outside-too-high", "Le signal à côté de la gate est trop fort (" + f1(O) + " dB) : aucun seuil ne le sépare de la gate.");
-    if (spread > LIMITS.unstableFarDb) R("far-unstable", "Signal à 2 m de la gate trop instable (±" + f1(spread) + " dB) : vérifie qu'aucun autre émetteur n'est sur le canal, puis recommence.", "far");
-    else if (spread > LIMITS.warnFarDb) W("far-noisy", "Signal à 2 m de la gate assez bruité (±" + f1(spread) + " dB).", "far");
+      R("outside-too-high", L("Le signal à côté de la gate est trop fort (" + f1(O) + " dB) : aucun seuil ne le sépare de la gate.",
+        "The signal next to the gate is too strong (" + f1(O) + " dB): no threshold separates it from the gate."));
+    if (spread > LIMITS.unstableFarDb) R("far-unstable", L("Signal à 2 m de la gate trop instable (±" + f1(spread) + " dB) : vérifie qu'aucun autre émetteur n'est sur le canal, puis recommence.",
+        "The signal 2 m from the gate is too unstable (±" + f1(spread) + " dB): check that no other transmitter is on the channel, then start again."), "far");
+    else if (spread > LIMITS.warnFarDb) W("far-noisy", L("Signal à 2 m de la gate assez bruité (±" + f1(spread) + " dB).",
+        "The signal 2 m from the gate is rather noisy (±" + f1(spread) + " dB)."), "far");
     INSIDE.concat(["out"]).forEach(function (k) {
       var p = pts[k]; if (!p || !isFinite(p.p90)) return;
       var sp = p.p90 - p.p10;
-      if (k !== "out" && sp > LIMITS.unstableInDb) R("unstable", "Mesure instable : " + name(k) + " (variation de " + f1(sp) + " dB). Tiens le drone immobile et recommence.", k);
-      else if (sp > LIMITS.warnInDb) W("unsteady", "Mesure un peu instable : " + name(k) + " (" + f1(sp) + " dB).", k);
+      if (k !== "out" && sp > LIMITS.unstableInDb) R("unstable", L("Mesure instable : " + name(k) + " (variation de " + f1(sp) + " dB). Tiens le drone immobile et recommence.",
+        "Unstable reading: " + name(k) + " (varies by " + f1(sp) + " dB). Hold the quad still and start again."), k);
+      else if (sp > LIMITS.warnInDb) W("unsteady", L("Mesure un peu instable : " + name(k) + " (" + f1(sp) + " dB).",
+        "Slightly unstable reading: " + name(k) + " (" + f1(sp) + " dB)."), k);
     });
     ["far", "out"].forEach(function (k) {
-      if (pts[k] && pts[k].sat > LIMITS.satFrac) R("saturated-floor", "Récepteur saturé pendant la mesure « " + name(k) + " » : le niveau de fond est faux. Éloigne le récepteur des autres émetteurs ou baisse la puissance du VTX, puis recommence.", k);
+      if (pts[k] && pts[k].sat > LIMITS.satFrac) R("saturated-floor", L("Récepteur saturé pendant la mesure « " + name(k) + " » : le niveau de fond est faux. Éloigne le récepteur des autres émetteurs ou baisse la puissance du VTX, puis recommence.",
+        "Receiver saturated during the “" + name(k) + "” reading: the background level is wrong. Move the receiver away from other transmitters or lower the VTX power, then start again."), k);
     });
     var satIn = INSIDE.filter(function (k) { return pts[k].sat > LIMITS.satFrac; });
-    if (satIn.length) W("saturated", "Récepteur saturé dans la gate (" + satIn.map(name).join(", ") + ") : les niveaux sont sous-estimés. La détection marche, mais baisse la puissance du VTX si tu peux.");
+    if (satIn.length) W("saturated", L("Récepteur saturé dans la gate (" + satIn.map(name).join(", ") + ") : les niveaux sont sous-estimés. La détection marche, mais baisse la puissance du VTX si tu peux.",
+        "Receiver saturated inside the gate (" + satIn.map(name).join(", ") + "): the levels are underestimated. Detection works, but lower the VTX power if you can."));
     var cornersRel = rel.filter(function (x) { return x.key !== "c"; });
     cornersRel.forEach(function (x) {
       var others = cornersRel.filter(function (y) { return y !== x; }).map(function (y) { return y.d; });
-      if (median(others) - x.d > LIMITS.cornerOddDb) W("odd-corner", "Mesure incohérente au coin « " + name(x.key) + " » (" + f1(median(others) - x.d) + " dB sous les autres coins) : recommence-le si le drone n'était pas bien placé.", x.key);
+      if (median(others) - x.d > LIMITS.cornerOddDb) W("odd-corner", L("Mesure incohérente au coin « " + name(x.key) + " » (" + f1(median(others) - x.d) + " dB sous les autres coins) : recommence-le si le drone n'était pas bien placé.",
+        "Inconsistent reading at “" + name(x.key) + "” (" + f1(median(others) - x.d) + " dB below the other corners): measure it again if the quad wasn't well placed."), x.key);
     });
     if (!reasons.length) {
-      if (!corners) W("targets-middle", "Les coins sont presque aussi faibles qu'à côté de la gate : le réglage vise le milieu de la gate. Un passage collé à un bord pourra être manqué.");
-      else if (D < 6) W("small-gap", "Écart faible (" + f1(D) + " dB) : la détection risque d'être fragile. Rapproche le récepteur de la gate ou augmente la puissance du VTX si tu peux.");
+      if (!corners) W("targets-middle", L("Les coins sont presque aussi faibles qu'à côté de la gate : le réglage vise le milieu de la gate. Un passage collé à un bord pourra être manqué.",
+        "The corners are almost as weak as next to the gate: the setting targets the middle of the gate. A pass right against an edge may be missed."));
+      else if (D < 6) W("small-gap", L("Écart faible (" + f1(D) + " dB) : la détection risque d'être fragile. Rapproche le récepteur de la gate ou augmente la puissance du VTX si tu peux.",
+        "Small gap (" + f1(D) + " dB): detection may be unreliable. Move the receiver closer to the gate or raise the VTX power if you can."));
     }
     return { ok: reasons.length === 0, enter: enter, exit: exit, mode: corners ? "corners" : "middle", ref: ref, O: O, D: D, mid: mid,
              spread: spread, base: base, rel: rel, weakest: weakest.key, reasons: reasons, warnings: warnings };

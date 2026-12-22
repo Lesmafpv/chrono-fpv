@@ -12,7 +12,7 @@ def sess(k,track,tname,base):
       "pilots":[{"pid":"pA","name":"Mathieu","ch":"R1","mhz":5658,"laps":[round(base+0.1*(i%3),3) for i in range(8)],"drone":"d1","droneName":"Tinyhawk","total":None}]}
 HIST=[sess(k,"t1","Salon",4.2) for k in range(4)]+[sess(k+5,"t2","Jardin",7.5) for k in range(3)]
 async def ctxpage(b, init):
-    ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
+    ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
     await ctx.add_init_script(MOCK); await ctx.add_init_script(init)
     pg = await ctx.new_page(); pg.errs=[]; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
     await pg.goto(URL); await pg.wait_for_timeout(1800)

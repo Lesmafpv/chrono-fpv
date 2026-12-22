@@ -81,8 +81,8 @@ class UsbBridge(
                 ids.forEach { resolve(it, info) }
                 if (ids.isEmpty()) event("connect", info)   // la page se connecte toute seule
             } else {
-                ids.forEach { reject(it, "NotAllowedError", "Permission USB refusée") }
-                toast("Permission USB refusée")
+                ids.forEach { reject(it, "NotAllowedError", tr("Permission USB refusée", "USB permission refused")) }
+                toast(tr("Permission USB refusée", "USB permission refused"))
             }
         }
     }
@@ -205,13 +205,13 @@ class UsbBridge(
 
     @JavascriptInterface
     fun requestDevice(id: Int) {
-        if (suspended) { reject(id, "NetworkError", "mise à jour de firmware en cours"); return }
+        if (suspended) { reject(id, "NetworkError", tr("mise à jour de firmware en cours", "firmware update in progress")); return }
         val d = findDevice()
         if (d == null) {
             Diag.log("Connecter : aucun récepteur 303A:1001 trouvé")
             checkDevices(false)
-            toast("Aucun récepteur C5 détecté. Vérifie le câble OTG.")
-            reject(id, "NotFoundError", "Aucun récepteur")
+            toast(tr("Aucun récepteur C5 détecté. Vérifie le câble OTG.", "No C5 receiver found. Check the OTG cable."))
+            reject(id, "NotFoundError", tr("Aucun récepteur", "No receiver"))
             return
         }
         describe(d)
@@ -230,23 +230,23 @@ class UsbBridge(
     fun open(id: Int) {
         worker.execute {
             try {
-                if (suspended) throw IllegalStateException("mise à jour de firmware en cours")
+                if (suspended) throw IllegalStateException(tr("mise à jour de firmware en cours", "firmware update in progress"))
                 resolve(id, openInternal().toString())
             } catch (e: Exception) {
                 Diag.openState = "échec : " + e.message
                 Diag.log("Ouverture impossible : " + e.message)
                 closeInternal(null)
-                reject(id, "NetworkError", e.message ?: "erreur")
+                reject(id, "NetworkError", e.message ?: tr("erreur", "error"))
             }
         }
     }
 
     private fun openInternal(): JSONObject {
         closeInternal(null)
-        val d = findDevice() ?: throw IllegalStateException("récepteur absent")
+        val d = findDevice() ?: throw IllegalStateException(tr("récepteur absent", "receiver not found"))
         describe(d)
-        if (!usb.hasPermission(d)) throw IllegalStateException("permission USB non accordée")
-        val c = usb.openDevice(d) ?: throw IllegalStateException("openDevice a renvoyé null (utilisé par une autre appli ?)")
+        if (!usb.hasPermission(d)) throw IllegalStateException(tr("permission USB non accordée", "USB permission not granted"))
+        val c = usb.openDevice(d) ?: throw IllegalStateException(tr("openDevice a renvoyé null (utilisé par une autre appli ?)", "openDevice returned null (used by another app?)"))
         var ctrl: UsbInterface? = null
         var data: UsbInterface? = null
         var inEp: UsbEndpoint? = null
@@ -263,10 +263,10 @@ class UsbBridge(
                 if (inEp != null && outEp != null) data = itf else { inEp = null; outEp = null }
             }
         }
-        if (data == null) { c.close(); throw IllegalStateException("pas d'interface CDC données (classe 0x0A) avec 2 endpoints bulk") }
+        if (data == null) { c.close(); throw IllegalStateException(tr("pas d'interface CDC données (classe 0x0A) avec 2 endpoints bulk", "no CDC data interface (class 0x0A) with 2 bulk endpoints")) }
         claimed = ArrayList()
         if (ctrl != null) { if (c.claimInterface(ctrl, true)) claimed.add(ctrl) else Diag.log("claim interface contrôle #${ctrl.id} refusé") }
-        if (!c.claimInterface(data, true)) { c.close(); throw IllegalStateException("claim interface données #${data.id} refusé") }
+        if (!c.claimInterface(data, true)) { c.close(); throw IllegalStateException(tr("claim interface données #${data.id} refusé", "can't claim data interface #${data.id}")) }
         claimed.add(data)
         val ctrlIdx = ctrl?.id ?: 0
         // SET_LINE_CODING : 115200 bauds, 1 stop, pas de parité, 8 bits.
@@ -360,7 +360,7 @@ class UsbBridge(
     /** Pour l'écran de diagnostic : renvoie la commande status. */
     fun sendStatus() {
         worker.execute {
-            if (!isOpen) { toast("Port USB fermé : connecte d'abord le récepteur"); return@execute }
+            if (!isOpen) { toast(tr("Port USB fermé : connecte d'abord le récepteur", "USB port closed: connect the receiver first")); return@execute }
             write(Base64.encodeToString("status\n".toByteArray(), Base64.NO_WRAP))
         }
     }

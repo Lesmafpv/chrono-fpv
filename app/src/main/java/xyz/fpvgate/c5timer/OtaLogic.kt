@@ -91,9 +91,9 @@ object OtaLogic {
     }
 
     fun check(data: ByteArray, max: Int = MAX_SIZE): String? = when {
-        data.size < MIN_SIZE -> "fichier trop petit"
-        data.size > max -> "fichier trop gros pour la zone d'application"
-        (data[0].toInt() and 0xFF) != 0xE9 -> "ce n'est pas un firmware ESP32"
+        data.size < MIN_SIZE -> tr("fichier trop petit", "file too small")
+        data.size > max -> tr("fichier trop gros pour la zone d'application", "file too big for the app partition")
+        (data[0].toInt() and 0xFF) != 0xE9 -> tr("ce n'est pas un firmware ESP32", "this isn't an ESP32 firmware")
         else -> null
     }
 }

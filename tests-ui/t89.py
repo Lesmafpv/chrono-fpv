@@ -6,7 +6,7 @@ def check(c,m):
     global ok
     print(("OK  " if c else "FAIL")+" "+m); ok=ok and c
 async def go(b, link, running):
-    ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
+    ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
     await ctx.add_init_script(MOCK)
     await ctx.add_init_script("window.__transport='%s'; window.__bleAddr='AA:BB'; window.__noFw=true; localStorage.setItem('c5x.tuto',JSON.stringify({state:'skipped',v:2})); localStorage.setItem('c5x.prefs',JSON.stringify({theme:'neon',link:'%s'}))" % (link, link))
     pg=await ctx.new_page(); pg.errs=[]; pg.on("pageerror", lambda e: pg.errs.append(str(e)))

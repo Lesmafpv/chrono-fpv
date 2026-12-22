@@ -9,7 +9,7 @@ INFO="bridge ble 8 rate auto mtu 247 in 100 out 100 drops 0 budget 40000 wifi 0 
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch()
-        ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
+        ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
         await ctx.add_init_script(MOCK)
         await ctx.add_init_script("window.__transport='ble'; window.__bleAddr='AA:BB'; window.__info=%s; localStorage.setItem('c5x.tuto',JSON.stringify({state:'skipped',v:2})); localStorage.setItem('c5x.prefs',JSON.stringify({theme:'neon',link:'ble',osdPhrase:'test'}));" % json.dumps(INFO % ("9 auto","-82")))
         pg=await ctx.new_page(); pg.errs=[]; pg.on("pageerror", lambda e: pg.errs.append(str(e))); E=pg.evaluate

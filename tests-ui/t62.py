@@ -7,7 +7,7 @@ def check(c,m):
     global ok
     print(("OK  " if c else "FAIL")+" "+m); ok=ok and c
 async def page0(b, init, store=None, prefs=None):
-    ctx=await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}); await ctx.add_init_script(MOCK)
+    ctx=await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}); await ctx.add_init_script(MOCK)
     await ctx.add_init_script(init)
     st=dict(store or {"c5x.tuto":{"state":"done"}})
     if prefs: st["c5x.prefs"]=prefs

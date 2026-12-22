@@ -17,7 +17,7 @@ SEED0="localStorage.setItem('c5x.tuto',JSON.stringify({state:'skipped',v:2}));if
 def seed(hist,pilots,theme="neon"):
     return SEED0 % tuple(json.dumps(json.dumps(x)) for x in [{"theme":theme,"uiLang":"fr"},hist,pilots,[{"id":"d1","name":"Tinyhawk"}],[{"id":"t1","name":"Salon"}],{"pilots":[{"id":"pA","name":"Mathieu","mhz":5658}]}])
 async def ctxpage(b, init, w=400, h=860):
-    ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h})
+    ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h})
     await ctx.add_init_script(MOCK); await ctx.add_init_script(init)
     pg = await ctx.new_page(); pg.errs=[]; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
     await pg.goto(URL); await pg.wait_for_timeout(1800)

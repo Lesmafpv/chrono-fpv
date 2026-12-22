@@ -7,7 +7,7 @@ def check(c,m):
     print(("OK  " if c else "FAIL")+" "+m); ok=ok and c
 INFO="bridge ble 9 rate auto mtu 247 in 100 out 100 drops %d budget %d wifi 0 itvl 15 nerr %d sent 1 lps 71000 crc 0 merge 1/8 txp 3 auto rssi %d ota 1 c5ota 1"
 async def run(b, link):
-    ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
+    ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
     await ctx.add_init_script(MOCK)
     await ctx.add_init_script("window.__transport='%s'; window.__bleAddr='AA:BB'; window.__info=%s; localStorage.setItem('c5x.tuto',JSON.stringify({state:'skipped',v:2})); localStorage.setItem('c5x.prefs',JSON.stringify({theme:'neon',link:'%s'}))" % (link, json.dumps(INFO % (0,40000,0,-50)), link))
     pg=await ctx.new_page(); pg.errs=[]; pg.on("pageerror", lambda e: pg.errs.append(str(e)))

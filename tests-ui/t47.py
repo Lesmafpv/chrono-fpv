@@ -22,7 +22,7 @@ async def main():
         smalls=set()
         for th in THEMES:
             for (w,h) in SIZES:
-                ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}, device_scale_factor=2)
+                ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}, device_scale_factor=2)
                 await ctx.add_init_script(MOCK)
                 await ctx.add_init_script("if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');localStorage.setItem('c5x.history',%s);localStorage.setItem('c5x.prefs',%s);localStorage.setItem('c5x.schema','2');localStorage.setItem('c5x.pilots',%s);localStorage.setItem('c5x.drones',%s);localStorage.setItem('c5x.tracks',%s);localStorage.setItem('c5mk.timer',%s)}" % tuple(json.dumps(json.dumps(x)) for x in [hist,{"theme":th},[{"id":"pA","name":"Mathieu"},{"id":"pB","name":"Léo"}],[{"id":"d1","name":"Tinyhawk"},{"id":"d2","name":"Meteor"}],[{"id":"t1","name":"Salon"}],{"pilots":[{"id":"pA","name":"Mathieu","mhz":5658,"drone":"d1"},{"id":"pB","name":"Léo","mhz":5732,"drone":"d2"}]}]))
                 pg = await ctx.new_page(); pg.errs=[]

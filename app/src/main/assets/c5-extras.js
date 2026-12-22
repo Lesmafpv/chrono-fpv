@@ -43,6 +43,9 @@
   var savedPrefs = loadJson(PREF_KEY, null);
   var prefs = Object.assign({ theme: savedPrefs ? "neon" : "competition", accent: "auto", voiceLang: "fr", voiceRate: 1.1, bigClock: false }, savedPrefs || {});
   function savePrefs() { saveJson(PREF_KEY, prefs); }
+  // Tout premier lancement (AN-36) : langue du téléphone (français, sinon anglais), enregistrée tout de suite car
+  // c5-i18n.js et les autres modules la relisent. Une installation existante garde sa langue.
+  if (!savedPrefs) { prefs.uiLang = prefs.voiceLang = /^fr\b/i.test(navigator.language || "fr") ? "fr" : "en"; savePrefs(); }
   // Réglages des versions 1.1 à 1.3.
   if (prefs.theme === "sombre") prefs.theme = "classique";
   if (prefs.theme === "clair") prefs.theme = "soleil";
@@ -324,6 +327,8 @@
     if ((m = /^(.*?)go$/.exec(t))) return m[1] + "c'est parti";
     if ((m = /^(.*?)lap (\d+), ([\d.]+)(, best( three)?)?$/.exec(t)))
       return m[1] + "tour " + m[2] + ", " + frNum(m[3]) + (m[5] ? ", meilleurs 3 tours" : m[4] ? ", record" : "");
+    if ((m = /^(.*, )([\d.]+)(, best( three)?)?$/.exec(t)))   // texte court, quand d'autres pilotes attendent (c5-say.js)
+      return m[1] + frNum(m[2]) + (m[4] ? ", meilleurs 3 tours" : m[3] ? ", record" : "");
     if ((m = /^(.*?)finished(, position (\d+))?\. (\d+) laps$/.exec(t)))
       return m[1] + "terminé" + (m[2] ? ", " + (m[3] === "1" ? "première place" : "position " + m[3]) : "") + ". " + m[4] + " tours";
     if (t === "Time's up. Last lap") return "Temps écoulé. Dernier tour";
@@ -1174,7 +1179,7 @@
       (list.length ? list.slice(0, 12).map(function (f) {
         var full = /^avant-restauration|^chrono-fpv/.test(f.name);
         return '<div class="c5x-reg"><div><b style="font-size:14px;word-break:break-all">' + esc(f.name) + '</b><div class="muted c5x-small">' +
-          new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { dateStyle: "short", timeStyle: "short" }).format(new Date(f.date)) + " · " + Math.max(1, Math.round(f.size / 1024)) + " Ko" +
+          new Intl.DateTimeFormat(window.C5LANG === "en" ? "en-GB" : "fr-FR", { dateStyle: "short", timeStyle: "short" }).format(new Date(f.date)) + " · " + Math.max(1, Math.round(f.size / 1024)) + L(" Ko", " KB") +
           (full ? "" : L(" · copie de l'historique seul", " · history only")) + "</div></div>" +
           '<div class="c5x-btns" style="margin:0;flex:0 0 auto">' + (full ? '<button class="ghost" data-bkres="' + esc(f.name) + '">' + L("Restaurer", "Restore") + "</button>" : "") +
           '<button class="ghost" data-bksend="' + esc(f.name) + '">' + L("Envoyer", "Send") + "</button></div></div>";
@@ -1440,7 +1445,7 @@
     var html = '<p class="muted c5x-small" style="margin:0 0 8px">' + L("Compare la réception, pas les pilotes : la marge et les pertes dépendent aussi de la place de la gate, de l'antenne, du canal et des autres émetteurs. Les niveaux bruts ne se comparent qu'avec le même récepteur et le même gain.",
       "Compares reception, not pilots: margin and losses also depend on gate position, antenna, channel and other transmitters. Raw levels only compare with the same receiver and gain.") + "</p>";
     if (!rows.length) return html + '<p class="muted">' + L("Aucune session avec bilan de réception pour ces filtres.", "No session with a reception report for these filters.") + "</p>";
-    html += seg("rxBy", { session: L("Par session", "By session"), pilot: L("Par pilote", "By pilot"), drone: "Par drone", receiver: L("Par récepteur", "By receiver") }, rxCmp.by);
+    html += seg("rxBy", { session: L("Par session", "By session"), pilot: L("Par pilote", "By pilot"), drone: L("Par drone", "By drone"), receiver: L("Par récepteur", "By receiver") }, rxCmp.by);
     var key = function (r) { return rxCmp.by === "pilot" ? r.pid : rxCmp.by === "drone" ? r.drone : rxCmp.by === "receiver" ? C5Rx.recKey(r.rx.receiver) : String(r.s.id) + "|" + r.pi; };
     var label = function (r) {
       if (rxCmp.by === "pilot") return pilotName(r.pid, r.rx.pilots[r.pi].name);
@@ -2824,7 +2829,7 @@
     if (st === "avail" || st === "downloading" || st === "ready" || st === "perm" || (st === "fail" && i)) {
       h += '<div class="c5x-updnew"><b>' + L("Nouvelle version : ", "New version: ") + esc(i ? updVer(i.version) : "") + "</b>" +
         (i && i.prerelease ? ' <span class="c5x-badge">' + L("bêta", "beta") + "</span>" : "") +
-        (i && i.notes ? '<p class="c5x-updnotes">' + esc(C5Update.plainNotes(i.notes, 700)) + "</p>" : "") + "</div>";
+        (i && i.notes ? '<p class="c5x-updnotes">' + esc(C5Update.plainNotes(i.notes, 700, window.C5LANG === "en" ? "en" : "fr")) + "</p>" : "") + "</div>";
       if (st === "downloading") {
         var pc = upd.total ? Math.round(100 * upd.done / upd.total) : 0;
         h += '<div class="c5x-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '"><i style="width:' + pc + '%"></i></div>' +

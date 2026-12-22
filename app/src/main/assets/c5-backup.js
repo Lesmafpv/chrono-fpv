@@ -9,6 +9,8 @@
   else root.C5Backup = factory();
 })(this, function () {
   "use strict";
+  // Langue de l'interface (AN-32) ; sans page (tests Node), le français.
+  function L(fr, en) { return typeof window !== "undefined" && window.C5LANG === "en" ? en : fr; }
 
   var FORMAT = "chrono-fpv-backup";
   var FORMAT_VERSION = 1;        // version du format de ce fichier
@@ -36,10 +38,12 @@
   function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
   function checkCfg(v) {
     if (v.pilots !== undefined) {
-      if (!Array.isArray(v.pilots)) return "la liste des pilotes n'est pas une liste";
+      if (!Array.isArray(v.pilots)) return L("la liste des pilotes n'est pas une liste",
+        "the pilot list isn't a list");
       for (var i = 0; i < v.pilots.length; i++) {
         var p = v.pilots[i];
-        if (!isObj(p) || typeof p.name !== "string" || typeof p.mhz !== "number") return "pilote n° " + (i + 1) + " incomplet";
+        if (!isObj(p) || typeof p.name !== "string" || typeof p.mhz !== "number") return L("pilote n° " + (i + 1) + " incomplet",
+        "pilot no. " + (i + 1) + " incomplete");
       }
     }
     return null;
@@ -58,7 +62,8 @@
     return D.checkSessions(hist);
   }
   function checkCoach(v) {
-    if (!isObj(v.pilots)) return "état du coach sans pilotes";
+    if (!isObj(v.pilots)) return L("état du coach sans pilotes",
+        "coach data without pilots");
     return null;
   }
   // Identifiants (AN-08) : un vrai identifiant ne contient jamais de caractère HTML. Un fichier qui en porte
@@ -195,25 +200,34 @@
   // Retourne { ok, error, file, summary, warnings }. ok=false : rien ne doit être restauré.
   function inspect(text) {
     var f;
-    try { f = typeof text === "string" ? JSON.parse(text) : text; } catch (e) { return fail("Ce fichier n'est pas une sauvegarde lisible (texte JSON abîmé ou incomplet)."); }
-    if (!isObj(f) || f.format !== FORMAT) return fail("Ce fichier n'est pas une sauvegarde Chrono FPV.");
+    try { f = typeof text === "string" ? JSON.parse(text) : text; } catch (e) { return fail(L("Ce fichier n'est pas une sauvegarde lisible (texte JSON abîmé ou incomplet).",
+        "This file isn't a readable backup (damaged or incomplete JSON text).")); }
+    if (!isObj(f) || f.format !== FORMAT) return fail(L("Ce fichier n'est pas une sauvegarde Chrono FPV.",
+        "This file isn't a Chrono FPV backup."));
     var v = Number(f.formatVersion);
-    if (!isFinite(v) || v < 1) return fail("Version de format inconnue.");
+    if (!isFinite(v) || v < 1) return fail(L("Version de format inconnue.",
+        "Unknown format version."));
     var warnings = [];
     if (v > SUPPORTED) {
       if (!(Number(f.minReaderVersion) <= SUPPORTED))
-        return fail("Cette sauvegarde vient d'une version plus récente de l'appli (format " + v + ") : mets l'appli à jour pour la restaurer.");
-      warnings.push("Sauvegarde d'une version plus récente : les données inconnues de cette version seront ignorées.");
+        return fail(L("Cette sauvegarde vient d'une version plus récente de l'appli (format " + v + ") : mets l'appli à jour pour la restaurer.",
+        "This backup comes from a newer version of the app (format " + v + "): update the app to restore it."));
+      warnings.push(L("Sauvegarde d'une version plus récente : les données inconnues de cette version seront ignorées.",
+        "Backup from a newer version: data unknown to this version will be ignored."));
     }
     if (!isObj(f.integrity) || f.integrity.algorithm !== "SHA-256" || typeof f.integrity.value !== "string")
-      return fail("Empreinte de contrôle absente : impossible de vérifier que le fichier est complet.");
+      return fail(L("Empreinte de contrôle absente : impossible de vérifier que le fichier est complet.",
+        "Checksum missing: can't verify that the file is complete."));
     if (sha256(stable(withoutIntegrity(f))) !== f.integrity.value.toLowerCase())
-      return fail("Le fichier a été modifié ou est abîmé (empreinte de contrôle différente). Rien n'a été restauré.");
-    if (!isObj(f.data)) return fail("Le fichier ne contient pas de données.");
+      return fail(L("Le fichier a été modifié ou est abîmé (empreinte de contrôle différente). Rien n'a été restauré.",
+        "The file was changed or is damaged (checksum mismatch). Nothing was restored."));
+    if (!isObj(f.data)) return fail(L("Le fichier ne contient pas de données.",
+        "The file contains no data."));
     // migrations du format, sur une copie
     f = JSON.parse(JSON.stringify(f));
     for (var step = v; step < FORMAT_VERSION; step++) {
-      if (!MIGRATIONS[step]) return fail("Format " + step + " non pris en charge.");
+      if (!MIGRATIONS[step]) return fail(L("Format " + step + " non pris en charge.",
+        "Format " + step + " not supported."));
       f = MIGRATIONS[step](f);
     }
     // chaque donnée attendue : bon type et contenu cohérent ; une seule erreur bloque tout
@@ -221,12 +235,15 @@
     Object.keys(KEYS).forEach(function (k) {
       if (!(k in f.data)) return;
       var val = f.data[k];
-      if (!typeOk(KEYS[k], val)) { bad.push(k + " : type inattendu"); return; }
+      if (!typeOk(KEYS[k], val)) { bad.push(k + L(" : type inattendu",
+        ": unexpected type")); return; }
       var why = KEYS[k].check ? KEYS[k].check(val) : null;
-      if (!why && k !== "c5x.history.quarantine" && badId(val)) why = "identifiant non valide";
+      if (!why && k !== "c5x.history.quarantine" && badId(val)) why = L("identifiant non valide",
+        "invalid identifier");
       if (why) bad.push(k + " : " + why);
     });
-    if (bad.length) return fail("Données abîmées dans la sauvegarde : " + bad.join(" ; ") + ". Rien n'a été restauré.");
+    if (bad.length) return fail(L("Données abîmées dans la sauvegarde : " + bad.join(" ; ") + ". Rien n'a été restauré.",
+        "Damaged data in the backup: " + bad.join("; ") + ". Nothing was restored."));
     // historique : sessions abîmées mises de côté, réparations sûres appliquées, tout est signalé
     var setAside = [];
     if (Array.isArray(f.data["c5x.history"])) {
@@ -234,15 +251,18 @@
       if (hc && (hc.invalid.length || hc.repaired.length || hc.duplicates.length)) {
         var now = Date.now();
         hc.invalid.forEach(function (x) { setAside.push({ at: now, why: "invalid", label: x.label, problems: x.problems, raw: x.raw }); });
-        hc.duplicates.filter(function (d) { return d.identical; }).forEach(function (d) { setAside.push({ at: now, why: "duplicate", label: d.label, problems: ["copie identique d'une autre session"], raw: d.raw }); });
+        hc.duplicates.filter(function (d) { return d.identical; }).forEach(function (d) { setAside.push({ at: now, why: "duplicate", label: d.label, problems: [L("copie identique d'une autre session",
+        "identical copy of another session")], raw: d.raw }); });
         f.data["c5x.history"] = hc.list;
         if (setAside.length) {
           f.data["c5x.history.quarantine"] = (Array.isArray(f.data["c5x.history.quarantine"]) ? f.data["c5x.history.quarantine"] : []).concat(setAside);
-          warnings.push(setAside.length + " session(s) abîmée(s) ou en double seront mises de côté (pas effacées) : " +
+          warnings.push(setAside.length + L(" session(s) abîmée(s) ou en double seront mises de côté (pas effacées) : ",
+        " damaged or duplicate session(s) will be set aside (not deleted): ") +
             setAside.slice(0, 5).map(function (x) { return x.label + " — " + x.problems.slice(0, 2).join(", "); }).join(" ; ") +
             (setAside.length > 5 ? " ; …" : "") + ".");
         }
-        if (hc.repaired.length) warnings.push(hc.repaired.length + " session(s) réparée(s) : " +
+        if (hc.repaired.length) warnings.push(hc.repaired.length + L(" session(s) réparée(s) : ",
+        " session(s) repaired: ") +
           hc.repaired.slice(0, 5).map(function (x) { return x.label + " — " + x.what.join(", "); }).join(" ; ") + ".");
       }
     }
@@ -251,10 +271,12 @@
     reg.forEach(function (p) { ids[p.id] = 1; });
     var orphan = 0;
     if (reg.length) (f.data["c5x.history"] || []).forEach(function (s) { s.pilots.forEach(function (p) { if (p.pid && !ids[p.pid]) orphan++; }); });
-    if (orphan) warnings.push(orphan + " résultat(s) de session renvoient à une fiche pilote absente : ils restent dans l'historique sous leur nom.");
+    if (orphan) warnings.push(orphan + L(" résultat(s) de session renvoient à une fiche pilote absente : ils restent dans l'historique sous leur nom.",
+        " session result(s) point to a missing pilot card: they stay in the history under their name."));
     var missing = Object.keys(KEYS).filter(function (k) { return !(k in f.data); });
     var unknown = Object.keys(f.data).filter(function (k) { return !KEYS[k]; });
-    if (unknown.length) warnings.push("Données ignorées (inconnues de cette version) : " + unknown.join(", "));
+    if (unknown.length) warnings.push(L("Données ignorées (inconnues de cette version) : ",
+        "Ignored data (unknown to this version): ") + unknown.join(", "));
     var c = counts(f.data);
     return {
       ok: true, file: f, warnings: warnings, missing: missing, setAside: setAside.length,
@@ -270,7 +292,8 @@
   // Une donnée absente du fichier est effacée ici aussi : le résultat est exactement
   // l'état sauvegardé. En cas d'erreur d'écriture, l'état d'avant est remis en place.
   function restore(store, checked) {
-    if (!checked || !checked.ok) return { ok: false, error: "fichier non contrôlé" };
+    if (!checked || !checked.ok) return { ok: false, error: L("fichier non contrôlé",
+        "file not checked") };
     var data = checked.file.data, before = {};
     Object.keys(KEYS).forEach(function (k) { before[k] = store.get(k); });
     try {
@@ -284,7 +307,8 @@
       Object.keys(before).forEach(function (k) {
         try { if (before[k] === null || before[k] === undefined) store.remove(k); else store.set(k, before[k]); } catch (x) {}
       });
-      return { ok: false, error: "écriture impossible (" + (e && e.message || e) + ") : tes données d'avant ont été remises en place." };
+      return { ok: false, error: L("écriture impossible (" + (e && e.message || e) + ") : tes données d'avant ont été remises en place.",
+        "couldn't write (" + (e && e.message || e) + "): your previous data was put back.") };
     }
     return { ok: true };
   }

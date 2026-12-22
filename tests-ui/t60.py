@@ -6,7 +6,7 @@ def check(c,m):
     global ok
     print(("OK  " if c else "FAIL")+" "+m); ok=ok and c
 async def run(b, tuto):
-    ctx=await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}); await ctx.add_init_script(MOCK)
+    ctx=await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}); await ctx.add_init_script(MOCK)
     if tuto is not None: await ctx.add_init_script("if(!sessionStorage.getItem('__s')){sessionStorage.setItem('__s','1');localStorage.setItem('c5x.tuto',%s)}" % json.dumps(json.dumps(tuto)))
     pg=await ctx.new_page(); await pg.goto(URL); await pg.wait_for_timeout(1500)
     await pg.evaluate("C5Tuto.start(0)"); await pg.wait_for_timeout(400)

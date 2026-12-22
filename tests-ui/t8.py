@@ -30,7 +30,7 @@ LANG=sys.argv[2]
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
+        ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
         await ctx.add_init_script(MOCK)
         await ctx.add_init_script(f"localStorage.setItem('c5x.prefs', JSON.stringify({{uiLang:'{LANG}', voiceLang:'{LANG}'}}))" if not False else '')
         pg = await ctx.new_page()

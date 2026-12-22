@@ -22,7 +22,7 @@ Object.assign(window.C5Native,{
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        ctx = await b.new_context(viewport={"width":400,"height":860}, device_scale_factor=2)
+        ctx = await b.new_context(locale="fr-FR", viewport={"width":400,"height":860}, device_scale_factor=2)
         await ctx.add_init_script(MOCK); await ctx.add_init_script(EXTRA)
         await ctx.add_init_script("localStorage.setItem('c5x.prefs', JSON.stringify({theme:'neon'}))")
         pg = await ctx.new_page(); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))

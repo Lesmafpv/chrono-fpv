@@ -15,6 +15,7 @@
 <script src="c5-coach.js"></script>
 <script src="c5-update.js"></script>
 <script src="c5-clock.js"></script>
+<script src="c5-say.js"></script>
 <script src="c5-calib.js"></script>
 <script src="c5-extras.js"></script>
 <script src="c5-flash.js"></script>
@@ -1929,7 +1930,7 @@ function calResults() {
   const rel = pts.map(p => ({ p, d: r[p.key] - base }));
   // Android app (1.1.1): calculation and validation in c5-calib.js (same thresholds as before when
   // the calibration is valid; refused with a precise reason when the thresholds don't fit the readings).
-  const labels = Object.fromEntries(CAL_POINTS.map(p => [p.key, p.label]));
+  const labels = Object.fromEntries(CAL_POINTS.map(p => [p.key, window.C5T ? window.C5T(p.label) : p.label]));
   const cr = C5Calib.compute(calib.pts || {}, labels);
   const weakest = rel.find(x => x.p.key === cr.weakest) || rel[0];
   const ok = cr.ok, enter = cr.enter, exit = cr.exit;
@@ -2356,12 +2357,23 @@ function beep(freq = 880, ms = 120, gain = 0.2) {
     o.stop(audio.currentTime + ms / 1000);
   } catch (e) {}
 }
-function say(text) {
-  if (!cfg.voice || !("speechSynthesis" in window)) return;
-  if (speechSynthesis.pending) speechSynthesis.cancel();   // never fall behind the laps
-  const u = new SpeechSynthesisUtterance(text);
-  u.rate = 1.1;
-  speechSynthesis.speak(u);
+// Android app (1.0 RC): announcements queue in c5-say.js. Before, a new call wiped the one waiting and cut the one
+// being spoken: with four quads close together almost half of them were lost, finishes included.
+const sayQ = window.C5Say?.make({
+  speak: text => {
+    if (!cfg.voice) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.1;
+    speechSynthesis.speak(u);
+  },
+  cancel: () => speechSynthesis.cancel(),
+  busy: () => !!(speechSynthesis.pending || speechSynthesis.speaking),
+  now: () => performance.now(),
+  later: (f, ms) => setTimeout(f, ms),
+});
+function say(text, opts) {
+  if (!cfg.voice || !("speechSynthesis" in window) || !sayQ) return;
+  sayQ.say(text, opts);
 }
 const spoken = s => s.toFixed(1);
 
@@ -2418,6 +2430,7 @@ async function start(resume) {
     });
   }
   everyDet().forEach(d => d.newSession());
+  sayQ?.clear();
   cmpReset();
   buildLanes();
   $("runWhat").textContent = modeTitle(cfg.mode, cfg.laps, cfg.timeMin ?? 3);
@@ -2490,6 +2503,7 @@ function cancelStart() {   // no lap counted yet: nothing to save
   try { window.C5X?.rxEnd?.(); } catch (e) {}
   try { window.C5X?.live?.clear?.(liveMeta && liveMeta.id); } catch (e) {}
   liveMeta = null;
+  sayQ?.clear();
   beep(330, 400);
   show("scrSetup");
   renderSetup();
@@ -2521,7 +2535,7 @@ async function countdown() {
   box.className = "go";
   beep(1320, 500, 0.25);
   session.go(nowChip());
-  say("Go");
+  say("Go", { now: true });
   setTimeout(() => { box.hidden = true; }, 700);
 }
 
@@ -2552,7 +2566,7 @@ function onPass(i, pass) {
                 prevBest, color: COLORS[i], name: cfg.pilots.length > 1 ? p.name : "" });
   if (!hud?.pass) navigator.vibrate?.(60);
   if (r.kind === "lap") liveSave(true);   // Android app: every counted lap is saved at once
-  if (r.kind === "start") { beep(990, 100); say(who + "go"); return; }
+  if (r.kind === "start") { beep(990, 100); say(who + "go", { key: "p" + i }); return; }
   if (r.kind === "resume") { beep(990, 100); return; }   // Android app (1.1.1): after a C5 restart
   if (r.kind === "holeshot") { beep(990, 100); return; }
   beep(r.best ? 1320 : 990, 140);
@@ -2572,18 +2586,19 @@ function onPass(i, pass) {
   if (r.finished) {
     const place = session.standings().indexOf(i) + 1;
     const pos = cfg.pilots.length > 1 ? `, position ${place}` : "";
-    if (session.timed) say(`${who}finished${pos}. ${session.pilots[i].laps.length} laps`);
-    else say(`${who}finished${pos}. ${spoken(r.totalS)} seconds`);
+    if (session.timed) say(`${who}finished${pos}. ${session.pilots[i].laps.length} laps`, { key: "p" + i, keep: true });
+    else say(`${who}finished${pos}. ${spoken(r.totalS)} seconds`, { key: "p" + i, keep: true });
     if (session.finished()) setTimeout(stop, 1500);
   } else {
     const tag = session.mode === "consec3" && r.bestConsec && r.lap > 3 ? ", best three" : r.best && prevBest !== null ? ", best" : "";
-    say(`${who}lap ${r.lap}, ${spoken(r.lapS)}${tag}`);
+    say(`${who}lap ${r.lap}, ${spoken(r.lapS)}${tag}`, { key: "p" + i, short: who && `${who}${spoken(r.lapS)}${tag}` });
   }
 }
 
 function stop() {
   if (!running) return;
   running = false;
+  sayQ?.flush();   // Android app: finishes still waiting are spoken, lap times are not
   $("countdown").hidden = true;
   try { wakeLock?.release(); } catch (e) {}
   wakeLock = null;
@@ -2629,12 +2644,12 @@ setInterval(() => {
       if (left <= 0 && !session.timeUp) {
         session.expire(now);
         beep(660, 400);
-        say("Time's up. Last lap");
+        say("Time's up. Last lap", { key: "time", keep: true, first: true });
         timeCalls.graceAt = now + 60;   // a pilot who never crosses again doesn't block the end
         if (session.finished()) setTimeout(stop, 1500);
       }
-      if (!session.timeUp && left <= 60.5 && left > 59 && session.timeS > 90 && !timeCalls.m1) { timeCalls.m1 = true; say("One minute left"); }
-      if (!session.timeUp && left <= 30.5 && left > 29 && !timeCalls.s30) { timeCalls.s30 = true; say("30 seconds left"); }
+      if (!session.timeUp && left <= 60.5 && left > 59 && session.timeS > 90 && !timeCalls.m1) { timeCalls.m1 = true; say("One minute left", { key: "time", first: true }); }
+      if (!session.timeUp && left <= 30.5 && left > 29 && !timeCalls.s30) { timeCalls.s30 = true; say("30 seconds left", { key: "time", first: true }); }
       if (session.timeUp && timeCalls.graceAt && now > timeCalls.graceAt && !timeCalls.graceDone) { timeCalls.graceDone = true; stop(); }
       $("runClock").textContent = session.timeUp ? "Last lap" : formatClock(Math.max(0, left));
       $("runClock").classList.add("c5x-cd");
@@ -2788,7 +2803,7 @@ window.C5X?.hooks?.({
   c5Stop: () => { if (!running) return false; stop(); return true; },
   // Android app (1.0 beta 4): "Chrono reprendre" after a stop = the "Go again" button of the results screen.
   c5Again: () => { if (running || $("scrResults").hidden) return false; $("btnAgain").click(); return true; },
-  say: t => say(t),   // Android app: reception alerts (voice off if the user turned it off)
+  say: t => say(t, { key: "rx" }),   // Android app: reception alerts (voice off if the user turned it off)
   // Settings summary (c5-extras.js): read-only.
   summary: () => ({ pilots: cfg.pilots.map(p => ({ id: p.id, name: p.name, ch: channelName(p.mhz), mhz: p.mhz, drone: p.drone || null })),
                     sens: cfg.sens, minLapS: cfg.minLapS, custom: cfg.customThresholds, voice: cfg.voice, mode: cfg.mode, laps: cfg.laps,

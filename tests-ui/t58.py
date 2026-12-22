@@ -13,7 +13,7 @@ async def main():
         b=await p.chromium.launch()
         for lang in ["fr","en"]:
             init="if(!sessionStorage.getItem('__g')){sessionStorage.setItem('__g','1');localStorage.setItem('c5x.gates',%s)}" % json.dumps(json.dumps(GATES))
-            ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}, device_scale_factor=2)
+            ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}, device_scale_factor=2)
             await ctx.add_init_script(MOCK); await ctx.add_init_script(init)
             await ctx.add_init_script("if(!sessionStorage.getItem('__p')){sessionStorage.setItem('__p','1');localStorage.setItem('c5x.prefs', %s)}" % json.dumps(json.dumps({"uiLang":lang,"voiceLang":lang})))
             pg = await ctx.new_page(); pg.errs=[]

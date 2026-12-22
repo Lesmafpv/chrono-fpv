@@ -11,7 +11,7 @@ def project_file(rel):
 PORT=os.environ.get("C5_PORT","8766")
 URL="http://127.0.0.1:%s/timer.html" % PORT
 async def page(b, prefs=None, w=400, h=860, cfg=None, init=None, nocolormix=False):
-    ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}, device_scale_factor=2)
+    ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":w,"height":h}, device_scale_factor=2)
     await ctx.add_init_script(MOCK)
     if nocolormix:   # simule un WebView ancien sans color-mix() : les déclarations qui l'utilisent sont ignorées
         async def _strip(route):

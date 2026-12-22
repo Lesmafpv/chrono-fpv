@@ -18,7 +18,7 @@ async def main():
         hist.append({"id":now-1000,"date":now-1000,"mode":"race","lapsToWin":3,"track":"t2","trackName":"Garage",
               "pilots":[{"name":"Mathieu","ch":"R1","mhz":5658,"laps":[5.1,5.0,5.3],"droneName":"Tinyhawk","drone":"d1","total":15.4}]})
         cfg={"pilots":[{"name":"Mathieu","mhz":5658,"drone":"d1"},{"name":"Léo","mhz":5732,"drone":"d2"}],"mode":"practice","laps":3}
-        ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}, device_scale_factor=2)
+        ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}, device_scale_factor=2)
         await ctx.add_init_script(MOCK)
         await ctx.add_init_script("if(!localStorage.getItem('__seeded')){localStorage.setItem('__seeded','1');localStorage.setItem('c5x.history',%s);localStorage.setItem('c5mk.timer',%s);localStorage.setItem('c5x.drones',%s);localStorage.setItem('c5x.tracks',%s);localStorage.setItem('c5x.prefs',%s)}" % tuple(json.dumps(json.dumps(x)) for x in [hist,cfg,[{"id":"d1","name":"Tinyhawk"},{"id":"d2","name":"Meteor"}],[{"id":"t1","name":"Salon"},{"id":"t2","name":"Garage"}],{"theme":theme}]))
         pg = await ctx.new_page(); pg.errs=[]

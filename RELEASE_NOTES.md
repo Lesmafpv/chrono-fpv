@@ -26,6 +26,9 @@ Le détail technique est dans `CHANGELOG.md`.
 - Messages plus clairs : autorisation Bluetooth refusée, clé de téléchargement refusée, Android System WebView trop ancien.
 - Affichage : paysage à 3 et 4 pilotes, « Grand chrono » et grandes polices.
 - Annonces : la musique revient même si la voix du téléphone échoue.
+- Course à plusieurs : les annonces ne se coupent plus entre elles et toutes les arrivées sont annoncées.
+- Commandes vocales plus fiables : micro occupé par une autre appli, écran éteint, démarrages rapprochés.
+- Version anglaise complétée ; au premier lancement, l'appli suit la langue du téléphone.
 
 **Mise à jour du pont XIAO par Bluetooth (10e lot, version de test, non essayée sur matériel)**
 - Nouveau bloc « Pont XIAO en Bluetooth » dans « Mettre à jour un firmware » : envoi du firmware du pont sans câble, avec vérification d'intégrité ; en cas d'échec le boîtier garde son firmware.

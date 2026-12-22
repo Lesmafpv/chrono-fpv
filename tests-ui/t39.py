@@ -11,7 +11,7 @@ Object.assign(window.C5Native,{ flashDevices(){return '[]'}, flashBundled(){retu
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}, device_scale_factor=2)
+        ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860}, device_scale_factor=2)
         mock = MOCK.replace("C5MK firmware 1.2.3 single pilot", "C5MK firmware %s single pilot\\n" % fw)
         await ctx.add_init_script(mock); await ctx.add_init_script(EXTRA)
         await ctx.add_init_script("localStorage.setItem('c5x.prefs', JSON.stringify({theme:'neon'}))")

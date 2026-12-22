@@ -131,11 +131,11 @@ class BleBridge(
                     if (isOpen || openId >= 0 || reconnecting) {
                         val was = isOpen; val id = openId; openId = -1
                         closeInternal()
-                        if (id >= 0) reject(id, "NetworkError", "Bluetooth du téléphone désactivé")
+                        if (id >= 0) reject(id, "NetworkError", tr("Bluetooth du téléphone désactivé", "The phone's Bluetooth is off"))
                         if (was) emitDisc()
                         if (!userClosed && remembered() != null) { reconnecting = true; retryToken++; if (reconnectSince == 0L) reconnectSince = System.currentTimeMillis() }
                     }
-                    if (st != "idle" || reconnecting) setState("btoff", "Bluetooth du téléphone désactivé")
+                    if (st != "idle" || reconnecting) setState("btoff", tr("Bluetooth du téléphone désactivé", "The phone's Bluetooth is off"))
                 }
                 BluetoothAdapter.STATE_ON -> main.post {
                     Diag.log("Bluetooth : réactivé sur le téléphone")
@@ -171,25 +171,25 @@ class BleBridge(
             else @Suppress("DEPRECATION") android.provider.Settings.Secure.getInt(act.contentResolver, android.provider.Settings.Secure.LOCATION_MODE, 1) == 0
         } catch (_: Exception) { false }
     }
-    private val LOC_MSG = "Active la localisation du téléphone : sur Android 11 et moins, elle est nécessaire pour trouver le boîtier en Bluetooth"
+    private val LOC_MSG get() = tr("Active la localisation du téléphone : sur Android 11 et moins, elle est nécessaire pour trouver le boîtier en Bluetooth", "Turn on the phone's location: on Android 11 and older it is needed to find the box over Bluetooth")
 
     /** Autorisation demandée par cette version d'Android : « Appareils à proximité » (12 et plus) ou « Position ». */
     private val permKind get() = if (Build.VERSION.SDK_INT >= 31) "nearby" else "location"
-    private val permMsg get() = if (Build.VERSION.SDK_INT >= 31) "Autorisation Bluetooth refusée" else "Autorisation Position refusée"
+    private val permMsg get() = if (Build.VERSION.SDK_INT >= 31) tr("Autorisation Bluetooth refusée", "Bluetooth permission refused") else tr("Autorisation Position refusée", "Location permission refused")
 
     fun hasPerms(): Boolean = neededPerms().all { act.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
     private fun withReady(onFail: (String) -> Unit, then: () -> Unit) {
-        if (adapter == null) { onFail("Ce téléphone n'a pas de Bluetooth"); return }
+        if (adapter == null) { onFail(tr("Ce téléphone n'a pas de Bluetooth", "This phone has no Bluetooth")); return }
         if (!hasPerms()) {
             pendingAfterPerms = { if (hasPerms()) withReady(onFail, then) else { onFail(permMsg); js("window.__c5blePerm&&__c5blePerm(" + JSONObject.quote(permKind) + ")") } }
             act.requestPermissions(neededPerms(), REQ_PERMS)
             return
         }
         if (adapter?.isEnabled != true) {
-            pendingAfterPerms = { if (adapter?.isEnabled == true) then() else onFail("Bluetooth désactivé") }
+            pendingAfterPerms = { if (adapter?.isEnabled == true) then() else onFail(tr("Bluetooth désactivé", "Bluetooth is off")) }
             try { act.startActivityForResult(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), REQ_ENABLE) }
-            catch (e: Exception) { pendingAfterPerms = null; onFail("Active le Bluetooth du téléphone") }
+            catch (e: Exception) { pendingAfterPerms = null; onFail(tr("Active le Bluetooth du téléphone", "Turn on the phone's Bluetooth")) }
             return
         }
         then()
@@ -220,7 +220,7 @@ class BleBridge(
     fun requestDevice(id: Int) = main.post {
         withReady({ msg -> toast(msg); reject(id, "NotFoundError", msg) }) {
             val sc = adapter?.bluetoothLeScanner
-            if (sc == null) { reject(id, "NotFoundError", "Bluetooth indisponible"); return@withReady }
+            if (sc == null) { reject(id, "NotFoundError", tr("Bluetooth indisponible", "Bluetooth unavailable")); return@withReady }
             if (locationBlocksScan()) { toast(LOC_MSG); setState("error", LOC_MSG); reject(id, "NotFoundError", LOC_MSG); return@withReady }
             val found = LinkedHashMap<String, Pair<String, Int>>()
             val names = ArrayList<String>()
@@ -240,13 +240,13 @@ class BleBridge(
                 override fun onScanFailed(errorCode: Int) = main.post {
                     val why = BleLogic.scanError(errorCode)
                     Diag.log("Bluetooth : recherche impossible ($errorCode, $why)")
-                    setState("error", "Recherche Bluetooth impossible : $why")
-                    if (!done && dlg?.isShowing == true) dlg?.setTitle("Recherche impossible : $why")
-                    toast("Recherche Bluetooth impossible : $why")
+                    setState("error", tr("Recherche Bluetooth impossible : $why", "Bluetooth search failed: $why"))
+                    if (!done && dlg?.isShowing == true) dlg?.setTitle(tr("Recherche impossible : $why", "Search failed: $why"))
+                    toast(tr("Recherche Bluetooth impossible : $why", "Bluetooth search failed: $why"))
                 }.let { }
             }
             dlg = AlertDialog.Builder(act)
-                .setTitle("Recherche du boîtier Bluetooth…")
+                .setTitle(tr("Recherche du boîtier Bluetooth…", "Looking for the Bluetooth box…"))
                 .setAdapter(list) { _, which ->
                     done = true
                     try { sc.stopScan(cb) } catch (_: Exception) {}
@@ -255,28 +255,28 @@ class BleBridge(
                     Diag.log("Bluetooth : boîtier choisi ${v.first} ($addr)")
                     resolve(id, deviceJson(addr, v.first).toString())
                 }
-                .setNegativeButton("Annuler") { _, _ -> }
+                .setNegativeButton(tr("Annuler", "Cancel")) { _, _ -> }
                 .setOnDismissListener {
-                    if (!done) { done = true; try { sc.stopScan(cb) } catch (_: Exception) {}; if (st == "scan") setState("idle"); reject(id, "NotFoundError", "Aucun boîtier choisi") }
+                    if (!done) { done = true; try { sc.stopScan(cb) } catch (_: Exception) {}; if (st == "scan") setState("idle"); reject(id, "NotFoundError", tr("Aucun boîtier choisi", "No box chosen")) }
                 }
                 .create()   // (pas de setMessage : il cacherait la liste)
             dlg!!.show()
             setState("scan")
-            toast("Allume le boîtier (batterie) et garde-le près du téléphone")
+            toast(tr("Allume le boîtier (batterie) et garde-le près du téléphone", "Switch on the box (battery) and keep it near the phone"))
             val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(NUS)).build()
             val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
             try { sc.startScan(listOf(filter), settings, cb) } catch (e: Exception) {
                 done = true
                 Diag.log("Bluetooth : recherche impossible ($e)")
-                setState("error", "Recherche Bluetooth impossible")
-                toast("Recherche Bluetooth impossible : ${e.message ?: e}")
-                dlg?.dismiss(); reject(id, "NotFoundError", "Recherche Bluetooth impossible"); return@withReady
+                setState("error", tr("Recherche Bluetooth impossible", "Bluetooth search failed"))
+                toast(tr("Recherche Bluetooth impossible : ${e.message ?: e}", "Bluetooth search failed: ${e.message ?: e}"))
+                dlg?.dismiss(); reject(id, "NotFoundError", tr("Recherche Bluetooth impossible", "Bluetooth search failed")); return@withReady
             }
             main.postDelayed({
                 try { sc.stopScan(cb) } catch (_: Exception) {}
                 if (st == "scan") setState("idle")
                 if (!done && dlg?.isShowing == true && st != "error")
-                    dlg?.setTitle(if (found.isEmpty()) "Aucun boîtier trouvé : allumé ? firmware Bluetooth sur la XIAO ?" else "Choisis ton boîtier")
+                    dlg?.setTitle(if (found.isEmpty()) tr("Aucun boîtier trouvé : allumé ? firmware Bluetooth sur la XIAO ?", "No box found: is it on? Bluetooth firmware on the XIAO?") else tr("Choisis ton boîtier", "Choose your box"))
             }, SCAN_MS)
         }
     }
@@ -300,7 +300,7 @@ class BleBridge(
         }
         withReady({ msg -> answer(JSONObject().put("ok", false).put("why", "error").put("msg", msg).apply { if (msg == permMsg) put("perm", permKind) }) }) {
             val sc = adapter?.bluetoothLeScanner
-            if (sc == null) { answer(JSONObject().put("ok", false).put("why", "error").put("msg", "Bluetooth indisponible")); return@withReady }
+            if (sc == null) { answer(JSONObject().put("ok", false).put("why", "error").put("msg", tr("Bluetooth indisponible", "Bluetooth unavailable"))); return@withReady }
             if (locationBlocksScan()) { answer(JSONObject().put("ok", false).put("why", "error").put("msg", LOC_MSG)); return@withReady }
             probeCb?.let { c -> try { sc.stopScan(c) } catch (_: Exception) {} }
             val cb = object : ScanCallback() {
@@ -309,14 +309,14 @@ class BleBridge(
                     main.post { answer(JSONObject().put("ok", true).put("name", n).put("addr", r.device.address)) }
                 }
                 override fun onScanFailed(errorCode: Int) {
-                    main.post { answer(JSONObject().put("ok", false).put("why", "error").put("msg", "Recherche Bluetooth impossible : " + BleLogic.scanError(errorCode))) }
+                    main.post { answer(JSONObject().put("ok", false).put("why", "error").put("msg", tr("Recherche Bluetooth impossible : ", "Bluetooth search failed: ") + BleLogic.scanError(errorCode))) }
                 }
             }
             probeCb = cb
             val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(NUS)).build()
             val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
             try { sc.startScan(listOf(filter), settings, cb) }
-            catch (e: Exception) { answer(JSONObject().put("ok", false).put("why", "error").put("msg", "Recherche Bluetooth impossible")); return@withReady }
+            catch (e: Exception) { answer(JSONObject().put("ok", false).put("why", "error").put("msg", tr("Recherche Bluetooth impossible", "Bluetooth search failed"))); return@withReady }
             main.postDelayed({ answer(JSONObject().put("ok", false).put("why", "none")) }, PROBE_MS)
         }
     }
@@ -330,7 +330,7 @@ class BleBridge(
     /** Connect, raise the MTU, subscribe to the box's notifications; then the page sees an open "USB" port. */
     fun open(id: Int) = main.post {
         val addr = remembered()
-        if (addr == null) { reject(id, "NotFoundError", "Aucun boîtier choisi"); return@post }
+        if (addr == null) { reject(id, "NotFoundError", tr("Aucun boîtier choisi", "No box chosen")); return@post }
         withReady({ msg -> reject(id, "NetworkError", msg) }) {
             closeInternal()
             userClosed = false
@@ -339,10 +339,10 @@ class BleBridge(
             synchronized(rxLock) { rx.reset() }
             Diag.openState = "Bluetooth : connexion…"
             if (!reconnecting) setState("connecting")
-            val dev: BluetoothDevice = try { adapter!!.getRemoteDevice(addr) } catch (e: Exception) { failOpen("adresse invalide"); return@withReady }
+            val dev: BluetoothDevice = try { adapter!!.getRemoteDevice(addr) } catch (e: Exception) { failOpen(tr("adresse invalide", "invalid address")); return@withReady }
             gatt = if (Build.VERSION.SDK_INT >= 26) dev.connectGatt(act, false, cb, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_2M_MASK)
                    else dev.connectGatt(act, false, cb, BluetoothDevice.TRANSPORT_LE)
-            main.postDelayed({ if (openId == id && !isOpen) failOpen("boîtier introuvable (allumé ? à portée ?)") }, CONNECT_MS)
+            main.postDelayed({ if (openId == id && !isOpen) failOpen(tr("boîtier introuvable (allumé ? à portée ?)", "box not found (on? in range?)")) }, CONNECT_MS)
         }
     }
 
@@ -356,14 +356,14 @@ class BleBridge(
         if (!userClosed && remembered() != null && adapter?.isEnabled == true) {
             if (!reconnecting) { reconnecting = true; lost = 0; reconnectSince = System.currentTimeMillis() }
             retry()
-        } else if (adapter?.isEnabled != true) setState("btoff", "Bluetooth du téléphone désactivé")
+        } else if (adapter?.isEnabled != true) setState("btoff", tr("Bluetooth du téléphone désactivé", "The phone's Bluetooth is off"))
         else setState("error", why)
     }
 
     private fun discover(g: BluetoothGatt) {
         if (discovering) return
         discovering = true
-        if (!g.discoverServices()) failOpen("services Bluetooth illisibles")
+        if (!g.discoverServices()) failOpen(tr("services Bluetooth illisibles", "can't read the Bluetooth services"))
     }
 
     private val cb = object : BluetoothGattCallback() {
@@ -375,7 +375,7 @@ class BleBridge(
                 // Certains téléphones ne répondent jamais à la demande de MTU : on continue avec 23.
                 else main.postDelayed({ if (g == gatt && !discovering) { Diag.log("Bluetooth : MTU sans réponse, 23 gardé"); discover(g) } }, 2000L)
             } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
-                if (openId >= 0) { failOpen("connexion refusée ($status)"); return@post }
+                if (openId >= 0) { failOpen(tr("connexion refusée ($status)", "connection refused ($status)")); return@post }
                 val was = isOpen
                 closeInternal()
                 if (was) {
@@ -395,22 +395,22 @@ class BleBridge(
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) = main.post {
             if (g != gatt) return@post
-            if (status != BluetoothGatt.GATT_SUCCESS) { failOpen("services Bluetooth illisibles ($status)"); return@post }
+            if (status != BluetoothGatt.GATT_SUCCESS) { failOpen(tr("services Bluetooth illisibles ($status)", "can't read the Bluetooth services ($status)")); return@post }
             val s = g.getService(NUS)
             val tx = s?.getCharacteristic(NUS_TX)
             rxChar = s?.getCharacteristic(NUS_RX)
-            if (tx == null || rxChar == null) { failOpen("ce n'est pas un boîtier Chrono FPV"); return@post }
-            if (!g.setCharacteristicNotification(tx, true)) { failOpen("abonnement impossible"); return@post }
+            if (tx == null || rxChar == null) { failOpen(tr("ce n'est pas un boîtier Chrono FPV", "this isn't a Chrono FPV box")); return@post }
+            if (!g.setCharacteristicNotification(tx, true)) { failOpen(tr("abonnement impossible", "can't subscribe to the readings")); return@post }
             val d = tx.getDescriptor(CCCD)
             if (d == null) { ready(g); return@post }
             val ok = if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == android.bluetooth.BluetoothStatusCodes.SUCCESS
                      else @Suppress("DEPRECATION") run { d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE; g.writeDescriptor(d) }
-            if (!ok) failOpen("abonnement impossible")
+            if (!ok) failOpen(tr("abonnement impossible", "can't subscribe to the readings"))
         }.let { }
 
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) = main.post {
             if (g != gatt) return@post
-            if (status != BluetoothGatt.GATT_SUCCESS) { failOpen("abonnement refusé ($status)"); return@post }
+            if (status != BluetoothGatt.GATT_SUCCESS) { failOpen(tr("abonnement refusé ($status)", "subscription refused ($status)")); return@post }
             ready(g)
         }.let { }
 
@@ -458,17 +458,17 @@ class BleBridge(
         if (System.currentTimeMillis() - reconnectSince > BleLogic.RECONNECT_GIVE_UP_MS) {
             reconnecting = false
             Diag.log("Bluetooth : reconnexion abandonnée après $lost essais")
-            setState("lost", "Boîtier introuvable depuis 30 min")
+            setState("lost", tr("Boîtier introuvable depuis 30 min", "Box not found for 30 min"))
             return
         }
         lost++
         val wait = delay ?: BleLogic.backoffMs(lost)
         nextTryAt = System.currentTimeMillis() + wait
-        setState("reconnecting", "essai $lost")
+        setState("reconnecting", tr("essai $lost", "attempt $lost"))
         val tok = ++retryToken
         main.postDelayed({
             if (tok != retryToken || isOpen || userClosed || remembered() == null || openId >= 0) return@postDelayed
-            if (adapter?.isEnabled != true) { setState("btoff", "Bluetooth du téléphone désactivé"); return@postDelayed }
+            if (adapter?.isEnabled != true) { setState("btoff", tr("Bluetooth du téléphone désactivé", "The phone's Bluetooth is off")); return@postDelayed }
             event("connect", deviceJson(remembered()!!, rememberedName()).toString())
             // La page n'a pas rouvert (connexion fermée par l'utilisateur, autre écran) : on réessaiera.
             main.postDelayed({ if (tok == retryToken && !isOpen && openId < 0 && !userClosed && reconnecting) retry() }, BleBridgeConsts.PAGE_OPEN_MS)
@@ -521,13 +521,13 @@ class BleBridge(
     fun otaStart(target: String = "xiao") = main.post {
         if (otaOn) return@post
         val c5 = target == "c5"
-        if (!isOpen || gatt == null) { otaEmit("error", 0.0, "Le téléphone n'est pas connecté au boîtier en Bluetooth."); return@post }
-        if (mtu < 100) { otaEmit("error", 0.0, "Liaison trop lente (MTU $mtu) : coupe puis rétablis la connexion Bluetooth et recommence."); return@post }
+        if (!isOpen || gatt == null) { otaEmit("error", 0.0, tr("Le téléphone n'est pas connecté au boîtier en Bluetooth.", "The phone isn't connected to the box over Bluetooth.")); return@post }
+        if (mtu < 100) { otaEmit("error", 0.0, tr("Liaison trop lente (MTU $mtu) : coupe puis rétablis la connexion Bluetooth et recommence.", "Link too slow (MTU $mtu): turn the Bluetooth connection off and on, then try again.")); return@post }
         val data = try { act.assets.open(if (c5) OTA_ASSET_C5 else OTA_ASSET).use { it.readBytes() } } catch (e: Exception) { null }
-        if (data == null) { otaEmit("error", 0.0, "Le firmware est absent de cette version de l'appli."); return@post }
-        OtaLogic.check(data, if (c5) OtaLogic.MAX_SIZE_C5 else OtaLogic.MAX_SIZE)?.let { otaEmit("error", 0.0, "Firmware refusé : $it"); return@post }
+        if (data == null) { otaEmit("error", 0.0, tr("Le firmware est absent de cette version de l'appli.", "The firmware is missing from this version of the app.")); return@post }
+        OtaLogic.check(data, if (c5) OtaLogic.MAX_SIZE_C5 else OtaLogic.MAX_SIZE)?.let { otaEmit("error", 0.0, tr("Firmware refusé : $it", "Firmware refused: $it")); return@post }
         val iv = if (c5) OtaLogic.imageVersion(data) else null
-        if (c5 && iv == null) { otaEmit("error", 0.0, "Firmware C5 refusé : version illisible."); return@post }
+        if (c5 && iv == null) { otaEmit("error", 0.0, tr("Firmware C5 refusé : version illisible.", "C5 firmware refused: unreadable version.")); return@post }
         otaTarget = target
         txQueue.clear()
         synchronized(rxLock) { rx.reset() }
@@ -538,10 +538,10 @@ class BleBridge(
         BleLogic.split(s.beginLine(), mtu).forEach { txQueue.add(it) }
         pump()
         otaEmit("begin", 0.0, "")
-        otaArm(if (c5) OtaLogic.READY_TIMEOUT_C5_MS else OtaLogic.READY_TIMEOUT_MS, if (c5) "Pas de réponse de la C5 : vérifie les fils TX/RX entre la XIAO et la C5, et que le pont est à jour (bloc « Pont XIAO »)." else "Le boîtier ne répond pas à la mise à jour Bluetooth : il a sans doute un firmware plus ancien que la v9. Mets-le d'abord à jour par USB (une seule fois).")
+        otaArm(if (c5) OtaLogic.READY_TIMEOUT_C5_MS else OtaLogic.READY_TIMEOUT_MS, if (c5) tr("Pas de réponse de la C5 : vérifie les fils TX/RX entre la XIAO et la C5, et que le pont est à jour (bloc « Pont XIAO »).", "No answer from the C5: check the TX/RX wires between the XIAO and the C5, and that the bridge is up to date (“XIAO bridge” block).") else tr("Le boîtier ne répond pas à la mise à jour Bluetooth : il a sans doute un firmware plus ancien que la v9. Mets-le d'abord à jour par USB (une seule fois).", "The box doesn't answer the Bluetooth update: its firmware is probably older than v9. Update it over USB first (once only)."))
     }
 
-    fun otaCancel() = main.post { if (otaOn) otaFail("Annulé : le boîtier garde son firmware actuel.", remote = false) }
+    fun otaCancel() = main.post { if (otaOn) otaFail(tr("Annulé : le boîtier garde son firmware actuel.", "Cancelled: the box keeps its current firmware."), remote = false) }
 
     private fun otaFill() { otaS?.next()?.forEach { txQueue.add(it) }; pump() }
 
@@ -550,12 +550,12 @@ class BleBridge(
         if (!otaOn) return
         for (e in otaParser.feed(v)) {
             when (e) {
-                is OtaLogic.Ev.Ready -> { s.onReady(); otaEmit("send", 0.0, ""); otaFill(); otaArm(OtaLogic.STALL_TIMEOUT_MS, "Plus de réponse du boîtier pendant l'envoi : le boîtier garde son firmware actuel.") }
+                is OtaLogic.Ev.Ready -> { s.onReady(); otaEmit("send", 0.0, ""); otaFill(); otaArm(OtaLogic.STALL_TIMEOUT_MS, tr("Plus de réponse du boîtier pendant l'envoi : le boîtier garde son firmware actuel.", "The box stopped answering during the transfer: it keeps its current firmware.")) }
                 is OtaLogic.Ev.Ack -> {
                     s.onAck(e.written); otaEmit("send", s.progress(), ""); otaFill()
                     // Tout est parti : la C5 vérifie, bascule, redémarre et se valide (jusqu'à ~1 min) avant « OTA done ».
-                    if (s.acked >= s.size) otaArm(OtaLogic.FINISH_TIMEOUT_MS, "La C5 n'a pas confirmé la fin de la mise à jour (délai). Elle revient seule à l'ancienne image si la nouvelle n'est pas validée.")
-                    else otaArm(OtaLogic.STALL_TIMEOUT_MS, "Plus de réponse du boîtier pendant l'envoi : le boîtier garde son firmware actuel.")
+                    if (s.acked >= s.size) otaArm(OtaLogic.FINISH_TIMEOUT_MS, tr("La C5 n'a pas confirmé la fin de la mise à jour (délai). Elle revient seule à l'ancienne image si la nouvelle n'est pas validée.", "The C5 didn't confirm the end of the update (timeout). It goes back to the previous image by itself if the new one isn't validated."))
+                    else otaArm(OtaLogic.STALL_TIMEOUT_MS, tr("Plus de réponse du boîtier pendant l'envoi : le boîtier garde son firmware actuel.", "The box stopped answering during the transfer: it keeps its current firmware."))
                 }
                 is OtaLogic.Ev.Done -> {
                     otaOn = false; otaTok++; otaS = null
@@ -581,9 +581,9 @@ class BleBridge(
     private fun emitDisc() { discAt = System.currentTimeMillis(); event("disconnect", null) }
 
     private fun otaErrText(why: String): String = when {
-        otaTarget == "c5" && why == "commande" -> "Le pont du boîtier ne gère pas encore la mise à jour de la C5 : mets-le à jour d'abord (bloc « Pont XIAO »)."
-        otaTarget == "c5" -> "Mise à jour de la C5 arrêtée : $why. La C5 garde son firmware actuel ; si elle ne réagit plus, débranche puis rebranche son alimentation."
-        else -> "Le boîtier a refusé la mise à jour : $why. Il garde son firmware actuel."
+        otaTarget == "c5" && why == "commande" -> tr("Le pont du boîtier ne gère pas encore la mise à jour de la C5 : mets-le à jour d'abord (bloc « Pont XIAO »).", "The box's bridge can't update the C5 yet: update the bridge first (“XIAO bridge” block).")
+        otaTarget == "c5" -> tr("Mise à jour de la C5 arrêtée : $why. La C5 garde son firmware actuel ; si elle ne réagit plus, débranche puis rebranche son alimentation.", "C5 update stopped: ${boxWord(why)}. The C5 keeps its current firmware; if it no longer responds, unplug its power and plug it back in.")
+        else -> tr("Le boîtier a refusé la mise à jour : $why. Il garde son firmware actuel.", "The box refused the update: ${boxWord(why)}. It keeps its current firmware.")
     }
 
     private fun otaFail(why: String, remote: Boolean = false) {
@@ -644,12 +644,12 @@ class BleBridge(
         } catch (e: Exception) { false }
         if (!ok) {   // pile Bluetooth occupée : on réessaie un peu plus tard
             writing = false
-            if (++busyTries >= BleLogic.BUSY_TRIES) { busyTries = 0; writeDone(false, "pile Bluetooth occupée") }
+            if (++busyTries >= BleLogic.BUSY_TRIES) { busyTries = 0; writeDone(false, tr("pile Bluetooth occupée", "Bluetooth stack busy")) }
             else main.postDelayed({ pump() }, 20)
             return
         }
         val tok = ++writeToken
-        main.postDelayed({ if (tok == writeToken && writing) writeDone(false, "pas de réponse du boîtier") }, BleLogic.WRITE_TIMEOUT_MS)
+        main.postDelayed({ if (tok == writeToken && writing) writeDone(false, tr("pas de réponse du boîtier", "no answer from the box")) }, BleLogic.WRITE_TIMEOUT_MS)
     }
 
     private fun writeDone(ok: Boolean, why: String) {
@@ -664,11 +664,11 @@ class BleBridge(
             return
         }
         cur = null
-        if (otaOn) { otaFail("écriture Bluetooth refusée ($why)"); return }
+        if (otaOn) { otaFail(tr("écriture Bluetooth refusée ($why)", "Bluetooth write refused ($why)")); return }
         txFailed++
         Diag.log("Bluetooth : envoi perdu après ${BleLogic.WRITE_TRIES} essais ($why)")
         val now = System.currentTimeMillis()
-        if (now - lastTxFailToast > 30000L) { lastTxFailToast = now; toast("Bluetooth : une commande n'a pas pu être envoyée au boîtier") }
+        if (now - lastTxFailToast > 30000L) { lastTxFailToast = now; toast(tr("Bluetooth : une commande n'a pas pu être envoyée au boîtier", "Bluetooth: a command couldn't be sent to the box")) }
         js("window.__c5bleState&&__c5bleState(" + JSONObject.quote(stateJson()) + ")")
         pump()
     }

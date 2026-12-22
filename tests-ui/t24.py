@@ -15,7 +15,7 @@ async def main():
         b = await p.chromium.launch()
         for lang in ["fr","en"]:
           for name, levels in CASES.items():
-            ctx = await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
+            ctx = await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile", viewport={"width":400,"height":860})
             await ctx.add_init_script(MOCK)
             await ctx.add_init_script("localStorage.setItem('c5x.prefs', JSON.stringify({uiLang:'%s', voiceLang:'%s', accent:'violet'}))"%(lang,lang))
             pg = await ctx.new_page(); errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))

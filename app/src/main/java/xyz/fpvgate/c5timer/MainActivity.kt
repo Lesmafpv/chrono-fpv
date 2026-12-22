@@ -31,6 +31,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
@@ -79,7 +80,7 @@ class MainActivity : Activity() {
     @Volatile private var voiceWaitOn = false   // 1.0 bêta 4 : écoute de « Chrono reprendre » après l'arrêt
     private var sessionTitle = ""
     /** Commandes vocales hors ligne (Vosk) : « Chrono pause / go / stop » (1.1.1). */
-    private val voice by lazy { VoiceCommands(this) { runJs(it) } }
+    private val voice by lazy { VoiceCommands(this, { runJs(it) }, { serviceMic() }) }
     private var resumed = false
     private var askedNotif = false
 
@@ -188,7 +189,7 @@ class MainActivity : Activity() {
             web.keepAlive = true
             try { web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false) } catch (_: Exception) {}
             sessionTitle = title
-            SessionService.start(this, title, voice.listening && voice.micGranted())
+            SessionService.start(this, title, voice.expected && voice.micGranted())   // micro déclaré dès le départ (AN-23)
             SessionService.setWaiting(false, title)   // relancée par « Chrono reprendre » : texte de session
             if (Build.VERSION.SDK_INT >= 33 && !askedNotif &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -202,6 +203,15 @@ class MainActivity : Activity() {
         } else goIdle()
     }
 
+    /**
+     * L'écoute vient de démarrer (ou retour dans l'appli) : le service d'arrière-plan doit déclarer le micro, sinon
+     * Android coupe l'écoute écran éteint. Avant, un seul contrôle 2,5 s après le départ : trop tôt si le modèle
+     * mettait plus longtemps à se charger (AN-23).
+     */
+    private fun serviceMic() {
+        if (sessionOn && voice.listening && voice.micGranted() && !SessionService.withMic) SessionService.start(this, sessionTitle, true)
+    }
+
     /** Plus de session ni d'écoute : service arrêté, la page peut se mettre en veille. */
     private fun goIdle() {
         if (sessionOn || voiceWaitOn) return
@@ -212,14 +222,19 @@ class MainActivity : Activity() {
     }
     private val idleCheck = Runnable { goIdle() }
 
+    /** La phrase à dire dépend de la langue reconnue, le reste de la langue de l'appli. */
+    private fun voiceWaitTitle(): String {
+        val w = if (voice.lang == "en") "Chrono restart" else "Chrono reprendre"
+        return tr("En attente de « $w »", "Waiting for “$w”")
+    }
     private fun setVoiceWait(on: Boolean) = ui.post {
         voiceWaitOn = on
         if (on) {
             ui.removeCallbacks(idleCheck)
             if (!SessionService.running) {   // pas de service (session courte sans écoute ?) : seulement au premier plan
-                if (resumed) SessionService.start(this, "En attente de « Chrono reprendre »", voice.micGranted())
+                if (resumed) SessionService.start(this, voiceWaitTitle(), voice.micGranted())
             }
-            SessionService.setWaiting(true, if (voice.lang == "en") "Waiting for “Chrono restart”" else "En attente de « Chrono reprendre »")
+            SessionService.setWaiting(true, voiceWaitTitle())
         } else if (!sessionOn) {
             ui.removeCallbacks(idleCheck); ui.postDelayed(idleCheck, 1500)   // une nouvelle session arrive peut-être
         }
@@ -259,6 +274,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.parseColor("#111317")
         window.navigationBarColor = Color.parseColor("#111317")
+        Tr.init(this)
         Diag.log("Démarrage de l'appli $version")
         lastConf = Configuration(resources.configuration)
 
@@ -306,7 +322,7 @@ class MainActivity : Activity() {
                 try {
                     val i = if (r.url.scheme == "mailto") Intent(Intent.ACTION_SENDTO, r.url) else Intent(Intent.ACTION_VIEW, r.url)
                     startActivity(i)
-                } catch (_: Exception) { toast("Aucune appli pour ouvrir ce lien") }
+                } catch (_: Exception) { toast(tr("Aucune appli pour ouvrir ce lien", "No app can open this link")) }
                 return true
             }
         }
@@ -357,6 +373,7 @@ class MainActivity : Activity() {
         resumed = true
         web.onResume()
         if (::updater.isInitialized) updater.onResume()
+        if (sessionOn) serviceMic()   // micro refusé en arrière-plan : redéclaré au retour
     }
 
     override fun onStop() {
@@ -407,11 +424,11 @@ class MainActivity : Activity() {
     }
 
     private fun backToQuit() {
-        if (flasher.busy) { toast("Écriture du firmware en cours : attends la fin."); return }
+        if (flasher.busy) { toast(tr("Écriture du firmware en cours : attends la fin.", "Firmware being written: wait until it's done.")); return }
         val now = System.currentTimeMillis()
         if (now - lastBack < 2000) { finish(); return }
         lastBack = now
-        toast("Appuie encore sur Retour pour quitter")
+        toast(tr("Appuie encore sur Retour pour quitter", "Press Back again to quit"))
     }
 
     // ---- utilitaires ------------------------------------------------------------------------
@@ -438,7 +455,7 @@ class MainActivity : Activity() {
             t.setLanguage(Locale.getDefault())
             Diag.tts = "voix $tag absente, langue du téléphone utilisée"
             Diag.log("TTS : voix $tag non installée")
-            toast(if (tag.startsWith("fr")) "Voix française non installée : Paramètres > Synthèse vocale" else "Voix anglaise non installée")
+            toast(if (tag.startsWith("fr")) tr("Voix française non installée : Paramètres > Synthèse vocale", "French voice not installed: Settings > Text-to-speech") else tr("Voix anglaise non installée", "English voice not installed"))
         } else {
             Diag.tts = "prête ($tag)"
             Diag.log("TTS : voix $tag")
@@ -532,6 +549,16 @@ class MainActivity : Activity() {
         @JavascriptInterface fun read(): String = if (useBle) ble.read() else usb.read()
         @JavascriptInterface fun write(b64: String): Int = if (useBle) ble.write(b64) else usb.write(b64)
         @JavascriptInterface fun close() { if (useBle) ble.close() else usb.close() }
+        /** Langue choisie dans la page : messages Android, notification et panneau de diagnostic (AN-32). */
+        @JavascriptInterface fun setUiLang(lang: String) {
+            if (!Tr.set(this@MainActivity, lang)) return
+            ui.post {
+                val p = diagPanel.parent as? ViewGroup ?: return@post
+                val vis = diagPanel.visibility
+                p.removeView(diagPanel); diagPanel = buildDiagPanel(); diagPanel.visibility = vis
+                p.addView(diagPanel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            }
+        }
         @JavascriptInterface fun getTransport(): String = transport
         @JavascriptInterface fun setTransport(t: String) {
             val v = if (t == "ble") "ble" else "usb"
@@ -581,8 +608,6 @@ class MainActivity : Activity() {
         @JavascriptInterface fun voiceSetLang(lang: String) = voice.chooseLang(lang)
         @JavascriptInterface fun voiceStart() {
             voice.start()
-            // Session en cours : le service d'arrière-plan déclare aussi le micro (écoute écran éteint).
-            ui.postDelayed({ if (sessionOn && voice.listening && voice.micGranted()) SessionService.start(this@MainActivity, sessionTitle, true) }, 2500)
         }
         /** 1.0 bêta 4 : après l'arrêt, garder l'écoute (et le service) pour « Chrono reprendre ». */
         @JavascriptInterface fun voiceWait(on: Boolean) = setVoiceWait(on)
@@ -623,7 +648,7 @@ class MainActivity : Activity() {
         /** Page « Infos de l'appli » d'Android : c'est là qu'une autorisation refusée peut être redonnée (AN-31). */
         @JavascriptInterface fun openAppSettings() { ui.post {
             try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))) }
-            catch (_: Exception) { toast("Ouvre Réglages › Applications › Chrono FPV › Autorisations") }
+            catch (_: Exception) { toast(tr("Ouvre Réglages › Applications › Chrono FPV › Autorisations", "Open Settings › Apps › Chrono FPV › Permissions")) }
         } }
         @JavascriptInterface fun showDiag() { ui.post { this@MainActivity.showDiag() } }
         @JavascriptInterface fun setBars(color: String, light: Boolean) = this@MainActivity.setBars(color, light)
@@ -715,9 +740,9 @@ class MainActivity : Activity() {
                 val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 send.clipData = ClipData.newRawUri(name, uri)
-                ui.post { startActivity(Intent.createChooser(send, "Partager le résumé")) }
+                ui.post { startActivity(Intent.createChooser(send, tr("Partager le résumé", "Share the summary"))) }
             } catch (e: Exception) {
-                toast("Partage impossible : ${e.message}")
+                toast(tr("Partage impossible : ${e.message}", "Couldn't share: ${e.message}"))
             }
         }.start()
     }
@@ -738,7 +763,7 @@ class MainActivity : Activity() {
         val name = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "chrono-fpv-sauvegarde.json" }
         val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, name)
         try { @Suppress("DEPRECATION") startActivityForResult(i, REQ_BACKUP_SAVE) }
-        catch (e: Exception) { pendingSave = null; backupEvent(org.json.JSONObject().put("t", "saved").put("ok", false).put("msg", "pas de sélecteur de fichiers : ${e.message}")) }
+        catch (e: Exception) { pendingSave = null; backupEvent(org.json.JSONObject().put("t", "saved").put("ok", false).put("msg", tr("pas de sélecteur de fichiers : ${e.message}", "no file picker: ${e.message}"))) }
     }
     private fun backupSaved(uri: Uri?) {
         val text = pendingSave; pendingSave = null
@@ -750,9 +775,9 @@ class MainActivity : Activity() {
                 val back = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
                 val ok = back == text
                 Diag.log("Sauvegarde complète : ${text.length} caractères, relecture ${if (ok) "OK" else "différente"}")
-                backupEvent(org.json.JSONObject().put("t", "saved").put("ok", ok).put("msg", if (ok) "" else "le fichier relu ne correspond pas"))
+                backupEvent(org.json.JSONObject().put("t", "saved").put("ok", ok).put("msg", if (ok) "" else tr("le fichier relu ne correspond pas", "the file read back doesn't match")))
             } catch (e: Exception) {
-                backupEvent(org.json.JSONObject().put("t", "saved").put("ok", false).put("msg", e.message ?: "erreur d'écriture"))
+                backupEvent(org.json.JSONObject().put("t", "saved").put("ok", false).put("msg", e.message ?: tr("erreur d'écriture", "write error")))
             }
         }.start()
     }
@@ -767,13 +792,13 @@ class MainActivity : Activity() {
             try {
                 val bytes = contentResolver.openInputStream(uri)?.use { s ->
                     val out = java.io.ByteArrayOutputStream(); val buf = ByteArray(65536); var n: Int
-                    while (s.read(buf).also { n = it } > 0) { out.write(buf, 0, n); if (out.size() > 64 shl 20) throw java.io.IOException("fichier trop gros (> 64 Mo)") }
+                    while (s.read(buf).also { n = it } > 0) { out.write(buf, 0, n); if (out.size() > 64 shl 20) throw java.io.IOException(tr("fichier trop gros (> 64 Mo)", "file too big (> 64 MB)")) }
                     out.toByteArray()
-                } ?: throw java.io.IOException("lecture impossible")
+                } ?: throw java.io.IOException(tr("lecture impossible", "can't read it"))
                 pickedText = bytes.toString(Charsets.UTF_8)
                 backupEvent(org.json.JSONObject().put("t", "picked").put("ok", true).put("size", bytes.size))
             } catch (e: Exception) {
-                backupEvent(org.json.JSONObject().put("t", "picked").put("ok", false).put("msg", e.message ?: "erreur de lecture"))
+                backupEvent(org.json.JSONObject().put("t", "picked").put("ok", false).put("msg", e.message ?: tr("erreur de lecture", "read error")))
             }
         }.start()
     }
@@ -786,8 +811,8 @@ class MainActivity : Activity() {
                 val uri: Uri = FileProvider.getUriForFile(this, "$packageName.files", f)
                 val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri)
                     .putExtra(Intent.EXTRA_SUBJECT, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                ui.post { startActivity(Intent.createChooser(send, "Envoyer la sauvegarde")) }
-            } catch (e: Exception) { toast("Partage impossible : ${e.message}") }
+                ui.post { startActivity(Intent.createChooser(send, tr("Envoyer la sauvegarde", "Send the backup"))) }
+            } catch (e: Exception) { toast(tr("Partage impossible : ${e.message}", "Couldn't share: ${e.message}")) }
         }.start()
     }
 
@@ -802,7 +827,7 @@ class MainActivity : Activity() {
                     .putExtra(Intent.EXTRA_SUBJECT, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 ui.post { startActivity(Intent.createChooser(send, name)) }
             } catch (e: Exception) {
-                toast("Partage impossible : ${e.message}")
+                toast(tr("Partage impossible : ${e.message}", "Couldn't share: ${e.message}"))
             }
         }.start()
     }
@@ -821,7 +846,7 @@ class MainActivity : Activity() {
                     val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                         ?: throw IllegalStateException("MediaStore")
                     contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
-                    toast("Enregistré dans Téléchargements : $name")
+                    toast(tr("Enregistré dans Téléchargements : $name", "Saved in Downloads: $name"))
                 } else {
                     val dir = File(cacheDir, "exports").apply { mkdirs() }
                     val f = File(dir, name).apply { writeBytes(bytes) }
@@ -831,7 +856,7 @@ class MainActivity : Activity() {
                     ui.post { startActivity(Intent.createChooser(send, name)) }
                 }
             } catch (e: Exception) {
-                toast("Enregistrement impossible : ${e.message}")
+                toast(tr("Enregistrement impossible : ${e.message}", "Couldn't save: ${e.message}"))
             }
         }.start()
     }
@@ -848,19 +873,19 @@ class MainActivity : Activity() {
                 val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                     ?: throw IllegalStateException("MediaStore")
                 contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
-                toast("Tours enregistrés dans Téléchargements : $name")
+                toast(tr("Tours enregistrés dans Téléchargements : $name", "Laps saved in Downloads: $name"))
             } else {
                 val dir = File(cacheDir, "exports").apply { mkdirs() }
                 val f = File(dir, name).apply { writeText(text) }
                 val uri: Uri = FileProvider.getUriForFile(this, "$packageName.files", f)
                 val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                ui.post { startActivity(Intent.createChooser(send, "Enregistrer les tours")) }
+                ui.post { startActivity(Intent.createChooser(send, tr("Enregistrer les tours", "Save the laps"))) }
             }
             Diag.log("Export CSV : $name")
         } catch (e: Exception) {
             Diag.log("Export CSV impossible : ${e.message}")
-            toast("Export impossible : ${e.message}")
+            toast(tr("Export impossible : ${e.message}", "Couldn't export: ${e.message}"))
         }
     }
 
@@ -873,7 +898,7 @@ class MainActivity : Activity() {
         background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(Color.argb(170, 40, 44, 52)) }
         alpha = 0.85f
         setOnClickListener { showDiag() }
-        contentDescription = "Diagnostic USB"
+        contentDescription = tr("Diagnostic USB", "USB diagnostic")
     }
 
     private fun buildDiagPanel(): View {
@@ -884,12 +909,12 @@ class MainActivity : Activity() {
             isClickable = true
         }
         box.addView(TextView(this).apply {
-            text = "Diagnostic USB"
+            text = tr("Diagnostic USB", "USB diagnostic")
             setTextColor(Color.WHITE); textSize = 20f; setTypeface(typeface, Typeface.BOLD)
         })
         box.addView(TextView(this).apply {
-            text = "Fais une capture de cet écran (ou « Copier ») si le récepteur ne se connecte pas.\n" +
-                "FPVGate C5MK © Louis Hitchcock · CC BY-NC-SA 4.0 · appli non officielle, usage personnel."
+            text = tr("Fais une capture de cet écran (ou « Copier ») si le récepteur ne se connecte pas.\nFPVGate C5MK © Louis Hitchcock · CC BY-NC-SA 4.0 · appli non officielle, usage personnel.",
+                "Take a screenshot of this screen (or “Copy”) if the receiver won't connect. The report itself is in French, for support.\nFPVGate C5MK © Louis Hitchcock · CC BY-NC-SA 4.0 · unofficial app, personal use.")
             setTextColor(Color.parseColor("#9AA3AF")); textSize = 12f
             setPadding(0, dp(4), 0, dp(8))
         })
@@ -903,14 +928,14 @@ class MainActivity : Activity() {
         fun btn(label: String, action: () -> Unit) = Button(this).apply {
             text = label; isAllCaps = false; setOnClickListener { action() }
         }.also { row.addView(it, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
-        btn("Copier") {
+        btn(tr("Copier", "Copy")) {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("Diagnostic FPVGate", Diag.report(version)))
-            toast("Rapport copié")
+            toast(tr("Rapport copié", "Report copied"))
         }
-        btn("Rechercher") { usb.checkDevices(askPermission = true); diagText.text = Diag.report(version) }
-        btn("Envoyer status") { usb.sendStatus() }
-        btn("Fermer") { hideDiag() }
+        btn(tr("Rechercher", "Search")) { usb.checkDevices(askPermission = true); diagText.text = Diag.report(version) }
+        btn(tr("Envoyer status", "Send status")) { usb.sendStatus() }
+        btn(tr("Fermer", "Close")) { hideDiag() }
         box.addView(row)
         return box
     }

@@ -45,12 +45,12 @@ object BleLogic {
 
     /** Explication d'un échec de recherche (ScanCallback.SCAN_FAILED_*). */
     fun scanError(code: Int): String = when (code) {
-        1 -> "une recherche est déjà en cours, réessaie dans quelques secondes"
-        2 -> "le Bluetooth du téléphone ne répond pas : désactive-le puis réactive-le"
-        3 -> "erreur interne du Bluetooth du téléphone : désactive-le puis réactive-le"
-        4 -> "ce téléphone ne permet pas cette recherche Bluetooth"
-        5 -> "le Bluetooth du téléphone est saturé : ferme les autres applis Bluetooth et réessaie"
-        6 -> "trop de recherches rapprochées : attends 30 secondes et réessaie"
+        1 -> tr("une recherche est déjà en cours, réessaie dans quelques secondes", "a search is already running, try again in a few seconds")
+        2 -> tr("le Bluetooth du téléphone ne répond pas : désactive-le puis réactive-le", "the phone's Bluetooth doesn't respond: turn it off and on")
+        3 -> tr("erreur interne du Bluetooth du téléphone : désactive-le puis réactive-le", "internal error in the phone's Bluetooth: turn it off and on")
+        4 -> tr("ce téléphone ne permet pas cette recherche Bluetooth", "this phone doesn't allow this Bluetooth search")
+        5 -> tr("le Bluetooth du téléphone est saturé : ferme les autres applis Bluetooth et réessaie", "the phone's Bluetooth is overloaded: close other Bluetooth apps and try again")
+        6 -> tr("trop de recherches rapprochées : attends 30 secondes et réessaie", "too many searches in a row: wait 30 seconds and try again")
         else -> "erreur $code"
     }
 }

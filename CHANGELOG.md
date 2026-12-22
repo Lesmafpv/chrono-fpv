@@ -39,6 +39,17 @@ Le détecteur Classique (par défaut) n'est pas modifié. **Aucun essai en vol.*
 - Mesuré en simulation, avant → après : 1 pilote USB 51 → 72 passages sur 72 ; tours de 18 à 24 s 526 → 560 sur 560 ; tours de 35 à 50 s 531 → 560 sur 560. **Contrepartie : un peu plus de faux passages** sur signal très bruité (11 → 16 pour 560 tours de 35 à 50 s ; Classique : 0). Écart de datation inchangé (≈ 70 ms sur signal bruité ; Classique ≈ 5 ms).
 - Tests : 3 nouveaux dans `peak.test.mjs`, qui échouent sur l'ancien code ; vraie page (t08, t10 de l'audit), `t78`.
 
+### Corrections de l'audit, lot 5 (22/12/2026, branche `ui-reorg`, non publiée, demandées par l'utilisateur)
+Chronométrage, détection, seuils, protocoles, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone ni en vol.**
+- **AN-21** : une seule écoute à la fois (`ListenGate`) ; démarrer, arrêter, démarrer pendant le chargement du modèle ne laisse plus un second micro ouvert.
+- **AN-22** : boucle d'écoute de l'appli (`ListenLoop`, `MicListener`) à la place de celle de Vosk : micro refusé, perdu ou muet, l'écoute se ferme proprement, le pilote est prévenu, nouvel essai toutes les 5 s. La reconnaissance (Vosk, phrases, modèle) ne change pas.
+- **AN-23** : le service déclare le micro dès le départ de la session, puis au démarrage réel de l'écoute et au retour dans l'appli (avant : un seul contrôle à 2,5 s). Micro refusé par Android en arrière-plan : le chrono continue sans l'écoute.
+- **AN-27** : file d'annonces (`c5-say.js`) : phrase commencée jamais coupée, une annonce en attente par pilote, arrivées jamais perdues, texte court (« Léo, 8,9 ») quand d'autres pilotes attendent, retard limité à 6 s. Simulation de l'audit, 4 pilotes à 0,8 s d'écart : 16 → 30 annonces dites sur 30 ; course : 7 → 13 sur 13.
+- **AN-32** : partie Android en anglais (`Tr.kt` : messages, dialogues, notification, journal d'écriture des firmwares, raisons envoyées par le pont), calibration, sauvegarde, sessions réparées, notes de version. Le rapport de diagnostic reste en français (support).
+- **AN-36** : au tout premier lancement, langue du téléphone (français, sinon anglais). Une installation existante garde sa langue.
+- Notes de version en anglais : la première ligne de la liste ne perd plus sa puce.
+- Tests : `t94` (nouveau), `say.test.mjs` (6), `VoiceLogicTest` (7) : 194 JS, 33 Kotlin, lint 0 erreur, régression UI. Anciens tests réglés sur un téléphone français (AN-36). Émulateur Android 11 : premier lancement en anglais et notification dans les deux langues ; vrai modèle vocal anglais, 15 démarrages et arrêts rapides, une seule écoute, aucun plantage ; modèle chargé en plus de 45 s, micro toujours actif en arrière-plan. Reconnaissance d'une vraie voix et micro pris par une autre appli : à essayer sur téléphone.
+
 ### Corrections de l'audit, lot 4 (22/12/2026, branche `ui-reorg`, non publiée, demandées par l'utilisateur)
 Détection, seuils, calcul des tours, protocoles, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone ni en vol.**
 - **AN-13** : courses, pas de GO sans mesure récente (moins de 1,5 s) du récepteur. Contrôle avant les feux (2,5 s au plus) puis au GO (les feux attendent 5 s au plus) ; sinon départ annulé avec message, rien n'est enregistré. L'entraînement ne change pas.

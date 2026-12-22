@@ -11,7 +11,7 @@ OSD="C5X.hooksRef().osdState()"
 near=lambda a,b,t=0.12: len(a)==len(b) and all(abs(x-y)<t for x,y in zip(a,b))
 async def mk(b,mode,laps=3,mn=1,npil=1,timeMin=3):
     cfg={"pilots":[{"id":"p%d"%i,"name":"P%d"%i,"mhz":m} for i,m in enumerate([5658,5843][:npil])],"mode":mode,"laps":laps,"timeMin":timeMin,"sens":"medium","voice":True,"minLapS":mn}
-    ctx=await b.new_context(user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile",viewport={"width":400,"height":860})
+    ctx=await b.new_context(locale="fr-FR", user_agent="Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile",viewport={"width":400,"height":860})
     await ctx.add_init_script(MOCK); await ctx.add_init_script("window.__s0={up:900};\n"+SIM)   # C5 allumée depuis 15 min
     await ctx.add_init_script("if(!localStorage.getItem('zz')){localStorage.setItem('zz','1');localStorage.setItem('c5x.tuto',JSON.stringify({state:'skipped'}));localStorage.setItem('c5x.prefs',JSON.stringify({theme:'neon',uiLang:'fr',voiceLang:'fr',f1Start:false}));localStorage.setItem('c5mk.timer',%s)}"%json.dumps(json.dumps(cfg)))
     return ctx, await op(ctx)

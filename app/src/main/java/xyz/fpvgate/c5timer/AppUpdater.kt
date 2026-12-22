@@ -118,7 +118,7 @@ class AppUpdater(private val act: Activity, private val emit: (JSONObject) -> Un
                 val c = http(url)
                 if (c.responseCode != 200) throw Exception("HTTP ${c.responseCode}")
                 val total = c.contentLengthLong
-                if (total > MAX_APK) throw Exception("fichier trop gros")
+                if (total > MAX_APK) throw Exception(tr("fichier trop gros", "file too big"))
                 var done = 0L; var last = 0L
                 c.inputStream.use { inp ->
                     part.outputStream().use { out ->
@@ -127,14 +127,14 @@ class AppUpdater(private val act: Activity, private val emit: (JSONObject) -> Un
                             if (cancelled) throw InterruptedException()
                             val n = inp.read(buf); if (n < 0) break
                             out.write(buf, 0, n); done += n
-                            if (done > MAX_APK) throw Exception("fichier trop gros")
+                            if (done > MAX_APK) throw Exception(tr("fichier trop gros", "file too big"))
                             val now = System.currentTimeMillis()
                             if (now - last > 200) { last = now; emit(JSONObject().put("t", "progress").put("done", done).put("total", total)) }
                         }
                         out.fd.sync()
                     }
                 }
-                if (total > 0 && done != total) throw Exception("téléchargement incomplet")
+                if (total > 0 && done != total) throw Exception(tr("téléchargement incomplet", "incomplete download"))
                 val err = verify(part)
                 if (err != null) { part.delete(); emit(JSONObject().put("t", "error").put("code", err)); return@Thread }
                 part.renameTo(apk)
