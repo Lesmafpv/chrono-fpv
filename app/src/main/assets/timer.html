@@ -7,6 +7,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Android app: native USB bridge, see c5-android-shim.js -->
+<script src="c5-oldwebview.js"></script>
 <script src="c5-android-shim.js"></script>
 <script src="c5-data.js"></script>
 <script src="c5-backup.js"></script>
@@ -1940,6 +1941,15 @@ function calResults() {
   } catch (e) {}
   const sgn = v => (v >= 0 ? "+" : "") + calF1(v);
   const p = cfg.pilots[calib.pilot];
+  // Android app (1.0 RC): with several pilots, the name offered is this pilot's own gate model, or a new one.
+  // It used to be the last model of the session: calibrating a second pilot overwrote the first one's.
+  const ownGate = window.C5X?.gateName?.(cfg.pilots.length > 1 ? p.gateProfile : cfg.gateProfile) || "";
+  // Leaving Auto applies to everyone: the pilots without values of their own get the "Medium" ones. Said beforehand.
+  const others = cfg.sens === "auto" ? cfg.pilots.filter(q => q !== p && !Number.isFinite(q.enterDb)).map(q => q.name) : [];
+  const med = SENSITIVITY.medium;
+  const othersTxt = !others.length ? "" : window.C5LANG === "en"
+    ? ` ${others.join(", ")}: the Medium setting (${med.enterDb} / ${med.exitDb} dB) will be used instead of Auto until calibrated too.`
+    : ` ${others.join(", ")} : passage d'Auto au réglage Moyenne (${med.enterDb} / ${med.exitDb} dB) jusqu'à sa propre calibration.`;
   calSay(ok ? "Calibration terminée." : "Calibration impossible.", ok ? "Calibration done." : "Calibration failed.");
   $("calibBody").innerHTML = `<div class="card">${gateSvg(weakest.p.key)}
       <table class="calib-res" style="margin-top:10px"><tr><th>Position</th><th class="num">écart</th></tr>
@@ -1948,14 +1958,15 @@ function calResults() {
       </table><p class="muted" style="margin-top:8px">Niveau à 2 m de la gate : ${calF1(base)} dB · bruit ±${calF1(spread)} dB</p></div>
     ${ok ? `<div class="card"><h2>Réglage proposé${cfg.pilots.length > 1 ? " pour " + escapeHtml(p.name) : ""}</h2>
       <div class="calib-level">${calF1(enter)} / ${calF1(exit)} dB<small>entrée / sortie, au-dessus du niveau de fond</small></div>
-      <p class="muted" style="margin-top:8px">Appliqué comme valeurs personnalisées (Avancé : valeurs personnalisées). Tu pourras les ajuster sur le graphique RSSI.${cfg.sens === "auto" ? " La sensibilité Auto sera remplacée par ces valeurs fixes." : ""}</p>
-      <label style="display:block;margin-top:12px;color:var(--soft)">Enregistrer comme modèle de gate (facultatif)<input type="text" id="calGateName" maxlength="24" autocomplete="off" placeholder="ex. Gate 60 cm" value="${escapeHtml(window.C5X?.gateName?.(cfg.gateProfile) || window.C5X?.nextGateName?.() || "")}" style="margin-top:6px"></label></div>` : ""}
+      <p class="muted" style="margin-top:8px">Appliqué comme valeurs personnalisées (Avancé : valeurs personnalisées). Tu pourras les ajuster sur le graphique RSSI.${cfg.sens === "auto" ? " La sensibilité Auto sera remplacée par ces valeurs fixes." : ""}</p>${othersTxt ? `<p class="calib-warn" id="calOthers" style="margin-top:8px">${escapeHtml(othersTxt.trim())}</p>` : ""}
+      <label style="display:block;margin-top:12px;color:var(--soft)">Enregistrer comme modèle de gate (facultatif)<input type="text" id="calGateName" maxlength="24" autocomplete="off" placeholder="ex. Gate 60 cm" value="${escapeHtml(ownGate || window.C5X?.nextGateName?.() || "")}" style="margin-top:6px"></label></div>` : ""}
     ${warn ? `<div class="notice${ok ? "" : " err"}">${warn}</div>` : ""}
     ${ok ? '<button class="primary big" id="calApply">Appliquer</button>' : ""}
     <div class="row"><button id="calRedo">Recommencer</button><button id="calCancel">Annuler</button></div>`;
   if (ok) $("calApply").onclick = () => {
     const gateName = ($("calGateName")?.value || "").trim();   // Android app: gate models
     cfg.gateProfile = gateName && window.C5X?.saveGate ? window.C5X.saveGate(gateName, enter, exit) : null;
+    if (cfg.gateProfile) p.gateProfile = cfg.gateProfile; else delete p.gateProfile;
     p.enterDb = enter; p.exitDb = exit;
     cfg.customThresholds = true;
     if (cfg.sens === "auto") cfg.sens = "medium";
@@ -2431,8 +2442,12 @@ async function start(resume) {
     return;
   }
   liveSave(true);
-  if (session.raced) await countdown();
-  else say(cfg.pilots.length > 1 ? "Ready. Fly through the gate to start." : "Ready");
+  if (session.raced) {
+    // Android app (1.0 RC): no GO without readings (see goReady). Checked before the lights, so the pilots don't wait for nothing.
+    const s0 = session;
+    if (!(await goReady(2500))) { if (running && session === s0) cancelStart(); return; }
+    await countdown();
+  } else say(cfg.pilots.length > 1 ? "Ready. Fly through the gate to start." : "Ready");
 }
 
 // Android app: snapshot of the session in progress, written at the start, after every
@@ -2455,10 +2470,42 @@ function liveSave(force) {
   } catch (e) { console.error(e); }
 }
 
+// Android app (1.0 RC): the GO is placed on the C5's clock. Without any reading that clock is unknown and the
+// GO fell on 0: a first lap of 906 s, or a timed race over at once. The start now needs a recent reading:
+// it waits for one (at most ms), otherwise the start is cancelled. Timing itself is unchanged.
+const goFresh = () => link.connected && chipNow.t !== null && performance.now() - chipNow.perf < 1500;
+async function goReady(ms) {
+  const s0 = session, end = performance.now() + ms;
+  while (running && session === s0 && !goFresh() && performance.now() < end) await new Promise(r => setTimeout(r, 20));
+  return running && session === s0 && goFresh();
+}
+function cancelStart() {   // no lap counted yet: nothing to save
+  running = false;
+  $("countdown").hidden = true;
+  $("countdown").className = "";
+  delete $("countdown").dataset.osd;
+  try { wakeLock?.release(); } catch (e) {}
+  wakeLock = null;
+  try { window.C5Native?.sessionActive?.(false, ""); } catch (e) {}
+  try { window.C5X?.rxEnd?.(); } catch (e) {}
+  try { window.C5X?.live?.clear?.(liveMeta && liveMeta.id); } catch (e) {}
+  liveMeta = null;
+  beep(330, 400);
+  show("scrSetup");
+  renderSetup();
+  notice(window.C5LANG === "en" ? "Start cancelled: no reading comes from the receiver. Check the connection (cable or Bluetooth), then start again."
+    : "Départ annulé : aucune mesure n'arrive du récepteur. Vérifie la connexion (câble ou Bluetooth), puis relance.", true);
+}
+
 async function countdown() {
-  const box = $("countdown");
+  const box = $("countdown"), s0 = session;
+  const hold = async () => {   // the lights stay on until a reading arrives (at most 5 s)
+    if (await goReady(5000)) return true;
+    if (running && session === s0) cancelStart();
+    return false;
+  };
   if (window.C5X?.hud?.lights && window.C5X.pref?.("f1Start") !== false) {   // Android app: F1-style start lights
-    await window.C5X.hud.lights(box, { beep, say, running: () => running, go: () => session.go(nowChip() ?? 0) });
+    await window.C5X.hud.lights(box, { beep, say, hold, running: () => running && session === s0, go: () => session.go(nowChip()) });
     return;
   }
   box.hidden = false;
@@ -2469,10 +2516,11 @@ async function countdown() {
     await new Promise(r => setTimeout(r, 1000));
     if (!running) { box.hidden = true; return; }
   }
+  if (!(await hold())) { box.hidden = true; return; }
   box.textContent = "GO";
   box.className = "go";
   beep(1320, 500, 0.25);
-  session.go(nowChip() ?? 0);
+  session.go(nowChip());
   say("Go");
   setTimeout(() => { box.hidden = true; }, 700);
 }
@@ -2707,7 +2755,7 @@ $("btnCalib").onclick = openCalib;   // Android app
 function applyGateModel(id) {   // Android app
   const g = (window.C5X?.gates?.() || []).find(x => x.id === id);
   if (!g) return;
-  cfg.pilots.forEach(p => { p.enterDb = g.enter; p.exitDb = g.exit; });
+  cfg.pilots.forEach(p => { p.enterDb = g.enter; p.exitDb = g.exit; delete p.gateProfile; });   // shared model: a later calibration gets a new name
   cfg.customThresholds = true;
   if (cfg.sens === "auto") cfg.sens = "medium";
   cfg.gateProfile = g.id;

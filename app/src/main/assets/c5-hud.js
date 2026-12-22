@@ -147,6 +147,14 @@
     '  body.c5x-running #scrRun .lanes:not(.n1) .lane .stats b{font-size:min(3vw,7vh) !important}',
     '  body.c5x-running #scrRun .lane .stats .c5x-delta{display:none}',
     '  body.c5x-running #scrRun .c5x-prog{grid-column:1/-1;grid-row:3;margin:6px 0 2px !important}',
+    // 3 et 4 pilotes : deux rangées de cases, tout est réduit pour que rien ne se recouvre (AN-28)
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane{padding:6px 12px;column-gap:12px}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane .name,body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane .lapno{font-size:min(16px,5vh) !important;line-height:1.15}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane .clock{font-size:min(calc(var(--pitk,19) * .38vw),15vh) !important}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .c5x-live{display:none !important}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane .stats{gap:1px !important;font-size:min(1.6vw,3.6vh) !important;align-items:flex-end;white-space:nowrap}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .lane .stats b{display:inline !important;font-size:min(2.6vw,5.6vh) !important}',
+    '  body.c5x-running #scrRun .lanes:not(.n1):not(.n2) .c5x-prog{margin:3px 0 0 !important}',
     '  body.c5x-running #scrRun .recent,body.c5x-running #scrRun .c5x-bars,body.c5x-running #scrRun .c5x-spark{display:none !important}',
     '  body.c5x-running #btnStop{min-height:44px;padding:6px 12px;font-size:14px}',
     '}',
@@ -327,6 +335,8 @@
     }
     txt.textContent = "";
     await wait(400 + Math.random() * 1600);   // délai aléatoire avant l'extinction
+    if (!alive()) return stop();
+    if (o.hold && !(await o.hold())) return stop();   // aucune mesure du récepteur : pas de GO (AN-13)
     if (!alive()) return stop();
     el.forEach(function (p) { p.classList.remove("on"); });
     o.go();

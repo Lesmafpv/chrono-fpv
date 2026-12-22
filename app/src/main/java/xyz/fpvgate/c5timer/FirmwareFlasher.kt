@@ -269,7 +269,7 @@ class FirmwareFlasher(
                         when (val code = c.responseCode) {
                             200 -> {}
                             401 -> throw EspRomFlasher.FlashError("clé API manquante (401)")
-                            403 -> throw EspRomFlasher.FlashError("clé API refusée (403) : vérifie la clé saisie")
+                            403 -> throw EspRomFlasher.FlashError("clé API refusée par le serveur (403)")
                             404 -> throw EspRomFlasher.FlashError("fichier introuvable sur le serveur (404)")
                             502, 503 -> throw EspRomFlasher.FlashError("serveur FPVGate momentanément indisponible ($code), réessaie dans un instant")
                             else -> throw EspRomFlasher.FlashError("téléchargement refusé (HTTP $code)")

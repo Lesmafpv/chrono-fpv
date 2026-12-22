@@ -20,6 +20,12 @@ Le détail technique est dans `CHANGELOG.md`.
 - Pendant une session : la touche Retour, la mise à jour d'un firmware ou un changement de taille du texte ne peuvent plus l'interrompre.
 - Mise à jour d'un firmware par USB : « Annuler » avant l'écriture laisse la carte intacte.
 - Coach : la liste des programmes est de nouveau lisible.
+- Course : pas de GO si le récepteur n'envoie aucune mesure ; un message explique quoi vérifier.
+- Calibration à plusieurs pilotes : la gate du premier n'est plus écrasée par celle du deuxième.
+- Bluetooth : débrancher une carte USB du téléphone ne coupe plus la liaison.
+- Messages plus clairs : autorisation Bluetooth refusée, clé de téléchargement refusée, Android System WebView trop ancien.
+- Affichage : paysage à 3 et 4 pilotes, « Grand chrono » et grandes polices.
+- Annonces : la musique revient même si la voix du téléphone échoue.
 
 **Mise à jour du pont XIAO par Bluetooth (10e lot, version de test, non essayée sur matériel)**
 - Nouveau bloc « Pont XIAO en Bluetooth » dans « Mettre à jour un firmware » : envoi du firmware du pont sans câble, avec vérification d'intégrité ; en cas d'échec le boîtier garde son firmware.

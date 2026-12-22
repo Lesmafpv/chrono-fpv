@@ -39,6 +39,19 @@ Le détecteur Classique (par défaut) n'est pas modifié. **Aucun essai en vol.*
 - Mesuré en simulation, avant → après : 1 pilote USB 51 → 72 passages sur 72 ; tours de 18 à 24 s 526 → 560 sur 560 ; tours de 35 à 50 s 531 → 560 sur 560. **Contrepartie : un peu plus de faux passages** sur signal très bruité (11 → 16 pour 560 tours de 35 à 50 s ; Classique : 0). Écart de datation inchangé (≈ 70 ms sur signal bruité ; Classique ≈ 5 ms).
 - Tests : 3 nouveaux dans `peak.test.mjs`, qui échouent sur l'ancien code ; vraie page (t08, t10 de l'audit), `t78`.
 
+### Corrections de l'audit, lot 4 (22/12/2026, branche `ui-reorg`, non publiée, demandées par l'utilisateur)
+Détection, seuils, calcul des tours, protocoles, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone ni en vol.**
+- **AN-13** : courses, pas de GO sans mesure récente (moins de 1,5 s) du récepteur. Contrôle avant les feux (2,5 s au plus) puis au GO (les feux attendent 5 s au plus) ; sinon départ annulé avec message, rien n'est enregistré. L'entraînement ne change pas.
+- **AN-15** : à plusieurs pilotes, la calibration propose la gate du pilote ou un nom neuf (`p.gateProfile`), elle n'écrase plus celle du pilote précédent. Le passage d'Auto à Moyenne des autres pilotes est annoncé avant d'appliquer (le comportement lui-même ne change pas).
+- **AN-18** : WebView de 80 à 91, avertissement une fois par version ; moins de 80, écran d'explication (`c5-oldwebview.js`, JavaScript ancien). Les défauts d'affichage de ces versions ne sont pas corrigés.
+- **AN-19** : en mode Bluetooth, débrancher une carte USB n'envoie plus « disconnect » à la page (`UsbBridge.active`).
+- **AN-24** : clé FPVGate refusée (401, 403) : champ de saisie, lien, et retour à la clé de l'appli.
+- **AN-28, 29, 30** : paysage à 3 et 4 pilotes sans chevauchement (écart en direct masqué) ; « Grand chrono » en Plein soleil et Classique dans l'écran ; bouton « OK » lisible en OLED.
+- **AN-31** : autorisation Bluetooth (Position sur Android 11 et moins) refusée : chemin à suivre et bouton vers les réglages de l'appli.
+- **AN-34** : police à 130 %, boutons à la ligne dans l'historique et en séance ; sensibilité sur 3 colonnes jusqu'à 440 px. Écrans trop larges (banc de l'audit) : 116 → 38 à 412 px, 127 → 97 à 360 px. Reste : badge « MàJ » (3 à 19 px) et résumé du coach à 360 px, noms de 16 caractères très larges.
+- **AN-35** : annonces suivies par identifiant (`SpeechQueue`), refus et erreurs du moteur vocal pris en compte, et contrôle toutes les 10 s : la musique et le micro ne restent plus bloqués.
+- Tests : `t93` (nouveau, 66 vérifications ; 34 échecs relevés sur l’ancien code), 2 tests Kotlin (`SpeechQueueTest`), 188 JS, 26 Kotlin, lint 0 erreur, régression UI. Émulateur Android 11 (WebView 83) : AN-18 vérifié, AN-31 message vérifié et demande envoyée (pas d'appli Réglages dans cette image). AN-19 et AN-35 : code relu et compilé, à essayer sur téléphone.
+
 ### Corrections de l'audit, lot 3 (22/12/2026, branche `ui-reorg`, non publiée, acceptées par l'utilisateur le 22/12)
 Protocoles, détection, seuils, firmwares, clé API, clé de signature et identifiant d'application inchangés. **Aucun essai sur téléphone, aucun flashage réel.**
 - **AN-09** : au branchement USB, Android prévient deux fois ; les deux ouvertures automatiques se croisaient et la seconde fermait le port. Une ouverture automatique attend celle en cours, et réessaie une fois si elle a échoué. Le bouton Connecter n'est jamais bloqué.

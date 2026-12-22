@@ -28,6 +28,7 @@ class UsbBridge(
     private val ctx: Context,
     private val js: (String) -> Unit,
     private val toast: (String) -> Unit,
+    private val active: () -> Boolean = { true },   // faux en mode Bluetooth
 ) {
     companion object {
         const val VID = 0x303A
@@ -147,7 +148,10 @@ class UsbBridge(
         Diag.log("Récepteur débranché")
         Diag.deviceSeen = "non (débranché)"
         closeInternal("débranché")
-        event("disconnect", deviceJson(d).toString())
+        // En mode Bluetooth, la page prenait ce débranchement pour celui de son récepteur et coupait la liaison
+        // Bluetooth sans la rétablir (AN-19).
+        if (active()) event("disconnect", deviceJson(d).toString())
+        else Diag.log("Mode Bluetooth : débranchement USB ignoré, liaison gardée")
     }
 
     private fun describe(d: UsbDevice) {

@@ -71,7 +71,7 @@ class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
-    private val ttsQueued = AtomicInteger(0)
+    private val ttsQueue = SpeechQueue()   // annonces pas encore commencées
     private val ttsIds = AtomicInteger(0)
     private var lastBack = 0L
     /** Session en cours (1.1.1) : la page reste active en arrière-plan, service « Chrono en cours ». */
@@ -149,8 +149,19 @@ class MainActivity : Activity() {
     }
     @Volatile private var focusHeld = false
     private val releaseFocus = Runnable {
-        if (ttsQueued.get() == 0 && tts?.isSpeaking != true) abandonFocus() else scheduleFocusRelease()
+        if (!ttsQueue.pending && tts?.isSpeaking != true) abandonFocus() else scheduleFocusRelease()
     }
+    /** Le moteur vocal n'a jamais répondu (arrêté, en panne) : la musique et le micro ne restent pas bloqués (AN-35). */
+    private val ttsWatch = object : Runnable {
+        override fun run() {
+            if (!focusHeld && !ttsQueue.pending) return
+            if (tts?.isSpeaking == true) { ui.postDelayed(this, TTS_WATCH_MS); return }
+            if (ttsQueue.pending) { Diag.log("TTS : aucune réponse du moteur, musique et micro rétablis"); ttsQueue.clear() }
+            scheduleFocusRelease()
+        }
+    }
+    private val TTS_WATCH_MS = 10_000L
+    private fun watchTts() { ui.removeCallbacks(ttsWatch); ui.postDelayed(ttsWatch, TTS_WATCH_MS) }
     private fun takeFocus() {
         ui.removeCallbacks(releaseFocus)
         voice.mute(true)   // l'appli parle : le micro n'écoute pas
@@ -251,7 +262,7 @@ class MainActivity : Activity() {
         Diag.log("Démarrage de l'appli $version")
         lastConf = Configuration(resources.configuration)
 
-        usb = UsbBridge(this, ::runJs, ::toast)
+        usb = UsbBridge(this, ::runJs, ::toast) { !useBle }
         usb.register()
         ble = BleBridge(this, ::runJs, ::toast)
         transport = getSharedPreferences("link", MODE_PRIVATE).getString("transport", "usb") ?: "usb"
@@ -462,10 +473,10 @@ class MainActivity : Activity() {
             } else "anglais"
             try { t.setAudioAttributes(speechAttrs) } catch (_: Exception) {}
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(id: String?) { ttsQueued.updateAndGet { maxOf(0, it - 1) } }
-                override fun onDone(id: String?) { ui.post { scheduleFocusRelease() }; tutoEvent(id, "done") }
-                @Deprecated("Deprecated in Java") override fun onError(id: String?) { ui.post { scheduleFocusRelease() }; tutoEvent(id, "error") }
-                override fun onStop(id: String?, interrupted: Boolean) { ui.post { scheduleFocusRelease() }; tutoEvent(id, "stop") }
+                override fun onStart(id: String?) { ttsQueue.done(id) }
+                override fun onDone(id: String?) { ttsQueue.done(id); ui.post { scheduleFocusRelease() }; tutoEvent(id, "done") }
+                @Deprecated("Deprecated in Java") override fun onError(id: String?) { ttsQueue.done(id); ui.post { scheduleFocusRelease() }; tutoEvent(id, "error") }
+                override fun onStop(id: String?, interrupted: Boolean) { ttsQueue.done(id); ui.post { scheduleFocusRelease() }; tutoEvent(id, "stop") }
             })
             ttsLang = if (lang == "anglais") "en-US" else ""
             ttsReady = true
@@ -504,12 +515,12 @@ class MainActivity : Activity() {
         if (lang.isNotEmpty() && lang != ttsLang) setVoiceLanguage(t, lang)
         t.setSpeechRate(rate.coerceIn(0.5f, 2f))
         t.setPitch(1f)
-        ui.post { takeFocus() }
+        ui.post { takeFocus(); watchTts() }
         val params = Bundle().apply {
             putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, (voicePct.coerceAtMost(100) / 100f).coerceIn(0.1f, 1f))
             if (voicePct > 100 && enhancer != null && voiceSession > 0) putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID, voiceSession)
         }
-        if (t.speak(text, TextToSpeech.QUEUE_FLUSH, params, "tuto:$id") != TextToSpeech.SUCCESS) tutoEvent("tuto:$id", "error")
+        if (t.speak(text, TextToSpeech.QUEUE_FLUSH, params, "tuto:$id") != TextToSpeech.SUCCESS) { tutoEvent("tuto:$id", "error"); ui.post { scheduleFocusRelease() } }
     }
 
     // ---- objet JS « C5Native » -----------------------------------------------------------------
@@ -547,14 +558,18 @@ class MainActivity : Activity() {
             if (lang.isNotEmpty() && lang != ttsLang) setVoiceLanguage(t, lang)
             t.setSpeechRate(rate.coerceIn(0.1f, 4f))
             t.setPitch(pitch.coerceIn(0.1f, 4f))
-            ttsQueued.incrementAndGet()
-            ui.post { takeFocus() }
+            val uid = "u" + ttsIds.incrementAndGet()
+            ttsQueue.add(uid)
+            ui.post { takeFocus(); watchTts() }
             val params = Bundle().apply {
                 putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, (voicePct.coerceAtMost(100) / 100f).coerceIn(0.1f, 1f))
                 val e = enhancer
                 if (voicePct > 100 && e != null && voiceSession > 0) putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID, voiceSession)
             }
-            t.speak(text, TextToSpeech.QUEUE_ADD, params, "u" + ttsIds.incrementAndGet())
+            if (t.speak(text, TextToSpeech.QUEUE_ADD, params, uid) != TextToSpeech.SUCCESS) {   // refusée : jamais d'événement ensuite
+                Diag.log("TTS : annonce refusée par le moteur")
+                ttsQueue.done(uid); ui.post { scheduleFocusRelease() }
+            }
         }
         @JavascriptInterface fun ttsInfo(lang: String): String = this@MainActivity.ttsInfo(lang)
         // Commandes vocales (c5-voice.js)
@@ -582,8 +597,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setVoiceVolume(pct: Int) { voicePct = pct.coerceIn(50, 300); ui.post { applyVoiceGain() } }
         /** Pendant une annonce, la musique des autres applis : "duck" (baisse) ou "pause". */
         @JavascriptInterface fun setVoiceDuck(mode: String) { duckPause = mode == "pause" }
-        @JavascriptInterface fun ttsCancel() { tts?.stop(); ttsQueued.set(0); ui.post { scheduleFocusRelease() } }
-        @JavascriptInterface fun ttsPending(): Boolean = ttsQueued.get() > 0
+        @JavascriptInterface fun ttsCancel() { tts?.stop(); ttsQueue.clear(); ui.post { scheduleFocusRelease() } }
+        @JavascriptInterface fun ttsPending(): Boolean = ttsQueue.pending
         @JavascriptInterface fun ttsSpeaking(): Boolean = tts?.isSpeaking == true
 
         @JavascriptInterface fun keepScreenOn(on: Boolean) = setScreenOn(on)
@@ -605,6 +620,11 @@ class MainActivity : Activity() {
         @JavascriptInterface fun flashStart(deviceId: Int, offset: Int, force: Boolean) = flasher.start(deviceId, offset, force)
         @JavascriptInterface fun flashCancel() = flasher.cancel()
         @JavascriptInterface fun flashBusy(): Boolean = flasher.busy
+        /** Page « Infos de l'appli » d'Android : c'est là qu'une autorisation refusée peut être redonnée (AN-31). */
+        @JavascriptInterface fun openAppSettings() { ui.post {
+            try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))) }
+            catch (_: Exception) { toast("Ouvre Réglages › Applications › Chrono FPV › Autorisations") }
+        } }
         @JavascriptInterface fun showDiag() { ui.post { this@MainActivity.showDiag() } }
         @JavascriptInterface fun setBars(color: String, light: Boolean) = this@MainActivity.setBars(color, light)
 

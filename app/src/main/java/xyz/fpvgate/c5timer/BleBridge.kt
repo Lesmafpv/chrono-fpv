@@ -173,12 +173,16 @@ class BleBridge(
     }
     private val LOC_MSG = "Active la localisation du téléphone : sur Android 11 et moins, elle est nécessaire pour trouver le boîtier en Bluetooth"
 
+    /** Autorisation demandée par cette version d'Android : « Appareils à proximité » (12 et plus) ou « Position ». */
+    private val permKind get() = if (Build.VERSION.SDK_INT >= 31) "nearby" else "location"
+    private val permMsg get() = if (Build.VERSION.SDK_INT >= 31) "Autorisation Bluetooth refusée" else "Autorisation Position refusée"
+
     fun hasPerms(): Boolean = neededPerms().all { act.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
     private fun withReady(onFail: (String) -> Unit, then: () -> Unit) {
         if (adapter == null) { onFail("Ce téléphone n'a pas de Bluetooth"); return }
         if (!hasPerms()) {
-            pendingAfterPerms = { if (hasPerms()) withReady(onFail, then) else onFail("Autorisation Bluetooth refusée") }
+            pendingAfterPerms = { if (hasPerms()) withReady(onFail, then) else { onFail(permMsg); js("window.__c5blePerm&&__c5blePerm(" + JSONObject.quote(permKind) + ")") } }
             act.requestPermissions(neededPerms(), REQ_PERMS)
             return
         }
@@ -294,7 +298,7 @@ class BleBridge(
             probeCb = null
             js("window.__c5bleProbe&&__c5bleProbe(" + JSONObject.quote(o.toString()) + ")")
         }
-        withReady({ msg -> answer(JSONObject().put("ok", false).put("why", "error").put("msg", msg)) }) {
+        withReady({ msg -> answer(JSONObject().put("ok", false).put("why", "error").put("msg", msg).apply { if (msg == permMsg) put("perm", permKind) }) }) {
             val sc = adapter?.bluetoothLeScanner
             if (sc == null) { answer(JSONObject().put("ok", false).put("why", "error").put("msg", "Bluetooth indisponible")); return@withReady }
             if (locationBlocksScan()) { answer(JSONObject().put("ok", false).put("why", "error").put("msg", LOC_MSG)); return@withReady }

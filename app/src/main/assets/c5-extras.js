@@ -2428,7 +2428,23 @@
   };
   // 1.1.1 : le mode Bluetooth n'est accepté que si la carte XIAO ESP32-S3 du boîtier répond (courte
   // recherche Bluetooth, ~5 s). Sinon la connexion reste en USB et la raison est affichée.
+  // Autorisation refusée (AN-31) : dire où la redonner. Après deux refus, Android n'affiche plus sa demande.
+  function permMsg(kind) {
+    return kind === "location"
+      ? L("Autorisation refusée : sur cette version d'Android, chercher le boîtier en Bluetooth demande l'autorisation « Position » (ta position n'est ni lue ni envoyée). Ouvre les réglages de l'appli › Autorisations › Position › Autoriser, puis reviens et appuie sur « Connecter ».",
+          "Permission refused: on this Android version, looking for the box over Bluetooth needs the “Location” permission (your location is neither read nor sent). Open the app's settings › Permissions › Location › Allow, then come back and tap “Connect”.")
+      : L("Autorisation Bluetooth refusée. Ouvre les réglages de l'appli › Autorisations › Appareils à proximité › Autoriser, puis reviens et appuie sur « Connecter ».",
+          "Bluetooth permission refused. Open the app's settings › Permissions › Nearby devices › Allow, then come back and tap “Connect”.");
+  }
+  window.__c5blePerm = function (kind) { lk.perm = kind || "nearby"; lk.msg = permMsg(lk.perm); linkRefresh(); };
+  function permBack() {   // retour des réglages Android : le message disparaît si l'autorisation est donnée
+    if (!lk.perm) return;
+    try { if (N && N.bleBox && JSON.parse(N.bleBox()).perms) { lk.perm = null; lk.msg = null; linkRefresh(); } } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) permBack(); });
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-appset]") && N && N.openAppSettings) N.openAppSettings(); });
   function linkProbeMsg(r) {
+    if (r && r.perm) { lk.perm = r.perm; return permMsg(r.perm); }
     if (r && r.why === "error") return L("Mode Bluetooth impossible : " + (r.msg || "Bluetooth indisponible") + ". La carte XIAO ESP32-S3 ne peut pas être recherchée. Le mode Bluetooth reste sélectionné, sans boîtier connecté.",
       "Bluetooth mode unavailable: " + (r.msg || "Bluetooth unavailable") + ". The XIAO ESP32-S3 board can't be searched for. Bluetooth mode stays selected, with no box connected.");
     return L("Mode Bluetooth impossible : la carte XIAO ESP32-S3 n'est pas disponible. Allume le boîtier 2 cartes (batterie), garde-le près du téléphone et vérifie que la XIAO a le firmware « Pont XIAO S3 (OSD + Bluetooth) ». Le mode Bluetooth reste sélectionné, sans boîtier connecté.",
@@ -2448,7 +2464,7 @@
     v = v === "ble" ? "ble" : "usb";
     if (lk.probing && v === "usb" && lk.cancel) lk.cancel();   // retour en USB pendant la recherche : on l'abandonne
     if (v === linkKind() || lk.probing) return;
-    lk.msg = null;
+    lk.msg = null; lk.perm = null;
     applyLink(v);
     if (v === "ble" && N && N.bleProbe) {
       lk.probing = true;
@@ -2479,7 +2495,8 @@
   }
   function linkStateHtml() {   // recherche en cours ou refus du mode Bluetooth
     if (lk.probing) return '<p class="c5x-linkprobe" style="margin:8px 0 0;color:var(--soft)">' + L("Recherche de la carte XIAO ESP32-S3 du boîtier…", "Looking for the box's XIAO ESP32-S3 board…") + "</p>";
-    if (lk.msg) return '<div class="notice err c5x-linkmsg" style="margin-top:8px">' + esc(lk.msg) + "</div>";
+    if (lk.msg) return '<div class="notice err c5x-linkmsg" style="margin-top:8px">' + esc(lk.msg) +
+      (lk.perm && N && N.openAppSettings ? '<button data-appset style="width:100%;margin-top:10px">' + L("Ouvrir les réglages de l'appli", "Open the app's settings") + "</button>" : "") + "</div>";
     return "";
   }
   function linkHook() {
@@ -2654,6 +2671,7 @@
     $("c5xLinkC").onclick = function (e) { var b = e.target.closest("button"); if (b) setLink(b.dataset.v); };
   }
   setInterval(function () {   // à chaque connexion en Bluetooth : état du pont
+    permBack();
     var con = !!(hooks.c5Connected && hooks.c5Connected());
     if (con && !lk.wasCon) { lk.txpWant = null; setTimeout(linkAsk, 2500); }   // (le pont redémarre en puissance auto)
     if (con && linkKind() === "ble" && Date.now() - lk.asked > (linkPage() ? 5000 : 6000)) linkAsk();   // aussi hors de la page Matériel : voyant de qualité

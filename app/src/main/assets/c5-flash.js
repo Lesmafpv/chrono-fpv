@@ -13,6 +13,13 @@
   var root = null, devTimer = null, bundled = null;
   // API firmware FPVGate : versions officielles téléchargées à la demande (plus dans l'APK).
   var api = { state: "idle", index: null, offline: false, error: "", ver: null, sel: null, dl: null, preset: null };
+  // La clé (celle de l'appli ou celle saisie) a été refusée par le serveur (401/403) : on montre le champ de saisie (AN-24).
+  var keyBad = false;
+  function builtinKey() { return !!(N && N.flashBuiltinKey && N.flashBuiltinKey()); }
+  function keyFieldHtml() {
+    return '<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="c5fKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + L("clé API", "API key") + '"><button id="c5fKeySave" style="flex:none">OK</button></div>' +
+      '<a class="c5x-gh" style="margin-top:8px" href="https://fpvgate.xyz/firmware-api-key">' + L("Demander une clé (fpvgate.xyz) ↗", "Request a key (fpvgate.xyz) ↗") + "</a>";
+  }
   var KEY_LS = "c5x.fwApiKey";
   function apiKey() { try { return localStorage.getItem(KEY_LS) || ""; } catch (e) { return ""; } }
   function pushKey() { try { if (N && N.flashSetApiKey) N.flashSetApiKey(apiKey()); } catch (e) {} }
@@ -65,8 +72,10 @@
     if (api.dl) h += '<div class="bar" style="margin-top:8px"><i id="c5fDlBar" style="width:' + Math.round(api.dl.p * 100) + '%"></i></div><p class="muted" id="c5fDlTxt" style="margin-top:4px">' +
       L("Téléchargement ", "Downloading ") + esc(api.dl.file) + " · " + Math.round(api.dl.p * 100) + " %</p>";
     if (needKey) h += '<div class="msg warn" style="margin-top:8px">' + L("Clé API FPVGate requise pour télécharger un firmware officiel. Demande-la gratuitement sur fpvgate.xyz, puis colle-la ici.", "An FPVGate API key is needed to download an official firmware. Request one for free on fpvgate.xyz, then paste it here.") +
-      '<div style="display:flex;gap:8px;margin-top:8px"><input type="text" id="c5fKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + L("clé API", "API key") + '"><button id="c5fKeySave" style="flex:none">OK</button></div>' +
-      '<a class="c5x-gh" style="margin-top:8px" href="https://fpvgate.xyz/firmware-api-key">' + L("Demander une clé (fpvgate.xyz) ↗", "Request a key (fpvgate.xyz) ↗") + "</a></div>";
+      keyFieldHtml() + "</div>";
+    else if (keyBad) h += '<div class="msg warn" id="c5fKeyBad" style="margin-top:8px">' + L("Le serveur FPVGate a refusé la clé utilisée. Demande une clé gratuite, colle-la ici, puis relance le téléchargement. Les firmwares déjà dans le téléphone restent utilisables.",
+      "The FPVGate server refused the key in use. Request a free key, paste it here, then start the download again. Firmwares already on the phone stay usable.") + keyFieldHtml() +
+      (apiKey() && builtinKey() ? '<button id="c5fKeyApp" style="width:100%;margin-top:8px">' + L("Revenir à la clé de l'appli", "Back to the app's key") + "</button>" : "") + "</div>";
     h += '<p class="muted" style="margin-top:8px;font-size:13px">' + L("Téléchargés depuis l'API firmware FPVGate (© Louis Hitchcock, CC BY-NC-SA 4.0), vérifiés (SHA-256) avant l'écriture et gardés dans le téléphone pour flasher hors ligne. Les nouvelles versions apparaissent ici d'elles-mêmes.",
       "Downloaded from the FPVGate firmware API (© Louis Hitchcock, CC BY-NC-SA 4.0), checked (SHA-256) before writing and kept on the phone for offline flashing. New versions show up here on their own.") + "</p>";
     return h;
@@ -271,9 +280,10 @@
       if (e.target.closest("#c5fApiRetry")) { apiFetch(); render(); return; }
       if (e.target.closest("#c5fKeySave")) {
         var k = ($("c5fKey").value || "").trim();
-        if (k) { try { localStorage.setItem(KEY_LS, k); } catch (x) {} pushKey(); if (window.C5X && C5X.keyChanged) C5X.keyChanged(); render(); }
+        if (k) { try { localStorage.setItem(KEY_LS, k); } catch (x) {} keyBad = false; st.file = null; pushKey(); if (window.C5X && C5X.keyChanged) C5X.keyChanged(); render(); }
         return;
       }
+      if (e.target.closest("#c5fKeyApp")) { try { localStorage.removeItem(KEY_LS); } catch (x) {} keyBad = false; st.file = null; pushKey(); if (window.C5X && C5X.keyChanged) C5X.keyChanged(); render(); return; }
       var b = e.target.closest("button.fw"); if (!b) return; if (N && N.flashLoadBundled) N.flashLoadBundled(b.dataset.file);
     };
     $("c5fDevs").onclick = function (e) { var b = e.target.closest("button.dev"); if (!b || st.busy) return; st.dev = Number(b.dataset.id); st.armed = false; render(); };
@@ -341,7 +351,9 @@
         if (bb) bb.cached = true;
       }
       if (e.error) api.sel = null;
-      st.file = e.error ? { error: L("Fichier illisible : ", "Can't read file: ") + e.error } : e;
+      var refused = !!e.error && /\((401|403)\)/.test(e.error);
+      if (refused) keyBad = true; else if (e.api && !e.error) keyBad = false;
+      st.file = refused ? { error: L("Téléchargement refusé : ", "Download refused: ") + e.error } : e.error ? { error: L("Fichier illisible : ", "Can't read file: ") + e.error } : e;
       st.force = false; st.result = null; st.armed = false;
       if (!e.error) { st.offset = "0x0"; refreshFileInfo(); }
       render(); return;
