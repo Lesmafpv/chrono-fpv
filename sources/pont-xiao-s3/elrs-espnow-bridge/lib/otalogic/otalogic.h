@@ -120,12 +120,31 @@ struct Session {
             head = (head + n) % RING; len -= n; written += (uint32_t)n; total += n;
             if (written == size) break;
         }
-        if (written == size) {
-            char got[65]; sha.final(got);
-            if (strcmp(got, want) != 0) fail("empreinte différente");
-            else state = DONE;
-        }
+        finish();
         return total;
+    }
+    void finish() {
+        if (written != size) return;
+        char got[65]; sha.final(got);
+        if (strcmp(got, want) != 0) fail("empreinte différente");
+        else state = DONE;
+    }
+
+    // Pont v13 : la même chose en deux temps, pour ne pas bloquer la réception pendant l'écriture en flash (l'effacement de 64 Ko
+    // peut durer plusieurs dixièmes de seconde). take() copie le prochain bloc dans tmp (0 : rien à écrire) ; après l'écriture,
+    // commit() le compte. feed() peut être appelé entre les deux : il n'ajoute qu'à la fin du tampon.
+    size_t take() {
+        if (state != RECEIVING) return 0;
+        size_t left = size - written, n = len < BLOCK ? len : BLOCK;
+        if (n == 0 || (n < BLOCK && n < left)) return 0;
+        for (size_t i = 0; i < n; i++) tmp[i] = ring[(head + i) % RING];
+        return n;
+    }
+    void commit(size_t n) {
+        if (state != RECEIVING || n > len) return;
+        sha.update(tmp, n);
+        head = (head + n) % RING; len -= n; written += (uint32_t)n;
+        finish();
     }
 };
 

@@ -1,0 +1,224 @@
+diff -ruN a/lib/otalogic/otalogic.h b/lib/otalogic/otalogic.h
+--- a/lib/otalogic/otalogic.h	2026-12-24 00:56:37.255918214 +0100
++++ b/lib/otalogic/otalogic.h	2026-12-24 00:56:37.804473972 +0100
+@@ -120,13 +120,32 @@
+             head = (head + n) % RING; len -= n; written += (uint32_t)n; total += n;
+             if (written == size) break;
+         }
+-        if (written == size) {
+-            char got[65]; sha.final(got);
+-            if (strcmp(got, want) != 0) fail("empreinte différente");
+-            else state = DONE;
+-        }
++        finish();
+         return total;
+     }
++    void finish() {
++        if (written != size) return;
++        char got[65]; sha.final(got);
++        if (strcmp(got, want) != 0) fail("empreinte différente");
++        else state = DONE;
++    }
++
++    // Pont v13 : la même chose en deux temps, pour ne pas bloquer la réception pendant l'écriture en flash (l'effacement de 64 Ko
++    // peut durer plusieurs dixièmes de seconde). take() copie le prochain bloc dans tmp (0 : rien à écrire) ; après l'écriture,
++    // commit() le compte. feed() peut être appelé entre les deux : il n'ajoute qu'à la fin du tampon.
++    size_t take() {
++        if (state != RECEIVING) return 0;
++        size_t left = size - written, n = len < BLOCK ? len : BLOCK;
++        if (n == 0 || (n < BLOCK && n < left)) return 0;
++        for (size_t i = 0; i < n; i++) tmp[i] = ring[(head + i) % RING];
++        return n;
++    }
++    void commit(size_t n) {
++        if (state != RECEIVING || n > len) return;
++        sha.update(tmp, n);
++        head = (head + n) % RING; len -= n; written += (uint32_t)n;
++        finish();
++    }
+ };
+ 
+ }  // namespace otalogic
+diff -ruN a/src/main.cpp b/src/main.cpp
+--- a/src/main.cpp	2026-12-24 00:56:37.254798548 +0100
++++ b/src/main.cpp	2026-12-24 00:56:37.803906071 +0100
+@@ -653,6 +653,7 @@
+ #include "c5ota.h"
+ #include "radiosw.h"
+ #include <Update.h>
++#include <esp_ota_ops.h>
+ #include "esp_coexist.h"
+ #include "esp_bt.h"
+ 
+@@ -857,12 +858,18 @@
+     if (otaAbort) { otaAbort = false; if (ota.active() || otaFlashOpen) otaStop("liaison coupée"); return; }
+     if (ota.state == otalogic::RECEIVING) {
+         if (millis() - otaLastData > 15000) { otaStop("délai dépassé"); return; }
++        // Pont v13 : un bloc par tour, écrit sans garder le tampon : le téléphone peut continuer d'envoyer pendant l'effacement.
++        // Avant, une écriture de plus de 0,5 s faisait échouer la mise à jour (« tampon occupé »).
+         size_t n = 0;
+-        if (xSemaphoreTake(otaMx, pdMS_TO_TICKS(100)) == pdTRUE) {
+-            n = ota.pump([](const uint8_t *d, size_t len) -> size_t { return Update.write((uint8_t *)d, len); });
+-            xSemaphoreGive(otaMx);
++        if (xSemaphoreTake(otaMx, pdMS_TO_TICKS(100)) == pdTRUE) { n = ota.take(); xSemaphoreGive(otaMx); }
++        if (n) {
++            bool ok = Update.write(ota.tmp, n) == n;
++            if (xSemaphoreTake(otaMx, pdMS_TO_TICKS(1000)) == pdTRUE) {
++                if (ok) ota.commit(n); else ota.fail("écriture flash");
++                xSemaphoreGive(otaMx);
++            } else ota.fail("tampon occupé");
++            if (ota.state != otalogic::FAILED) { otaLastData = millis(); bleRaw("OTA ack %lu\n", (unsigned long)ota.written); }
+         }
+-        if (n) { otaLastData = millis(); bleRaw("OTA ack %lu\n", (unsigned long)ota.written); }
+     }
+     if (!otaFinalized && ota.state == otalogic::DONE) {
+         otaFinalized = true;
+@@ -876,14 +883,14 @@
+ 
+ static void bleFrame(uint8_t type, const uint8_t *payload, uint16_t len)
+ {
+-    static uint8_t f[7 + 200];
+-    if (len > 200) return;
++    static uint8_t f[7 + 256];
++    if (len > 256) return;
+     size_t n = blethin::encode(type, payload, len, f);
+     bleQueue(f, n);
+ }
+ static void bleSay(const char *fmt, ...)
+ {
+-    char b[160];
++    char b[256];   // pont v13 : la ligne « bridge ble » dépassait 160 caractères et perdait sa fin
+     va_list ap; va_start(ap, fmt);
+     int n = vsnprintf(b, sizeof b, fmt, ap);
+     va_end(ap);
+@@ -976,24 +983,52 @@
+     portEXIT_CRITICAL(&bleMux);
+     bleLineLen = 0;
+ }
+-class RxCb : public BLECharacteristicCallbacks {
+-    void onWrite(BLECharacteristic *c) override
+-    {
+-        String v = c->getValue();
+-        if (ota.active()) {           // pont v9 : pendant l'OTA, tout ce qui arrive est du firmware
+-            if (otaMx && xSemaphoreTake(otaMx, pdMS_TO_TICKS(500)) == pdTRUE) {
+-                ota.feed((const uint8_t *)v.c_str(), v.length());
+-                otaLastData = millis();
+-                xSemaphoreGive(otaMx);
+-            } else ota.fail("tampon occupé");
+-            return;
+-        }
+-        for (size_t i = 0; i < v.length(); i++) {
+-            char ch = v[i];
+-            if (ch == '\n' || ch == '\r') bleLineDone();
+-            else if (bleLineLen < sizeof bleLine - 1) bleLine[bleLineLen++] = ch;
+-        }
++static void rxBytes(const uint8_t *d, size_t n)
++{
++    if (ota.active()) {           // pont v9 : pendant l'OTA, tout ce qui arrive est du firmware
++        if (otaMx && xSemaphoreTake(otaMx, pdMS_TO_TICKS(500)) == pdTRUE) {
++            ota.feed(d, n);
++            otaLastData = millis();
++            xSemaphoreGive(otaMx);
++        } else ota.fail("tampon occupé");
++        return;
+     }
++    for (size_t i = 0; i < n; i++) {
++        char ch = (char)d[i];
++        if (ch == '\n' || ch == '\r') bleLineDone();
++        else if (bleLineLen < sizeof bleLine - 1) bleLine[bleLineLen++] = ch;
++    }
++}
++// Pont v13 : lecture directe de ce que le téléphone écrit. La bibliothèque BLE d'Arduino (3.3.x, NimBLE) appelle onWrite dans
++// une tâche créée pour chaque écriture, un intervalle radio + 5 ms plus tard, et onWrite lit alors la DERNIÈRE valeur reçue :
++// si l'écriture suivante est arrivée entre-temps, un morceau est perdu et le suivant est lu deux fois. La taille est bonne, le
++// contenu faux : « empreinte différente » pendant une mise à jour, et de temps en temps une commande perdue. On remplace donc,
++// pour cette caractéristique, la fonction que NimBLE appelle à chaque écriture : les octets sont pris sur-le-champ, dans l'ordre.
++#if defined(CONFIG_NIMBLE_ENABLED)
++template <typename Tag, typename Tag::type Member> struct PrivateMember { friend typename Tag::type memberOf(Tag) { return Member; } };
++struct SvcDefTag { typedef ble_gatt_svc_def *BLEService::*type; friend type memberOf(SvcDefTag); };
++template struct PrivateMember<SvcDefTag, &BLEService::m_pSvcDef>;   // définition du service donnée à NimBLE (membre privé)
++static ble_gatt_access_fn *rxOriginal = nullptr;
++static int rxAccess(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
++{
++    if (ctxt->op != BLE_GATT_ACCESS_OP_WRITE_CHR) return rxOriginal(conn, attr, ctxt, arg);
++    for (const struct os_mbuf *m = ctxt->om; m; m = SLIST_NEXT(m, om_next)) rxBytes(m->om_data, m->om_len);
++    return 0;
++}
++static bool rxDirect(BLEService *svc, BLECharacteristic *rx)
++{
++    ble_gatt_svc_def *def = svc->*memberOf(SvcDefTag());
++    if (!def || !def[0].characteristics) return false;
++    for (ble_gatt_chr_def *c = const_cast<ble_gatt_chr_def *>(def[0].characteristics); c->uuid; c++)
++        if (c->arg == rx) { rxOriginal = c->access_cb; c->access_cb = rxAccess; return true; }   // relue par NimBLE à chaque écriture
++    return false;
++}
++#else
++static bool rxDirect(BLEService *, BLECharacteristic *) { return false; }
++#endif
++static bool rxIsDirect = false;
++class RxCb : public BLECharacteristicCallbacks {   // secours seulement, si la lecture directe n'a pas pu être posée
++    void onWrite(BLECharacteristic *c) override { String v = c->getValue(); rxBytes((const uint8_t *)v.c_str(), v.length()); }
+ };
+ class TxCb : public BLECharacteristicCallbacks {
+     void onStatus(BLECharacteristic *, Status s, uint32_t) override
+@@ -1047,6 +1082,7 @@
+     BLECharacteristic *rx = svc->createCharacteristic(NUS_RX, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
+     rx->setCallbacks(new RxCb());
+     svc->start();
++    rxIsDirect = rxDirect(svc, rx);
+     BLEAdvertising *adv = BLEDevice::getAdvertising();
+     adv->addServiceUUID(NUS_SERVICE);
+     adv->setScanResponse(true);
+@@ -1097,12 +1133,13 @@
+             uint32_t lps = 0, nowMs = millis();
+             if (lpsAt && nowMs > lpsAt) lps = (uint32_t)((uint64_t)(loopCount - lpsCount) * 1000 / (nowMs - lpsAt));
+             lpsAt = nowMs; lpsCount = loopCount;
+-            bleSay("bridge ble 11 rate %s mtu %u in %lu out %lu drops %lu budget %lu wifi %d itvl %u nerr %lu sent %lu lps %lu crc %lu merge %d/%d txp %d%s rssi %d ota 1 c5ota 1\n",
++            bleSay("bridge ble 13 rate %s mtu %u in %lu out %lu drops %lu budget %lu wifi %d itvl %u nerr %lu sent %lu lps %lu crc %lu merge %d/%d txp %d%s rssi %d ota 1 c5ota 1 part %s rx %d\n",
+                    bleWantAll ? "all" : bleRateHz ? String(bleRateHz).c_str() : "auto", bleMtu,
+                    (unsigned long)thin.recordsIn, (unsigned long)thin.recordsOut, (unsigned long)thin.drops,
+                    (unsigned long)bleBudget, wifiOn ? 1 : 0, itvl, (unsigned long)bleNotifyErrors,
+                    (unsigned long)bleSentBytes, (unsigned long)lps, (unsigned long)thin.crcErrors,
+-                   thin.mergeSame ? (int)thin.outCount : (int)thin.count, (int)thin.count, bleTxpDbm, bleTxpAuto ? " auto" : "", (int)bleRssiLast);
++                   thin.mergeSame ? (int)thin.outCount : (int)thin.count, (int)thin.count, bleTxpDbm, bleTxpAuto ? " auto" : "", (int)bleRssiLast,
++                   esp_ota_get_running_partition() ? esp_ota_get_running_partition()->label : "?", rxIsDirect ? 1 : 0);   // pont v13 : zone démarrée (app0 après USB), lecture directe
+             continue;
+         }
+         BRIDGE_SERIAL.write('~');
+diff -ruN a/test/test_otalogic.cpp b/test/test_otalogic.cpp
+--- a/test/test_otalogic.cpp	2026-12-24 00:56:37.255251883 +0100
++++ b/test/test_otalogic.cpp	2026-12-24 00:56:37.803993619 +0100
+@@ -54,6 +54,33 @@
+     // la session redémarre proprement après un échec
+     { auto d = data(3000); Session s; s.begin(3000, std::string(64, '0').c_str(), 3300000); Flash f; s.feed(d.data(), 3000); s.pump(std::ref(f)); assert(s.state == FAILED);
+       assert(!s.begin(3000, shaOf(d).c_str(), 3300000)); Flash g; s.feed(d.data(), 3000); s.pump(std::ref(g)); assert(s.state == DONE); tests++; }
++    // pont v12 : écriture en deux temps, des données arrivent pendant l'écriture ; même résultat
++    for (size_t size : {1024u, 4096u, 4097u, 100000u, 1158832u}) {
++        auto d = data(size, 5); Session s; assert(!s.begin((uint32_t)size, shaOf(d).c_str(), 3300000));
++        Flash f; size_t pos = 0, step = 11;
++        auto more = [&]() { while (pos < size && s.len + 244 <= 12288) { size_t n = std::min(size - pos, step); step = step % 244 + 53; if (step > 244) step = 244; assert(s.feed(d.data() + pos, n)); pos += n; if (step % 5 == 0) break; } };
++        for (int guard = 0; s.state == RECEIVING && guard < 200000; guard++) { more(); size_t n = s.take(); if (!n) continue; std::vector<uint8_t> block(s.tmp, s.tmp + n); more(); assert(std::equal(block.begin(), block.end(), s.tmp)); f(s.tmp, n); s.commit(n); }
++        assert(s.state == DONE && f.mem == d && s.written == size); tests++;
++    }
++    { auto d = data(9000); Session s; s.begin(9000, shaOf(data(9000, 3)).c_str(), 3300000); s.feed(d.data(), 9000); while (size_t n = s.take()) s.commit(n); assert(s.state == FAILED && std::string(s.error) == "empreinte différente"); assert(s.take() == 0); tests++; }
++    // Reproduction du défaut des ponts v9 à v12 : chaque écriture est lue `late` ms plus tard, et c'est la DERNIÈRE valeur reçue qui
++    // est lue. Un seul paquet arrivé trop tôt suffit : bonne taille, contenu faux. Lecture directe (v13) ou pause : tout est juste.
++    {
++        const size_t N = 1158832; auto d = data(N, 9); std::string want = shaOf(d);
++        auto send = [&](bool direct, int late, int gap, int early) {
++            Session s; assert(!s.begin((uint32_t)N, want.c_str(), 3300000)); Flash f; size_t cnt = (N + 243) / 244; std::vector<long> at(cnt); long t = 0;
++            for (size_t i = 0; i < cnt; i++) { at[i] = t; t += (early && i == 2000) ? early : gap; }
++            for (size_t i = 0; i < cnt && s.state == RECEIVING; i++) {
++                size_t j = i; if (!direct) while (j + 1 < cnt && at[j + 1] <= at[i] + late) j++;
++                size_t o = j * 244; s.feed(d.data() + o, std::min<size_t>(244, N - o)); s.pump(std::ref(f));
++            }
++            return s.state == DONE ? std::string("ok") : std::string(s.error ? s.error : "?");
++        };
++        assert(send(false, 20, 30, 0) == "ok");                         // téléphone lent : ça passe (cas de la C5)
++        assert(send(false, 20, 30, 15) == "empreinte différente");      // un seul paquet 15 ms après le précédent : le message observé
++        assert(send(true, 20, 1, 0) == "ok");                           // v13 : lecture directe, envoi rapide
++        assert(send(false, 20, 45, 0) == "ok"); tests++;                // appli avec un ancien pont : 15 ms de réponse + 30 ms de pause
++    }
+     printf("test_otalogic : %d OK\n", tests);
+     return 0;
+ }

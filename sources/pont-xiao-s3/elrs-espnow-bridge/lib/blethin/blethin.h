@@ -56,6 +56,8 @@ struct Thinner {
     // size and rate), so one pilot is the same frequency 8 times. Entries of the same frequency
     // are merged before sending: the strongest filtered reading is kept, with its own C5 time
     // (flags OR-ed, clips max). The C5's measurement is unchanged; only copies are left out.
+    // Pont v11: `pad` names the antenna when the C5 alternates (« ant alt », firmware bp5): the two antennas are
+    // never merged together. It is 0 otherwise, so nothing changes.
     bool mergeSame = true;
     uint8_t outCount = 1;        // entries per record once merged
 
@@ -115,7 +117,7 @@ private:
         uint8_t m = 0;
         for (uint8_t i = 0; i < n; i++) {
             int j = -1;
-            if (mergeSame) for (uint8_t k = 0; k < m; k++) if (q[k].mhz == in[i].mhz) { j = k; break; }
+            if (mergeSame) for (uint8_t k = 0; k < m; k++) if (q[k].mhz == in[i].mhz && q[k].pad == in[i].pad) { j = k; break; }
             if (j < 0) { q[m++] = in[i]; continue; }
             uint8_t fl = q[j].flags | in[i].flags, cl = q[j].clips > in[i].clips ? q[j].clips : in[i].clips;
             if (in[i].filt > q[j].filt) q[j] = in[i];
@@ -141,7 +143,7 @@ private:
         memcpy(e, d + sizeof h, h.count * sizeof(RPilot));
         { RPilot q[kMaxPilots]; outCount = merge(e, h.count, q); }
         bool same = open && head.count == h.count && !(h.flags & 1);
-        for (int i = 0; same && i < h.count; i++) if (p[i].mhz != e[i].mhz) same = false;
+        for (int i = 0; same && i < h.count; i++) if (p[i].mhz != e[i].mhz || p[i].pad != e[i].pad) same = false;
         if (!same) flush();
         if (!open) {
             open = true; head = h; memcpy(p, e, h.count * sizeof(RPilot));

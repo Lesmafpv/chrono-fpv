@@ -11,8 +11,18 @@ import java.security.MessageDigest
  * Le pont n'active la nouvelle zone que si l'empreinte SHA-256 reçue est identique à celle annoncée.
  */
 object OtaLogic {
-    /** Octets envoyés mais pas encore accusés : le tampon du pont fait 16 Ko. */
-    const val WINDOW = 12288
+    /**
+     * Octets envoyés mais pas encore accusés : un seul bloc de 4 Ko, la taille que le pont écrit en flash. Le pont n'a alors
+     * rien à recevoir pendant qu'il écrit : jusqu'à la v11, une écriture de plus de 0,5 s faisait échouer la mise à jour.
+     */
+    const val WINDOW = 4096
+    /**
+     * Premier pont qui lit chaque morceau dès son arrivée. Avant (v9 à v12), la bibliothèque BLE de la XIAO le lisait un intervalle
+     * radio + 5 ms plus tard : si le suivant était déjà là, l'un était perdu et l'autre lu deux fois (« empreinte différente »).
+     */
+    const val FAST_BRIDGE = 13
+    /** Pause après chaque morceau confirmé avec ces anciens ponts, pour leur laisser le temps de le lire. */
+    const val PACE_MS = 30L
     const val READY_TIMEOUT_MS = 4000L
     const val STALL_TIMEOUT_MS = 20000L
     const val FINISH_TIMEOUT_MS = 100000L
@@ -56,8 +66,14 @@ object OtaLogic {
         }
     }
 
-    /** Un envoi : découpe en morceaux de la taille de l'écriture GATT, limité par les accusés du pont. */
-    class Session(val data: ByteArray, private val chunk: Int, val target: String = "xiao", val board: String = "") {
+    /** Un morceau à écrire. [fast] : sans attendre de confirmation, plusieurs partent alors dans le même échange radio. */
+    class Chunk(val data: ByteArray, val fast: Boolean)
+
+    /**
+     * Un envoi : découpe en morceaux de la taille de l'écriture GATT, limité par les accusés du pont. En mode rapide, seul le
+     * dernier morceau de chaque bloc demande une confirmation : elle garantit que tout le bloc est arrivé.
+     */
+    class Session(val data: ByteArray, private val chunk: Int, val target: String = "xiao", val board: String = "", val fast: Boolean = false) {
         val sha = sha256Hex(data)
         val size get() = data.size
         var sent = 0; private set
@@ -69,12 +85,13 @@ object OtaLogic {
         fun onAck(w: Long) { if (w > acked) acked = minOf(w, data.size.toLong()) }
         fun onDone() { finished = true; acked = data.size.toLong() }
         /** Prochains morceaux à envoyer tout de suite (vide : attendre un accusé, ou tout est parti). */
-        fun next(): List<ByteArray> {
-            val out = ArrayList<ByteArray>()
+        fun next(): List<Chunk> {
+            val out = ArrayList<Chunk>()
             if (!ready) return out
             while (sent < data.size && sent - acked < WINDOW) {
-                val k = minOf(chunk, data.size - sent)
-                out.add(data.copyOfRange(sent, sent + k)); sent += k
+                val k = minOf(chunk, WINDOW - sent % WINDOW, data.size - sent)
+                val part = data.copyOfRange(sent, sent + k); sent += k
+                out.add(Chunk(part, fast && sent % WINDOW != 0 && sent < data.size))
             }
             return out
         }

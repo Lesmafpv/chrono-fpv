@@ -7,8 +7,8 @@ def check(c,m):
     print(("OK  " if c else "FAIL")+" "+m); ok=ok and c
 MOCKN="""(()=>{const N=window.C5Native;window.__calls=[];
 N.getTransport=()=>window.__tr||'ble';
-N.bleOtaInfo=()=>JSON.stringify({available:window.__av!==false,sizeKb:1126,c5:{available:window.__c5!==false,sizeKb:837,version:'1.3.1-bp4',board:'c5zero'},connected:window.__co!==false,busy:false,mtu:247});
-N.bleOtaStart=(t)=>window.__calls.push('start:'+t);N.bleOtaCancel=()=>window.__calls.push('cancel');
+N.bleOtaInfo=()=>JSON.stringify({available:window.__av!==false,sizeKb:1126,bridge:window.__want||0,c5:{available:window.__c5!==false,sizeKb:837,version:'1.3.1-bp4',board:'c5zero'},connected:window.__co!==false,busy:false,mtu:247});
+N.bleOtaStart=(t)=>window.__calls.push('start:'+t);N.bleOtaStartFor=(t,v)=>{window.__calls.push('start:'+t);window.__v=v;};N.bleOtaCancel=()=>window.__calls.push('cancel');
 N.keepScreenOn=(b)=>window.__calls.push('screen:'+b);})()"""
 async def main():
     async with async_playwright() as p:
@@ -37,7 +37,19 @@ async def main():
             check(await E("window.__calls.slice(-1)[0]")=="screen:false", f"{lang} : écran libéré après l'erreur")
             await E("document.getElementById('c5fOtaGo').click();document.getElementById('c5fOtaGo').click();C5Flash._ota(JSON.stringify({state:'done',p:1,msg:''}))"); await pg.wait_for_timeout(150)
             check(await E("!!document.querySelector('#c5fOta .msg.ok')"), f"{lang} : message de réussite")
-            await E("window.__calls=[];C5Flash.close();C5Flash.open({})"); await pg.wait_for_timeout(400)
+            # version annoncée par le boîtier après le redémarrage : seule preuve que la mise à jour a pris
+            for v,cls,mot in ((13,"ok","v13"),(11,"bad","v11")):
+                await E("window.__want=13; window.__bi={v:11,at:Date.now(),part:'app0'}; C5X.bridgeInfo=()=>window.__bi; C5Flash._ota(JSON.stringify({state:'error',p:0,msg:''}))"); await pg.wait_for_timeout(100)
+                t=await E("document.getElementById('c5fOta').innerText"); check("v11" in t and "v13" in t and await E("!!document.getElementById('c5fOtaOld')"), f"{lang} : versions affichées, envoi lent annoncé avec un ancien pont")
+                await E("document.getElementById('c5fOtaGo').click();document.getElementById('c5fOtaGo').click();C5Flash._ota(JSON.stringify({state:'done',p:1,msg:''}))"); await pg.wait_for_timeout(900)
+                check(await E("!document.querySelector('#c5fOta .msg.bad') && /(je vérifie|checking)/.test(document.getElementById('c5fOta').innerText)"), f"{lang} : pas de réussite annoncée avant le contrôle")
+                await pg.wait_for_timeout(3600); await E(f"window.__bi={{v:{v},at:Date.now()+500,part:'app1'}}"); await pg.wait_for_timeout(900)
+                check(await E(f"document.querySelector('#c5fOta .msg.{cls}')?.innerText.includes('{mot}')"), f"{lang} : boîtier revenu en v{v} : dit clairement")
+                check(await E("window.__v")==11, f"{lang} : version du pont donnée à l'envoi")
+            await E("window.__bi={v:13,at:Date.now()};C5Flash._ota(JSON.stringify({state:'error',p:0,msg:''}))"); await pg.wait_for_timeout(100)
+            check(await E("!document.getElementById('c5fOtaOld')"), f"{lang} : pont v13 : plus d'annonce d'envoi lent")
+            if lang=="fr": await E("document.getElementById('c5fOta').scrollIntoView({block:'center'})"); await pg.screenshot(path="/tmp/t87-pont.png")
+            await E("window.__want=0;window.__calls=[];C5Flash.close();C5Flash.open({})"); await pg.wait_for_timeout(400)
             check(await E("!!document.getElementById('c5fOtaGoC5')") and "1.3.1-bp4" in await E("document.getElementById('c5fOtaGoC5').textContent"), f"{lang} : bouton C5 avec la version")
             await E("document.getElementById('c5fOtaGoC5').click()"); await pg.wait_for_timeout(150)
             check("alimentation" in await E("document.getElementById('c5fOta').innerText") or "power" in await E("document.getElementById('c5fOta').innerText"), f"{lang} : confirmation C5 (alimentation branchée)")

@@ -2518,6 +2518,7 @@
       if (t) { lk.info.txp = +t[1]; lk.info.txpAuto = !!t[2]; lk.info.rssi = t[3] !== undefined ? +t[3] : null; }
       if (n) lk.info.nerr = +n[1];
       var w = /wifi (\d)/.exec(s); if (w) lk.info.wifi = +w[1];
+      var z = / part (\S+)/.exec(s); if (z) lk.info.part = z[1];   // pont v13 : zone de démarrage
       var bg = /budget (\d+)/.exec(s); if (bg) lk.info.budget = +bg[1];
       lk.info.level = hooks.c5Level ? hooks.c5Level() : null;
       try { qualityUpdate(lk.info); } catch (e) {}
@@ -4333,6 +4334,7 @@
     keyChanged: function () { keyRender(); },
     hooksRef: function () { return hooks; },
     antState: function () { return ant.state; },
+    bridgeInfo: function () { return lk.info; },   // dernière réponse du pont XIAO { v, at, part }
     fwMissing: function () { return !!(homeCon() && rx.nofw); },
     fwInstall: function () { fwInstall(); },
     rebootDone: function (j) { rebootDone(j); },

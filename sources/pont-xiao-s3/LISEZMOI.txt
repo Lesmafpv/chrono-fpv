@@ -71,3 +71,31 @@ Pont v9 : mise à jour de la C5 par la liaison UART (« !ota c5 <taille> <sha256
   - Limite connue : une fois la C5 passée en mode S3 par la requête « Q », elle ignore les lignes « ~ » du pont
     jusqu'à son redémarrage ; si la mise à jour échoue avant le redémarrage, il faut couper puis remettre son alimentation.
   - Logique testable sur PC : g++ -std=c++14 -I lib/c5ota test/test_c5ota.cpp -o t && ./t
+
+Pont v10 : commande du chrono par un inter de la radio ELRS (bêta)
+  - Le backpack de la radio envoie en ESP-NOW l'état de l'inter réglé dans « Backpack › DVR Rec » (trame MSP v2
+    MSP_ELRS_BACKPACK_SET_RECORDING_STATE), une fois à chaque bascule. Le pont l'entend, écarte les copies et la passe au
+    téléphone. Il ne commande rien lui-même : c'est l'appli (version d'essai, pas dans la 1.0.1) qui agit.
+  - « !radio on <uid 12 hex> » : écoute l'UID de la bind phrase du pilote ; le Wi-Fi reste alors allumé même sans OSD.
+    « !radio off » : arrêt. « !radio » : état. Sans rappel de l'appli pendant 5 minutes, l'écoute s'arrête.
+    Réponses : « radio sw <0|1> n <numéro> t <ms> », « radio on|off n … miss … last … coex … », « radio err uid ».
+  - « !coex 0|1 » : priorité de la radio partagée, 0 = Bluetooth (défaut, comme en v9), 1 = équilibrée.
+  - Rien ne change tant que l'appli n'envoie pas « !radio on ». L'écoute s'arrête pendant une mise à jour de firmware.
+  - Logique testable sur PC : g++ -std=c++14 -I lib/radiosw test/test_radiosw.cpp -o t && ./t
+  - Modifications : pont-v10-inter-radio.patch (par rapport à la v9). Non essayé sur le matériel au 23/12/2026.
+
+Pont v11 : deux antennes de la C5-Zero (essai)
+  - Quand la C5 alterne ses antennes (firmware bp5, « ant alt »), l'octet libre « pad » de chaque mesure dit laquelle a servi.
+    Le pont fusionne les entrées de même fréquence ET de même antenne : deux entrées par pilote au lieu d'une.
+    Sans alternance, « pad » vaut 0 et rien ne change. Modifications : pont-v11-deux-antennes.patch (par rapport à la v10).
+
+Pont v13 : lecture directe des écritures du téléphone (la v12, donnée une heure en version de test, ne corrigeait pas ce défaut)
+  - Défaut des ponts v9 à v12 : la bibliothèque BLE d'Arduino (3.3.x, NimBLE) appelle onWrite un intervalle radio + 5 ms après
+    l'écriture, et onWrite lit la dernière valeur reçue. Si le paquet suivant est déjà là, un paquet est perdu et l'autre lu deux
+    fois : « empreinte différente » pendant une mise à jour, plus rarement une commande perdue. Les octets sont maintenant pris
+    sur-le-champ, dans l'ordre (rxDirect / rxAccess). Reproduction du défaut : test/test_otalogic.cpp.
+  - Le firmware reçu est écrit en flash sans garder le tampon : le téléphone peut continuer d'envoyer pendant un effacement.
+    Un accusé par bloc de 4 Ko.
+  - « !info » se termine par « part app0 » ou « part app1 » (zone de démarrage, app0 après un flash USB) et « rx 1 » (lecture
+    directe en place). La réponse n'est plus coupée à 160 caractères.
+  - Modifications : pont-v13-mise-a-jour.patch (par rapport à la v11). Non essayé sur le matériel au 24/12/2026.

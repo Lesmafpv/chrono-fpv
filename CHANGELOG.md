@@ -18,6 +18,15 @@ Les dates des versions anciennes sont celles des commits du dépôt.
 - **Réservé à l'appli Android, grisé et expliqué au toucher** : Bluetooth, mise à jour des firmwares, diagnostic USB, commandes vocales, volume de la musique des autres applis.
 - **Testé (automatisé, Chromium)** : `tests-ui/web.py` (récepteur simulé vu comme un port WebUSB : course, calibration en vol, séance, sauvegarde et restauration, hors ligne, anglais) et passage de l'ancienne version web à la nouvelle avec ses données. **Non testé** : vrai récepteur et vrai téléphone.
 
+## 1.0.1 — correctif (versionName `1.0.1`, versionCode 50), branche `correctif-1.0.1`, préparée le 24/12/2026
+
+- **Problème** : avec les ponts XIAO v9 (celui de la 1.0) à v12, une mise à jour par Bluetooth du pont ou de la C5 pouvait échouer, avec le message « empreinte différente ». La carte gardait son firmware. **Cause** : la bibliothèque BLE d'Arduino 3.3.x lit chaque écriture un intervalle radio + 5 ms trop tard et prend alors la dernière valeur reçue ; si le paquet suivant est déjà là, un paquet est perdu et l'autre lu deux fois. Le même défaut pouvait faire perdre une commande de temps en temps.
+- **Pont XIAO v13** : octets lus sur-le-champ, dans l'ordre ; écriture en flash sans bloquer la réception ; zone de démarrage dans « !info ». Bootloader et table des zones inchangés. Il contient aussi deux fonctions d'essai des versions 1.1 (écoute de l'inter d'une radio ELRS, mesures de deux antennes), inactives tant qu'une appli ne les demande pas : celle-ci ne les demande jamais.
+- **Appli** : avec un pont v13, le firmware part par blocs de 4 Ko sans confirmation de chaque paquet, donc bien plus vite. Avec un pont v9 à v12, envoi lent (paquet confirmé, pause de 30 ms), annoncé à l'écran. Un paquet peut-être déjà reçu n'est plus renvoyé en double. Versions du pont « installé » et « dans l'appli » affichées ; la réussite n'est annoncée que lorsque le boîtier redémarré donne la nouvelle version.
+- **Rien d'autre ne change par rapport à la 1.0** : détection, chronométrage, protocoles, firmware de la C5 (1.3.1-bp4), clé de signature et identifiant d'application identiques.
+- versionCode 50 : au-dessus des versions de test 1.1 (45 à 49), pour pouvoir s'installer par-dessus.
+- **Testé (automatisé)** : JS, Kotlin, lint, tests PC du pont (dont la reproduction du défaut), interface (`t87.py` …). **Testé sur le matériel par le pilote (24/12/2026, avec la 1.1 bêta 5, même pont et même code d'envoi)** : mise à jour du pont et de la C5 par Bluetooth. **Non testé sur le matériel** : envoi lent avec un pont v9 à v12.
+
 ## 1.0 — première version officielle, 22/12/2026 (versionName `1.0`, versionCode 44)
 
 - **Code de l'appli identique à la 1.0 RC1** (version de test `interface29`) : seuls le numéro de version et la notice du firmware C5 changent. Détection, chronométrage, protocoles, clé API, clé de signature et identifiant d'application inchangés.

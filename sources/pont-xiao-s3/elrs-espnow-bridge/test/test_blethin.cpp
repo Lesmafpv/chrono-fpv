@@ -1,6 +1,7 @@
 // PC test for lib/blethin: g++ -std=c++14 -I lib/blethin test/test_blethin.cpp
 #include "blethin.h"
 #include <assert.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <vector>
 using namespace blethin;
@@ -111,5 +112,21 @@ int main() {
       CHECK(headOf(got[0]).count == 8); }
     // 16. window size follows the merged size: 1 pilot is 4x smaller than 8 entries
     { CHECK(windowFor(1, 12000, 0) < windowFor(8, 12000, 0) / 3); CHECK(windowFor(1, 1000000, 0) == kMinWindowUs); }
+    // 17. pont v11 : deux antennes en alternance (firmware bp5) : une entrée par antenne, jamais mélangées, chacune son pic et son heure
+    { Thinner t; t.out = out; got.clear();
+      std::vector<uint16_t> one(8, 5658);
+      auto f = rec(1, 1000, {10, 500, 300, 40, 50, 600, 70, 80}, 0, 0, one);
+      auto mark = [](std::vector<uint8_t> f) { std::vector<uint8_t> p(f.begin() + 5, f.end() - 2);
+        for (int i = 0; i < 8; i++) p[sizeof(RHead) + i * sizeof(RPilot) + offsetof(RPilot, pad)] = (uint8_t)(0x80 | (i & 1)); return frame('R', p); };
+      feed(t, mark(f));
+      CHECK(got.size() == 1 && headOf(got[0]).count == 2 && t.outCount == 2 && crcOk(got[0]));
+      RPilot a = pilotOf(got[0], 0), b = pilotOf(got[0], 1);
+      CHECK(a.pad == 0x80 && a.filt == 300 && a.tUs == 1200);
+      CHECK(b.pad == 0x81 && b.filt == 600 && b.tUs == 1500);
+      // fenêtre : le passage d'une antenne à deux (ou l'inverse) ferme la fenêtre en cours, rien n'est mélangé
+      Thinner w; w.out = out; w.windowUs = 1000000; got.clear();
+      feed(w, rec(1, 1000, {1, 2, 3, 4, 5, 6, 7, 8}, 0, 0, one)); CHECK(got.empty());
+      feed(w, mark(rec(2, 2000, {9, 9, 9, 9, 9, 9, 9, 9}, 0, 0, one)));
+      CHECK(got.size() == 1 && headOf(got[0]).count == 1 && pilotOf(got[0], 0).filt == 8 && pilotOf(got[0], 0).pad == 0); }
 printf("blethin: %d checks passed\n", checks);
 }

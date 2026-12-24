@@ -65,7 +65,7 @@ Un problème ou une idée ? Ouvre une [issue](../../issues) en décrivant ce que
 
 La XIAO ESP32-S3 relie le récepteur C5 au téléphone en Bluetooth Low Energy et envoie les temps aux lunettes HDZero. Mode testé et validé sur le matériel.
 
-- **Firmwares**, à installer depuis l'appli (*Réglages › Matériel et firmware*) : C5 en `1.3.1-bp4` (1.3.1 officielle modifiée) et pont XIAO v9. Le premier envoi du pont v9 se fait par USB, les suivants peuvent se faire en Bluetooth.
+- **Firmwares**, à installer depuis l'appli (*Réglages › Matériel et firmware*) : C5 en `1.3.1-bp4` (1.3.1 officielle modifiée) et pont XIAO v13. Le premier envoi du pont v13 se fait par USB, les suivants peuvent se faire en Bluetooth.
 - **Câblage**, 4 fils : 5V–5V, GND–GND, C5 `5` → XIAO `D7`, XIAO `D6` → C5 `4`. La C5 alimente la XIAO.
 - **Alimentation** du boîtier 2 cartes : batterie USB sur la prise de la **C5**, jamais sur celle de la XIAO, et jamais les deux en même temps.
 - Les mesures sont datées par la C5 : le délai du Bluetooth ne décale pas les temps. Le pont en transmet jusqu'à 500 par seconde.
@@ -165,7 +165,7 @@ A problem or an idea? Open an [issue](../../issues) describing what you were doi
 
 The XIAO ESP32-S3 links the C5 receiver to the phone over Bluetooth Low Energy and sends the times to the HDZero goggles. Tested and validated on hardware.
 
-- **Firmwares**, installed from the app (*Settings › Hardware and firmware*): C5 on `1.3.1-bp4` (modified official 1.3.1) and XIAO bridge v9. The first install of bridge v9 is done over USB; later ones can use Bluetooth.
+- **Firmwares**, installed from the app (*Settings › Hardware and firmware*): C5 on `1.3.1-bp4` (modified official 1.3.1) and XIAO bridge v13. The first install of bridge v13 is done over USB; later ones can use Bluetooth.
 - **Wiring**, 4 wires: 5V–5V, GND–GND, C5 `5` → XIAO `D7`, XIAO `D6` → C5 `4`. The C5 powers the XIAO.
 - **Power** for the 2-board case: USB power bank on the **C5's** socket, never the XIAO's, and never both at once.
 - Readings are timestamped by the C5, so the Bluetooth delay does not shift your times. The bridge sends up to 500 per second.

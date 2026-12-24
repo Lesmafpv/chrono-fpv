@@ -29,6 +29,7 @@ indiqués ligne par ligne, déclarés par l'utilisateur.
 | 1.0 RC1 sans Pic lissé | 22/12/2026 | branche ui-reorg (locale) | option « Pic lissé » retirée, code en réserve | 194 JS + 33 Kotlin + lint + UI (t78, t83, t91 …) : OK ; téléphone et vol : aucun | à valider | Chrono-FPV-1.0-rc1-interface28-test.apk |
 | 1.0 RC1 + calibration en vol | 22/12/2026 | branche ui-reorg (locale) | calibration de la gate en vol, filtre des autres endroits du circuit, ancienne calibration retirée | 190 JS + 33 Kotlin + lint + UI (t95 …) : OK ; vols simulés ; téléphone et vol : aucun | à valider | Chrono-FPV-1.0-rc1-interface29-test.apk |
 | **1.0** | 22/12/2026 | tag v1.0 (main) | première version officielle : code de la 1.0 RC1 `interface29`, numéro de version 1.0 | 190 JS, 33 Kotlin, 62 tests d'interface, tests PC du pont XIAO, lint 0 erreur : OK ; Bluetooth, mise à jour Bluetooth et calibration en vol essayés par l'utilisateur | **publiée** | Chrono-FPV-1.0.apk |
+| 1.0.1 | 24/12/2026 | branche correctif-1.0.1 (locale) | mise à jour par Bluetooth corrigée et accélérée, pont XIAO v13 | 194 JS + 34 Kotlin + lint + UI (t52, t71, t87, t88, t94, t95) + tests PC du pont : OK ; mises à jour Bluetooth du pont et de la C5 validées par le pilote avec la 1.1 bêta 5 (même pont) ; envoi lent (pont v9 à v12) : simulé seulement | à valider avant publication | Chrono-FPV-1.0.1.apk |
 
 ## 1.0 RC1 — détail des tests
 - Référence avant modifications (bêta 4, mêmes tests) : JS 164/164, Kotlin 11/11, interface 39/39 (t24 à t71).

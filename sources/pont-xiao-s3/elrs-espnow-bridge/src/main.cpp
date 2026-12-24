@@ -143,6 +143,7 @@ static uint32_t      linkWatchAt = 0;
 #define RX_QUEUE_LEN 8
 struct RxItem {
     uint8_t len;
+    uint32_t at;          // Chrono FPV (pont v10) : heure de réception, avant l'attente dans la file
     uint8_t data[250];
 };
 static RxItem            rxQueue[RX_QUEUE_LEN];
@@ -223,6 +224,7 @@ static void queueRx(const uint8_t *data, int len)
     uint8_t next = (rxTail + 1) % RX_QUEUE_LEN;
     if (next == rxHead) { rxDropped = rxDropped + 1; return; }          // host link backed up
     rxQueue[rxTail].len = (uint8_t)len;
+    rxQueue[rxTail].at = now;
     memcpy(rxQueue[rxTail].data, data, len);
     rxTail = next;
 }
@@ -240,10 +242,16 @@ static void onDataRecv(const uint8_t *mac, const uint8_t *data, int len)
 }
 
 // loop(): pass what was heard to the host.
+#ifdef BRIDGE_BLE
+static void radioHeard(const uint8_t *data, uint8_t len, uint32_t at);
+#endif
 static void forwardRx()
 {
     while (rxHead != rxTail)
     {
+#ifdef BRIDGE_BLE
+        radioHeard(rxQueue[rxHead].data, rxQueue[rxHead].len, rxQueue[rxHead].at);   // pont v10 : inter de la radio
+#endif
         UPLINK_WRITE(rxQueue[rxHead].data, rxQueue[rxHead].len);
         rxHead = (rxHead + 1) % RX_QUEUE_LEN;
     }
@@ -643,7 +651,9 @@ static void handlePacketFromS3(mspPacket_t *pkt)
 #include "blethin.h"
 #include "otalogic.h"
 #include "c5ota.h"
+#include "radiosw.h"
 #include <Update.h>
+#include <esp_ota_ops.h>
 #include "esp_coexist.h"
 #include "esp_bt.h"
 
@@ -848,12 +858,18 @@ static void otaLoop()
     if (otaAbort) { otaAbort = false; if (ota.active() || otaFlashOpen) otaStop("liaison coupée"); return; }
     if (ota.state == otalogic::RECEIVING) {
         if (millis() - otaLastData > 15000) { otaStop("délai dépassé"); return; }
+        // Pont v13 : un bloc par tour, écrit sans garder le tampon : le téléphone peut continuer d'envoyer pendant l'effacement.
+        // Avant, une écriture de plus de 0,5 s faisait échouer la mise à jour (« tampon occupé »).
         size_t n = 0;
-        if (xSemaphoreTake(otaMx, pdMS_TO_TICKS(100)) == pdTRUE) {
-            n = ota.pump([](const uint8_t *d, size_t len) -> size_t { return Update.write((uint8_t *)d, len); });
-            xSemaphoreGive(otaMx);
+        if (xSemaphoreTake(otaMx, pdMS_TO_TICKS(100)) == pdTRUE) { n = ota.take(); xSemaphoreGive(otaMx); }
+        if (n) {
+            bool ok = Update.write(ota.tmp, n) == n;
+            if (xSemaphoreTake(otaMx, pdMS_TO_TICKS(1000)) == pdTRUE) {
+                if (ok) ota.commit(n); else ota.fail("écriture flash");
+                xSemaphoreGive(otaMx);
+            } else ota.fail("tampon occupé");
+            if (ota.state != otalogic::FAILED) { otaLastData = millis(); bleRaw("OTA ack %lu\n", (unsigned long)ota.written); }
         }
-        if (n) { otaLastData = millis(); bleRaw("OTA ack %lu\n", (unsigned long)ota.written); }
     }
     if (!otaFinalized && ota.state == otalogic::DONE) {
         otaFinalized = true;
@@ -867,18 +883,79 @@ static void otaLoop()
 
 static void bleFrame(uint8_t type, const uint8_t *payload, uint16_t len)
 {
-    static uint8_t f[7 + 200];
-    if (len > 200) return;
+    static uint8_t f[7 + 256];
+    if (len > 256) return;
     size_t n = blethin::encode(type, payload, len, f);
     bleQueue(f, n);
 }
 static void bleSay(const char *fmt, ...)
 {
-    char b[160];
+    char b[256];   // pont v13 : la ligne « bridge ble » dépassait 160 caractères et perdait sa fin
     va_list ap; va_start(ap, fmt);
     int n = vsnprintf(b, sizeof b, fmt, ap);
     va_end(ap);
     if (n > 0) bleFrame('T', (const uint8_t *)b, (uint16_t)min(n, (int)sizeof b - 1));
+}
+
+// ── Pont v10 : commande du chrono par un inter de la radio ELRS ──
+// « !radio on <uid> » : l'appli demande au pont d'écouter le backpack de la radio qui a cet UID (bind phrase du
+// pilote). Le Wi-Fi (ESP-NOW, canal 1) reste alors allumé même sans OSD, et chaque bascule de l'inter « DVR Rec »
+// part vers le téléphone : « radio sw <0|1> n <numéro> t <ms> ». Le pont ne commande rien lui-même.
+// La demande est renouvelée par l'appli ; sans nouvelle pendant RADIO_HOLD_MS (appli fermée), l'écoute s'arrête et le
+// Wi-Fi s'éteint comme avant. « !radio off » l'arrête tout de suite, « !radio » donne l'état.
+// « !coex 0|1 » : priorité de la radio partagée, 0 = Bluetooth (défaut, comme avant), 1 = équilibrée (essais).
+#define RADIO_HOLD_MS 300000
+static bool radioOn = false;
+static uint32_t radioAt = 0;
+static int radioCoex = 0;
+static radiosw::Switch radioSw;
+static void radioHeard(const uint8_t *data, uint8_t len, uint32_t at)
+{
+    if (!radioOn || !radioSw.feed(radiosw::parse(data, len), at)) return;
+    bleSay("radio sw %d n %lu t %lu\n", radioSw.last, (unsigned long)radioSw.count, (unsigned long)at);
+}
+static void radioStop()
+{
+    if (!radioOn) return;
+    radioOn = false;
+    listenSet = false;
+    if (wifiOn) updateSniff();
+    wifiLastMsp = millis();          // le Wi-Fi s'éteint après WIFI_IDLE_OFF_MS s'il n'y a pas d'OSD
+}
+static void radioStart(const uint8_t uid[6])
+{
+    bool same = radioOn && memcmp(uid, listenUid, 6) == 0;
+    radioAt = millis();
+    if (same && wifiOn && sniffing) return;
+    if (!same) radioSw.reset();
+    flushBurst();                    // un OSD en cours part d'abord avec son propre UID
+    memcpy(listenUid, uid, 6);
+    listenSet = true;
+    radioOn = true;
+    // Même adresse que les lunettes du pilote : la XIAO reçoit alors l'ESP-NOW de la radio directement (réception
+    // annoncée stable par Espressif avec le Bluetooth connecté, contrairement à l'écoute passive, gardée en secours).
+    memcpy(sendAddress, uid, 6);
+    if (!wifiOn) wifiUp();
+    else if (!macApplied || memcmp(sendAddress, appliedMac, 6) != 0)
+    {
+        esp_wifi_set_mac(WIFI_IF_STA, sendAddress);
+        reinitEspNow();
+        memcpy(appliedMac, sendAddress, 6);
+        macApplied = true;
+    }
+    updateSniff();
+}
+static void radioCommand(const char *line)
+{
+    const char *v = line + 6; while (*v == ' ') v++;
+    if (!strncmp(v, "on", 2)) {
+        v += 2; while (*v == ' ') v++;
+        uint8_t uid[6];
+        if (!radiosw::parseUid(v, uid)) { bleSay("radio err uid\n"); return; }
+        radioStart(uid);
+    } else if (!strncmp(v, "off", 3)) radioStop();
+    bleSay("radio %s n %lu miss %lu last %d coex %d\n", radioOn ? "on" : "off", (unsigned long)radioSw.count,
+           (unsigned long)radioSw.missed, radioSw.last, radioCoex);
 }
 
 // ── C5 host frames -> phone (lib/blethin) ──
@@ -906,24 +983,52 @@ static void bleLineDone()
     portEXIT_CRITICAL(&bleMux);
     bleLineLen = 0;
 }
-class RxCb : public BLECharacteristicCallbacks {
-    void onWrite(BLECharacteristic *c) override
-    {
-        String v = c->getValue();
-        if (ota.active()) {           // pont v9 : pendant l'OTA, tout ce qui arrive est du firmware
-            if (otaMx && xSemaphoreTake(otaMx, pdMS_TO_TICKS(500)) == pdTRUE) {
-                ota.feed((const uint8_t *)v.c_str(), v.length());
-                otaLastData = millis();
-                xSemaphoreGive(otaMx);
-            } else ota.fail("tampon occupé");
-            return;
-        }
-        for (size_t i = 0; i < v.length(); i++) {
-            char ch = v[i];
-            if (ch == '\n' || ch == '\r') bleLineDone();
-            else if (bleLineLen < sizeof bleLine - 1) bleLine[bleLineLen++] = ch;
-        }
+static void rxBytes(const uint8_t *d, size_t n)
+{
+    if (ota.active()) {           // pont v9 : pendant l'OTA, tout ce qui arrive est du firmware
+        if (otaMx && xSemaphoreTake(otaMx, pdMS_TO_TICKS(500)) == pdTRUE) {
+            ota.feed(d, n);
+            otaLastData = millis();
+            xSemaphoreGive(otaMx);
+        } else ota.fail("tampon occupé");
+        return;
     }
+    for (size_t i = 0; i < n; i++) {
+        char ch = (char)d[i];
+        if (ch == '\n' || ch == '\r') bleLineDone();
+        else if (bleLineLen < sizeof bleLine - 1) bleLine[bleLineLen++] = ch;
+    }
+}
+// Pont v13 : lecture directe de ce que le téléphone écrit. La bibliothèque BLE d'Arduino (3.3.x, NimBLE) appelle onWrite dans
+// une tâche créée pour chaque écriture, un intervalle radio + 5 ms plus tard, et onWrite lit alors la DERNIÈRE valeur reçue :
+// si l'écriture suivante est arrivée entre-temps, un morceau est perdu et le suivant est lu deux fois. La taille est bonne, le
+// contenu faux : « empreinte différente » pendant une mise à jour, et de temps en temps une commande perdue. On remplace donc,
+// pour cette caractéristique, la fonction que NimBLE appelle à chaque écriture : les octets sont pris sur-le-champ, dans l'ordre.
+#if defined(CONFIG_NIMBLE_ENABLED)
+template <typename Tag, typename Tag::type Member> struct PrivateMember { friend typename Tag::type memberOf(Tag) { return Member; } };
+struct SvcDefTag { typedef ble_gatt_svc_def *BLEService::*type; friend type memberOf(SvcDefTag); };
+template struct PrivateMember<SvcDefTag, &BLEService::m_pSvcDef>;   // définition du service donnée à NimBLE (membre privé)
+static ble_gatt_access_fn *rxOriginal = nullptr;
+static int rxAccess(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
+{
+    if (ctxt->op != BLE_GATT_ACCESS_OP_WRITE_CHR) return rxOriginal(conn, attr, ctxt, arg);
+    for (const struct os_mbuf *m = ctxt->om; m; m = SLIST_NEXT(m, om_next)) rxBytes(m->om_data, m->om_len);
+    return 0;
+}
+static bool rxDirect(BLEService *svc, BLECharacteristic *rx)
+{
+    ble_gatt_svc_def *def = svc->*memberOf(SvcDefTag());
+    if (!def || !def[0].characteristics) return false;
+    for (ble_gatt_chr_def *c = const_cast<ble_gatt_chr_def *>(def[0].characteristics); c->uuid; c++)
+        if (c->arg == rx) { rxOriginal = c->access_cb; c->access_cb = rxAccess; return true; }   // relue par NimBLE à chaque écriture
+    return false;
+}
+#else
+static bool rxDirect(BLEService *, BLECharacteristic *) { return false; }
+#endif
+static bool rxIsDirect = false;
+class RxCb : public BLECharacteristicCallbacks {   // secours seulement, si la lecture directe n'a pas pu être posée
+    void onWrite(BLECharacteristic *c) override { String v = c->getValue(); rxBytes((const uint8_t *)v.c_str(), v.length()); }
 };
 class TxCb : public BLECharacteristicCallbacks {
     void onStatus(BLECharacteristic *, Status s, uint32_t) override
@@ -977,6 +1082,7 @@ static void bleSetup()
     BLECharacteristic *rx = svc->createCharacteristic(NUS_RX, BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
     rx->setCallbacks(new RxCb());
     svc->start();
+    rxIsDirect = rxDirect(svc, rx);
     BLEAdvertising *adv = BLEDevice::getAdvertising();
     adv->addServiceUUID(NUS_SERVICE);
     adv->setScanResponse(true);
@@ -990,6 +1096,7 @@ static void bleLoop()
 {
     bleTxpLoop();
     otaLoop();
+    if (radioOn && (millis() - radioAt > RADIO_HOLD_MS || ota.active() || c5Mode)) radioStop();   // l'appli le redemande
     // Lines from the phone: '!' for the bridge, the rest to the C5 console.
     while (bleLHead != bleLTail) {
         char line[200];
@@ -999,6 +1106,13 @@ static void bleLoop()
         portEXIT_CRITICAL(&bleMux);
         if (!strncmp(line, "!ota", 4)) { otaCommand(line); continue; }
         if (c5Mode) continue;   // mise à jour de la C5 en cours : rien d'autre ne part vers elle
+        if (!strncmp(line, "!radio", 6)) { radioCommand(line); continue; }   // pont v10
+        if (!strncmp(line, "!coex", 5)) {
+            radioCoex = atoi(line + 5) == 1 ? 1 : 0;
+            esp_coex_preference_set(radioCoex ? ESP_COEX_PREFER_BALANCE : ESP_COEX_PREFER_BT);
+            bleSay("coex %d\n", radioCoex);
+            continue;
+        }
         if (line[0] == '!') {
             if (!strncmp(line, "!merge", 6)) thin.mergeSame = atoi(line + 6) != 0;   // essais : « !merge 0 » envoie les 8 entrées
             if (!strncmp(line, "!txp", 4)) {
@@ -1019,12 +1133,13 @@ static void bleLoop()
             uint32_t lps = 0, nowMs = millis();
             if (lpsAt && nowMs > lpsAt) lps = (uint32_t)((uint64_t)(loopCount - lpsCount) * 1000 / (nowMs - lpsAt));
             lpsAt = nowMs; lpsCount = loopCount;
-            bleSay("bridge ble 9 rate %s mtu %u in %lu out %lu drops %lu budget %lu wifi %d itvl %u nerr %lu sent %lu lps %lu crc %lu merge %d/%d txp %d%s rssi %d ota 1 c5ota 1\n",
+            bleSay("bridge ble 13 rate %s mtu %u in %lu out %lu drops %lu budget %lu wifi %d itvl %u nerr %lu sent %lu lps %lu crc %lu merge %d/%d txp %d%s rssi %d ota 1 c5ota 1 part %s rx %d\n",
                    bleWantAll ? "all" : bleRateHz ? String(bleRateHz).c_str() : "auto", bleMtu,
                    (unsigned long)thin.recordsIn, (unsigned long)thin.recordsOut, (unsigned long)thin.drops,
                    (unsigned long)bleBudget, wifiOn ? 1 : 0, itvl, (unsigned long)bleNotifyErrors,
                    (unsigned long)bleSentBytes, (unsigned long)lps, (unsigned long)thin.crcErrors,
-                   thin.mergeSame ? (int)thin.outCount : (int)thin.count, (int)thin.count, bleTxpDbm, bleTxpAuto ? " auto" : "", (int)bleRssiLast);
+                   thin.mergeSame ? (int)thin.outCount : (int)thin.count, (int)thin.count, bleTxpDbm, bleTxpAuto ? " auto" : "", (int)bleRssiLast,
+                   esp_ota_get_running_partition() ? esp_ota_get_running_partition()->label : "?", rxIsDirect ? 1 : 0);   // pont v13 : zone démarrée (app0 après USB), lecture directe
             continue;
         }
         BRIDGE_SERIAL.write('~');
@@ -1146,7 +1261,7 @@ void loop()
 #endif
 
 #ifdef BRIDGE_BLE
-    if (wifiOn && !burstLen && !linkWatch && millis() - wifiLastMsp > WIFI_IDLE_OFF_MS) wifiDown();
+    if (wifiOn && !burstLen && !linkWatch && !radioOn && millis() - wifiLastMsp > WIFI_IDLE_OFF_MS) wifiDown();
 #endif
     // A host that never sends the closing SET_SEND_UID: the burst ends when
     // the UART goes quiet.

@@ -4,7 +4,7 @@ L'appli contient deux firmwares modifiés, utiles seulement pour le Bluetooth du
 
 | Fichier ou dossier | Contenu | Licence |
 |---|---|---|
-| `pont-xiao-s3/` | Pont OSD + Bluetooth v9 pour la Seeed Studio XIAO ESP32-S3 (`xiao-s3-pont-ble-complet.bin`), dérivé d'[elrs-netpack](https://github.com/yanazoo/elrs-netpack) de yanazoo. Compilation : voir `LISEZMOI.txt`. | GPL-3.0 |
+| `pont-xiao-s3/` | Pont OSD + Bluetooth v13 pour la Seeed Studio XIAO ESP32-S3 (`xiao-s3-pont-ble-complet.bin`), dérivé d'[elrs-netpack](https://github.com/yanazoo/elrs-netpack) de yanazoo. Compilation : voir `LISEZMOI.txt`. | GPL-3.0 |
 | `pont-xiao-s3-source.zip` | Le même contenu en un seul fichier. | GPL-3.0 |
 | `c5mk-1.3.1-bp4.patch` | Modification du firmware du récepteur (« link UART host »), à appliquer sur le tag `v1.3.1` de [FPVGateC5MK](https://github.com/LouisHitchcock/FPVGateC5MK) © Louis Hitchcock. | CC BY-NC-SA 4.0 |
 

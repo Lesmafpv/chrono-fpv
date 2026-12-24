@@ -54,6 +54,33 @@ int main() {
     // la session redémarre proprement après un échec
     { auto d = data(3000); Session s; s.begin(3000, std::string(64, '0').c_str(), 3300000); Flash f; s.feed(d.data(), 3000); s.pump(std::ref(f)); assert(s.state == FAILED);
       assert(!s.begin(3000, shaOf(d).c_str(), 3300000)); Flash g; s.feed(d.data(), 3000); s.pump(std::ref(g)); assert(s.state == DONE); tests++; }
+    // pont v12 : écriture en deux temps, des données arrivent pendant l'écriture ; même résultat
+    for (size_t size : {1024u, 4096u, 4097u, 100000u, 1158832u}) {
+        auto d = data(size, 5); Session s; assert(!s.begin((uint32_t)size, shaOf(d).c_str(), 3300000));
+        Flash f; size_t pos = 0, step = 11;
+        auto more = [&]() { while (pos < size && s.len + 244 <= 12288) { size_t n = std::min(size - pos, step); step = step % 244 + 53; if (step > 244) step = 244; assert(s.feed(d.data() + pos, n)); pos += n; if (step % 5 == 0) break; } };
+        for (int guard = 0; s.state == RECEIVING && guard < 200000; guard++) { more(); size_t n = s.take(); if (!n) continue; std::vector<uint8_t> block(s.tmp, s.tmp + n); more(); assert(std::equal(block.begin(), block.end(), s.tmp)); f(s.tmp, n); s.commit(n); }
+        assert(s.state == DONE && f.mem == d && s.written == size); tests++;
+    }
+    { auto d = data(9000); Session s; s.begin(9000, shaOf(data(9000, 3)).c_str(), 3300000); s.feed(d.data(), 9000); while (size_t n = s.take()) s.commit(n); assert(s.state == FAILED && std::string(s.error) == "empreinte différente"); assert(s.take() == 0); tests++; }
+    // Reproduction du défaut des ponts v9 à v12 : chaque écriture est lue `late` ms plus tard, et c'est la DERNIÈRE valeur reçue qui
+    // est lue. Un seul paquet arrivé trop tôt suffit : bonne taille, contenu faux. Lecture directe (v13) ou pause : tout est juste.
+    {
+        const size_t N = 1158832; auto d = data(N, 9); std::string want = shaOf(d);
+        auto send = [&](bool direct, int late, int gap, int early) {
+            Session s; assert(!s.begin((uint32_t)N, want.c_str(), 3300000)); Flash f; size_t cnt = (N + 243) / 244; std::vector<long> at(cnt); long t = 0;
+            for (size_t i = 0; i < cnt; i++) { at[i] = t; t += (early && i == 2000) ? early : gap; }
+            for (size_t i = 0; i < cnt && s.state == RECEIVING; i++) {
+                size_t j = i; if (!direct) while (j + 1 < cnt && at[j + 1] <= at[i] + late) j++;
+                size_t o = j * 244; s.feed(d.data() + o, std::min<size_t>(244, N - o)); s.pump(std::ref(f));
+            }
+            return s.state == DONE ? std::string("ok") : std::string(s.error ? s.error : "?");
+        };
+        assert(send(false, 20, 30, 0) == "ok");                         // téléphone lent : ça passe (cas de la C5)
+        assert(send(false, 20, 30, 15) == "empreinte différente");      // un seul paquet 15 ms après le précédent : le message observé
+        assert(send(true, 20, 1, 0) == "ok");                           // v13 : lecture directe, envoi rapide
+        assert(send(false, 20, 45, 0) == "ok"); tests++;                // appli avec un ancien pont : 15 ms de réponse + 30 ms de pause
+    }
     printf("test_otalogic : %d OK\n", tests);
     return 0;
 }

@@ -181,6 +181,26 @@
   }
   function otaBusy() { return ota.state === "begin" || ota.state === "send"; }
   function otaShown() { var oi = otaInfo(); return !!(oi && (oi.available || (oi.c5 && oi.c5.available))); }
+  // Après la mise à jour du pont : la version annoncée par le boîtier une fois redémarré (la seule vraie preuve).
+  var chk = null, chkT = null, CHK_MS = 45000;
+  var FAST_BRIDGE = 13;   // premier pont qui supporte l'envoi rapide (même valeur que OtaLogic.FAST_BRIDGE)
+  function bridgeNow() { try { return window.C5X && C5X.bridgeInfo ? C5X.bridgeInfo() : null; } catch (e) { return null; } }
+  function chkStart(want) {
+    chk = want ? { want: want, at: Date.now(), state: "wait", v: 0 } : null; clearInterval(chkT); if (!chk) return;
+    chkT = setInterval(function () {
+      var i = bridgeNow();
+      if (i && i.at > chk.at + 4000) { chk.v = i.v; chk.part = i.part || ""; chk.state = i.v >= chk.want ? "ok" : "old"; }   // il redémarre 2,5 s après la fin
+      else if (Date.now() - chk.at > CHK_MS) chk.state = "mute";
+      else return;
+      clearInterval(chkT); refreshOta();
+    }, 500);
+  }
+  function chkHtml() {
+    if (chk.state === "ok") return '<div class="msg ok" style="margin-top:10px">' + L("Mise à jour réussie : le boîtier a redémarré avec le pont v" + chk.v + ".", "Update successful: the box restarted with bridge v" + chk.v + ".") + "</div>";
+    if (chk.state === "old") return '<div class="msg bad" style="margin-top:10px">' + L("Le boîtier a redémarré avec l'ancien pont (v" + chk.v + ") au lieu de la v" + chk.want + ". Recommence une fois ; si cela se reproduit, installe-le par USB.", "The box restarted with the old bridge (v" + chk.v + ") instead of v" + chk.want + ". Try once more; if it happens again, install it over USB.") + "</div>";
+    if (chk.state === "mute") return '<div class="msg warn" style="margin-top:10px">' + L("Firmware envoyé et vérifié, mais le boîtier ne s'est pas encore reconnecté : sa version n'a pas pu être contrôlée. Reconnecte-le, elle s'affichera ici.", "Firmware sent and verified, but the box hasn't reconnected yet: its version couldn't be checked. Reconnect it and it will show here.") + "</div>";
+    return '<div class="msg ok" style="margin-top:10px">' + L("Firmware envoyé. Le boîtier redémarre et se reconnecte tout seul : je vérifie sa version…", "Firmware sent. The box restarts and reconnects by itself: checking its version…") + "</div>";
+  }
   function otaBtn(id, label, confirmLabel, on, enabled) {
     return '<button class="primary big" id="' + id + '" style="width:100%;margin-top:8px"' + (enabled ? "" : " disabled") + ">" + (on && enabled ? confirmLabel : label) + "</button>";
   }
@@ -188,8 +208,11 @@
     var oi = otaInfo(); if (!oi || !(oi.available || (oi.c5 && oi.c5.available))) return "";
     var pct = Math.round(ota.p * 100), isC5 = ota.target === "c5", h = "<h2>" + L("Mise à jour en Bluetooth", "Update over Bluetooth") + "</h2>";
     h += '<p class="muted" style="margin:0 0 8px">' + L(
-      "Met à jour un firmware sans câble USB, par le boîtier XIAO. Si l'envoi échoue ou si la liaison coupe, la carte garde son firmware actuel. Le pont XIAO doit être en v9 (à installer une fois par USB, plus haut) ; la C5 doit avoir le firmware 1.3.1 ou plus récent.",
-      "Updates a firmware without a USB cable, through the XIAO box. If the transfer fails or the link drops, the board keeps its current firmware. The XIAO bridge must be v9 (install it once over USB, above); the C5 must run firmware 1.3.1 or newer.") + "</p>";
+      "Met à jour un firmware sans câble USB, par le boîtier XIAO. Si l'envoi échoue ou si la liaison coupe, la carte garde son firmware actuel. Le pont XIAO doit être en v9 ou plus récent (à installer une fois par USB, plus haut) ; la C5 doit avoir le firmware 1.3.1 ou plus récent.",
+      "Updates a firmware without a USB cable, through the XIAO box. If the transfer fails or the link drops, the board keeps its current firmware. The XIAO bridge must be v9 or newer (install it once over USB, above); the C5 must run firmware 1.3.1 or newer.") + "</p>";
+    var br = bridgeNow();
+    if (oi.available && oi.bridge) h += '<div class="kv" style="margin:0 0 8px"><span>' + L("Pont XIAO installé", "Installed XIAO bridge") + "</span><b>" + (br && br.v ? "v" + br.v : "–") + "</b><span>" + L("Dans l'appli", "In the app") + "</span><b>v" + oi.bridge + "</b></div>";
+    if (br && br.v && br.v < FAST_BRIDGE) h += '<p class="c5x-betanote" id="c5fOtaOld" style="margin:0 0 8px">' + L("Le pont v" + br.v + " ne supporte que l'envoi lent : compte 5 à 6 minutes, l'appli ouverte et le téléphone tout près. Par USB c'est plus rapide. À partir du pont v" + FAST_BRIDGE + ", les mises à jour par Bluetooth sont rapides.", "Bridge v" + br.v + " only supports the slow transfer: allow 5 to 6 minutes, with the app open and the phone very close. USB is faster. From bridge v" + FAST_BRIDGE + " on, Bluetooth updates are fast.") + "</p>";
     if (otaBusy()) {
       h += '<p style="margin:0 0 6px;font-weight:600">' + (isC5 ? L("C5 : envoi du firmware", "C5: sending the firmware") : L("Pont XIAO : envoi du firmware", "XIAO bridge: sending the firmware")) + "</p>" +
         '<div class="bar"><i id="c5fOtaBar" style="width:' + pct + '%"></i></div><p class="row" style="margin-top:6px"><span id="c5fOtaPct" style="flex:1">' +
@@ -200,10 +223,11 @@
       if (!oi.connected) h += '<p class="muted">' + L("Connecte d'abord le boîtier en Bluetooth (écran Chrono).", "Connect the box over Bluetooth first (Timer screen).") + "</p>";
       else if (ota.armed === "xiao") h += '<p style="color:var(--soft);margin:0 0 4px">' + L("Envoyer le firmware du pont XIAO (" + oi.sizeKb + " Ko) au boîtier ?", "Send the XIAO bridge firmware (" + oi.sizeKb + " KB) to the box?") + "</p>";
       else if (ota.armed === "c5" && oi.c5) h += '<p style="color:var(--soft);margin:0 0 4px">' + L("Envoyer le firmware C5 " + oi.c5.version + " (" + oi.c5.sizeKb + " Ko) à la C5 par la XIAO ? Garde l'alimentation branchée pendant tout l'envoi.", "Send the C5 firmware " + oi.c5.version + " (" + oi.c5.sizeKb + " KB) to the C5 through the XIAO? Keep power connected during the whole transfer.") + "</p>";
-      if (oi.available) h += otaBtn("c5fOtaGo", L("Mettre à jour le pont XIAO", "Update the XIAO bridge"), L("Confirmer et envoyer", "Confirm and send"), ota.armed === "xiao", oi.connected);
+      if (oi.available) h += otaBtn("c5fOtaGo", L("Mettre à jour le pont XIAO", "Update the XIAO bridge") + (oi.bridge ? " (v" + oi.bridge + ")" : ""), L("Confirmer et envoyer", "Confirm and send"), ota.armed === "xiao", oi.connected);
       if (oi.c5 && oi.c5.available) h += otaBtn("c5fOtaGoC5", L("Mettre à jour la C5 (" + oi.c5.version + ")", "Update the C5 (" + oi.c5.version + ")"), L("Confirmer et envoyer à la C5", "Confirm and send to the C5"), ota.armed === "c5", oi.connected);
     }
-    if (ota.state === "done") h += '<div class="msg ok" style="margin-top:10px">' + (isC5
+    if (ota.state === "done" && !isC5 && chk) h += chkHtml();
+    else if (ota.state === "done") h += '<div class="msg ok" style="margin-top:10px">' + (isC5
       ? L("Firmware envoyé, vérifié et validé par la C5, qui a redémarré dessus. La liaison se rouvre toute seule dans quelques secondes.", "Firmware sent, verified and confirmed by the C5, which restarted on it. The link reopens by itself in a few seconds.")
       : L("Firmware envoyé et vérifié. Le boîtier redémarre et se reconnecte tout seul dans quelques secondes.", "Firmware sent and verified. The box restarts and reconnects by itself in a few seconds.")) + "</div>";
     if (ota.state === "error") h += '<div class="msg bad" style="margin-top:10px">' + esc(ota.msg) + "</div>";
@@ -213,9 +237,11 @@
     var b = $(id); if (!b) return;
     b.onclick = function () {
       if (ota.armed !== target) { ota.armed = target; ota.state = ""; refreshOta(); return; }
-      ota.armed = ""; ota.target = target; ota.state = "begin"; ota.p = 0; ota.msg = "";
+      chkStart(0); ota.armed = ""; ota.target = target; ota.state = "begin"; ota.p = 0; ota.msg = "";
       try { N.keepScreenOn(true); } catch (e) {}
-      refreshOta(); N.bleOtaStart(target);
+      refreshOta();
+      var b = bridgeNow(), v = b && b.v ? b.v : 0; ota.slow = v < FAST_BRIDGE;
+      if (N.bleOtaStartFor) N.bleOtaStartFor(target, v); else N.bleOtaStart(target);
     };
   }
   function otaBind() {
@@ -228,6 +254,7 @@
     var e; try { e = JSON.parse(json); } catch (x) { return; }
     ota.state = e.state; ota.p = e.p || 0; ota.msg = e.msg || "";
     if (e.state === "done" || e.state === "error") { ota.armed = ""; try { N.keepScreenOn(false); } catch (x) {} }
+    if (e.state === "done" && ota.target !== "c5") { var oi = otaInfo(); chkStart(oi && oi.bridge); }
     if (e.state === "send" && $("c5fOtaBar")) {   // progression : sans tout redessiner
       $("c5fOtaBar").style.width = Math.round(ota.p * 100) + "%"; $("c5fOtaPct").textContent = Math.round(ota.p * 100) + " %"; return;
     }

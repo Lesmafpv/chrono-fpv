@@ -577,6 +577,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun bleRetryNow() { ble.retryNow() }
         @JavascriptInterface fun bleOtaInfo(): String = ble.otaInfo()
         @JavascriptInterface fun bleOtaStart(target: String) { if (useBle) ble.otaStart(if (target == "c5") "c5" else "xiao") }
+        @JavascriptInterface fun bleOtaStartFor(target: String, bridge: Int) { if (useBle) ble.otaStart(if (target == "c5") "c5" else "xiao", bridge) }
         @JavascriptInterface fun bleOtaCancel() { ble.otaCancel() }
 
         @JavascriptInterface fun speak(text: String, rate: Float, pitch: Float, lang: String) {

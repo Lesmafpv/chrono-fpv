@@ -5,6 +5,23 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ---
 
+## Chrono FPV – Version 1.0.1 (en préparation)
+
+Correctif pour le boîtier 2 cartes en Bluetooth. En câble USB, rien ne change.
+
+**Corrections**
+- Mise à jour par Bluetooth : elle pouvait échouer avec le message « empreinte différente ». C'est corrigé avec le nouveau pont XIAO v13.
+- Bluetooth : une commande envoyée au boîtier pouvait parfois se perdre.
+
+**Amélioré**
+- Mises à jour par Bluetooth de la C5 et du pont XIAO bien plus rapides.
+- La version du pont installée est affichée, et vérifiée à la fin de la mise à jour.
+
+**À faire si tu as le boîtier 2 cartes**
+- Installe une fois le pont XIAO v13 par USB, boîtier éteint : *Réglages › Matériel et firmware › Mettre à jour un firmware*. Les mises à jour suivantes pourront se faire en Bluetooth.
+
+---
+
 ## Chrono FPV – Version 1.0 (22/12/2026)
 
 Première version officielle. Changements depuis la 1.0 bêta 4. Le détail technique de chaque étape de la 1.0 RC1 est dans `CHANGELOG.md`.

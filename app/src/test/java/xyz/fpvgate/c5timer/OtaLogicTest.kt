@@ -33,10 +33,10 @@ class OtaLogicTest {
         assertTrue(s.next().isEmpty())                                    // pas de « OTA ready » : aucun octet de firmware
         s.onReady()
         val a = s.next()
-        assertTrue(a.sumOf { it.size } in OtaLogic.WINDOW..(OtaLogic.WINDOW + 244))
+        assertEquals(OtaLogic.WINDOW, a.sumOf { it.data.size })           // exactement un bloc du pont
         assertTrue(s.next().isEmpty())                                    // fenêtre pleine : on attend un accusé
         s.onAck(4096)
-        assertTrue(s.next().sumOf { it.size } >= 4096 - 244)
+        assertEquals(4096, s.next().sumOf { it.data.size })
     }
 
     @Test fun toutLeFichierPartExactementUneFois() {
@@ -46,13 +46,30 @@ class OtaLogicTest {
         val got = java.io.ByteArrayOutputStream()
         var guard = 0
         while (got.size() < d.size && guard++ < 10000) {
-            val c = s.next(); c.forEach { got.write(it) }
+            val c = s.next(); c.forEach { got.write(it.data) }
             s.onAck((got.size() / 4096 * 4096).toLong())                  // le pont accuse par blocs de 4 Ko
             if (c.isEmpty() && got.size() < d.size) s.onAck(got.size().toLong())
         }
         assertArrayEquals(d, got.toByteArray())
         s.onDone()
         assertEquals(1.0, s.progress(), 0.0)
+    }
+
+    @Test fun envoiRapideConfirmeLaFinDeChaqueBloc() {
+        for (chunk in listOf(20, 97, 244)) for (n in listOf(200_001, 200_704, 204_800)) {
+            val d = img(n); val s = OtaLogic.Session(d, chunk, fast = true); s.onReady()
+            val got = java.io.ByteArrayOutputStream()
+            while (got.size() < n) {
+                val c = s.next(); assertTrue(c.isNotEmpty())
+                c.forEachIndexed { i, x -> assertTrue(x.data.size <= chunk); assertEquals(i < c.size - 1, x.fast); got.write(x.data) }   // seul le dernier est confirmé
+                assertTrue(s.next().isEmpty())                            // rien de plus tant que le pont n'a pas écrit ce bloc
+                assertTrue(got.size() % 4096 == 0 || got.size() == n)
+                s.onAck(got.size().toLong())
+            }
+            assertArrayEquals(d, got.toByteArray())
+        }
+        val lent = OtaLogic.Session(img(200_000), 244); lent.onReady()
+        assertTrue(lent.next().none { it.fast })                          // mode confirmé : comme avant
     }
 
     @Test fun miseAJourDeLaC5() {

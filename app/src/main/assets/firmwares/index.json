@@ -27,7 +27,7 @@
  },
  {
   "file": "xiao-s3-pont-ble-complet.bin",
-  "version": "pont OSD + Bluetooth v9",
+  "version": "pont OSD + Bluetooth v13",
   "fr": "Pont XIAO S3 (OSD + Bluetooth)",
   "en": "XIAO S3 bridge (OSD + Bluetooth)",
   "dfr": "Pont ESP-NOW vers le backpack des lunettes HDZero et liaison Bluetooth avec le téléphone (boîtier sans câble). Seeed XIAO ESP32-S3. Cette version permet ensuite la mise à jour du pont par Bluetooth (à installer une fois par USB).",

@@ -1,0 +1,275 @@
+diff --git a/elrs-espnow-bridge/lib/radiosw/radiosw.h b/elrs-espnow-bridge/lib/radiosw/radiosw.h
+new file mode 100644
+index 0000000..681da72
+--- /dev/null
++++ b/elrs-espnow-bridge/lib/radiosw/radiosw.h
+@@ -0,0 +1,70 @@
++// Chrono FPV pont v10 : commande du chrono par un inter de la radio ELRS (logique pure, sans Arduino, testée sur
++// PC, voir test/test_radiosw.cpp).
++//
++// Le backpack de la radio envoie en ESP-NOW, une fois à chaque bascule, l'état de l'inter choisi dans le menu ELRS
++// « Backpack › DVR Rec » : trame MSP v2 MSP_ELRS_BACKPACK_SET_RECORDING_STATE, charge = [état, délai bas, délai haut].
++// Le pont l'entend, écarte les copies (la même trame peut arriver par ESP-NOW et par l'écoute passive) et la passe au
++// téléphone. C'est l'appli qui décide quoi en faire : le pont n'agit jamais sur le chrono.
++#pragma once
++#include <stdint.h>
++#include <stddef.h>
++
++namespace radiosw {
++
++constexpr uint16_t FN_RECORDING = 0x0305;   // MSP_ELRS_BACKPACK_SET_RECORDING_STATE
++constexpr uint32_t COPY_MS = 300;           // même état entendu à nouveau dans ce délai : une copie
++
++inline uint8_t crc8(uint8_t crc, uint8_t a) {
++    crc ^= a;
++    for (int i = 0; i < 8; i++) crc = (crc & 0x80) ? (uint8_t)((crc << 1) ^ 0xD5) : (uint8_t)(crc << 1);
++    return crc;
++}
++
++// Trame MSP v2 complète « $X< drapeaux fonction taille charge crc » -> 0 ou 1 (inter), -1 si ce n'en est pas une.
++inline int parse(const uint8_t *d, size_t n) {
++    if (!d || n < 10 || d[0] != '$' || d[1] != 'X' || d[2] != '<') return -1;
++    uint16_t fn = (uint16_t)(d[4] | (d[5] << 8)), sz = (uint16_t)(d[6] | (d[7] << 8));
++    if (fn != FN_RECORDING || sz < 1 || (size_t)9 + sz > n) return -1;
++    uint8_t crc = 0;
++    for (size_t i = 3; i < (size_t)8 + sz; i++) crc = crc8(crc, d[i]);
++    if (crc != d[8 + sz]) return -1;
++    return d[8] ? 1 : 0;
++}
++
++inline int hexVal(char c) {
++    if (c >= '0' && c <= '9') return c - '0';
++    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
++    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
++    return -1;
++}
++// 12 chiffres hexadécimaux -> UID ELRS (bit multicast à 0). Refuse une saisie incomplète ou un UID nul.
++inline bool parseUid(const char *s, uint8_t uid[6]) {
++    uint8_t u[6]; bool any = false;
++    for (int i = 0; i < 6; i++) {
++        int a = hexVal(s[2 * i]); if (a < 0) return false;
++        int b = hexVal(s[2 * i + 1]); if (b < 0) return false;
++        u[i] = (uint8_t)(a << 4 | b);
++        any = any || u[i];
++    }
++    if (hexVal(s[12]) >= 0 || !any) return false;
++    u[0] &= (uint8_t)~0x01;
++    for (int i = 0; i < 6; i++) uid[i] = u[i];
++    return true;
++}
++
++struct Switch {
++    int last = -1;
++    uint32_t lastAt = 0, count = 0, missed = 0;
++    void reset() { last = -1; lastAt = 0; count = 0; missed = 0; }
++    // true : bascule à transmettre. La radio n'envoie que les changements : deux fois le même état à plus de COPY_MS
++    // d'écart = une bascule n'a pas été entendue entre les deux (missed), mais celle-ci est bien réelle.
++    bool feed(int state, uint32_t now) {
++        if (state < 0) return false;
++        if (state == last && now - lastAt < COPY_MS) return false;
++        if (state == last) missed++;
++        last = state; lastAt = now; count++;
++        return true;
++    }
++};
++
++}  // namespace radiosw
+diff --git a/elrs-espnow-bridge/src/main.cpp b/elrs-espnow-bridge/src/main.cpp
+index 4793da1..a42a008 100644
+--- a/elrs-espnow-bridge/src/main.cpp
++++ b/elrs-espnow-bridge/src/main.cpp
+@@ -143,6 +143,7 @@ static uint32_t      linkWatchAt = 0;
+ #define RX_QUEUE_LEN 8
+ struct RxItem {
+     uint8_t len;
++    uint32_t at;          // Chrono FPV (pont v10) : heure de réception, avant l'attente dans la file
+     uint8_t data[250];
+ };
+ static RxItem            rxQueue[RX_QUEUE_LEN];
+@@ -223,6 +224,7 @@ static void queueRx(const uint8_t *data, int len)
+     uint8_t next = (rxTail + 1) % RX_QUEUE_LEN;
+     if (next == rxHead) { rxDropped = rxDropped + 1; return; }          // host link backed up
+     rxQueue[rxTail].len = (uint8_t)len;
++    rxQueue[rxTail].at = now;
+     memcpy(rxQueue[rxTail].data, data, len);
+     rxTail = next;
+ }
+@@ -240,10 +242,16 @@ static void onDataRecv(const uint8_t *mac, const uint8_t *data, int len)
+ }
+ 
+ // loop(): pass what was heard to the host.
++#ifdef BRIDGE_BLE
++static void radioHeard(const uint8_t *data, uint8_t len, uint32_t at);
++#endif
+ static void forwardRx()
+ {
+     while (rxHead != rxTail)
+     {
++#ifdef BRIDGE_BLE
++        radioHeard(rxQueue[rxHead].data, rxQueue[rxHead].len, rxQueue[rxHead].at);   // pont v10 : inter de la radio
++#endif
+         UPLINK_WRITE(rxQueue[rxHead].data, rxQueue[rxHead].len);
+         rxHead = (rxHead + 1) % RX_QUEUE_LEN;
+     }
+@@ -643,6 +651,7 @@ static void handlePacketFromS3(mspPacket_t *pkt)
+ #include "blethin.h"
+ #include "otalogic.h"
+ #include "c5ota.h"
++#include "radiosw.h"
+ #include <Update.h>
+ #include "esp_coexist.h"
+ #include "esp_bt.h"
+@@ -881,6 +890,67 @@ static void bleSay(const char *fmt, ...)
+     if (n > 0) bleFrame('T', (const uint8_t *)b, (uint16_t)min(n, (int)sizeof b - 1));
+ }
+ 
++// ── Pont v10 : commande du chrono par un inter de la radio ELRS ──
++// « !radio on <uid> » : l'appli demande au pont d'écouter le backpack de la radio qui a cet UID (bind phrase du
++// pilote). Le Wi-Fi (ESP-NOW, canal 1) reste alors allumé même sans OSD, et chaque bascule de l'inter « DVR Rec »
++// part vers le téléphone : « radio sw <0|1> n <numéro> t <ms> ». Le pont ne commande rien lui-même.
++// La demande est renouvelée par l'appli ; sans nouvelle pendant RADIO_HOLD_MS (appli fermée), l'écoute s'arrête et le
++// Wi-Fi s'éteint comme avant. « !radio off » l'arrête tout de suite, « !radio » donne l'état.
++// « !coex 0|1 » : priorité de la radio partagée, 0 = Bluetooth (défaut, comme avant), 1 = équilibrée (essais).
++#define RADIO_HOLD_MS 300000
++static bool radioOn = false;
++static uint32_t radioAt = 0;
++static int radioCoex = 0;
++static radiosw::Switch radioSw;
++static void radioHeard(const uint8_t *data, uint8_t len, uint32_t at)
++{
++    if (!radioOn || !radioSw.feed(radiosw::parse(data, len), at)) return;
++    bleSay("radio sw %d n %lu t %lu\n", radioSw.last, (unsigned long)radioSw.count, (unsigned long)at);
++}
++static void radioStop()
++{
++    if (!radioOn) return;
++    radioOn = false;
++    listenSet = false;
++    if (wifiOn) updateSniff();
++    wifiLastMsp = millis();          // le Wi-Fi s'éteint après WIFI_IDLE_OFF_MS s'il n'y a pas d'OSD
++}
++static void radioStart(const uint8_t uid[6])
++{
++    bool same = radioOn && memcmp(uid, listenUid, 6) == 0;
++    radioAt = millis();
++    if (same && wifiOn && sniffing) return;
++    if (!same) radioSw.reset();
++    flushBurst();                    // un OSD en cours part d'abord avec son propre UID
++    memcpy(listenUid, uid, 6);
++    listenSet = true;
++    radioOn = true;
++    // Même adresse que les lunettes du pilote : la XIAO reçoit alors l'ESP-NOW de la radio directement (réception
++    // annoncée stable par Espressif avec le Bluetooth connecté, contrairement à l'écoute passive, gardée en secours).
++    memcpy(sendAddress, uid, 6);
++    if (!wifiOn) wifiUp();
++    else if (!macApplied || memcmp(sendAddress, appliedMac, 6) != 0)
++    {
++        esp_wifi_set_mac(WIFI_IF_STA, sendAddress);
++        reinitEspNow();
++        memcpy(appliedMac, sendAddress, 6);
++        macApplied = true;
++    }
++    updateSniff();
++}
++static void radioCommand(const char *line)
++{
++    const char *v = line + 6; while (*v == ' ') v++;
++    if (!strncmp(v, "on", 2)) {
++        v += 2; while (*v == ' ') v++;
++        uint8_t uid[6];
++        if (!radiosw::parseUid(v, uid)) { bleSay("radio err uid\n"); return; }
++        radioStart(uid);
++    } else if (!strncmp(v, "off", 3)) radioStop();
++    bleSay("radio %s n %lu miss %lu last %d coex %d\n", radioOn ? "on" : "off", (unsigned long)radioSw.count,
++           (unsigned long)radioSw.missed, radioSw.last, radioCoex);
++}
++
+ // ── C5 host frames -> phone (lib/blethin) ──
+ // Latence bornée : au-delà d'un quart de file, les enregistrements RSSI ('R') attendent la fenêtre
+ // suivante (qui garde le pic) au lieu de s'empiler avec plusieurs secondes de retard.
+@@ -990,6 +1060,7 @@ static void bleLoop()
+ {
+     bleTxpLoop();
+     otaLoop();
++    if (radioOn && (millis() - radioAt > RADIO_HOLD_MS || ota.active() || c5Mode)) radioStop();   // l'appli le redemande
+     // Lines from the phone: '!' for the bridge, the rest to the C5 console.
+     while (bleLHead != bleLTail) {
+         char line[200];
+@@ -999,6 +1070,13 @@ static void bleLoop()
+         portEXIT_CRITICAL(&bleMux);
+         if (!strncmp(line, "!ota", 4)) { otaCommand(line); continue; }
+         if (c5Mode) continue;   // mise à jour de la C5 en cours : rien d'autre ne part vers elle
++        if (!strncmp(line, "!radio", 6)) { radioCommand(line); continue; }   // pont v10
++        if (!strncmp(line, "!coex", 5)) {
++            radioCoex = atoi(line + 5) == 1 ? 1 : 0;
++            esp_coex_preference_set(radioCoex ? ESP_COEX_PREFER_BALANCE : ESP_COEX_PREFER_BT);
++            bleSay("coex %d\n", radioCoex);
++            continue;
++        }
+         if (line[0] == '!') {
+             if (!strncmp(line, "!merge", 6)) thin.mergeSame = atoi(line + 6) != 0;   // essais : « !merge 0 » envoie les 8 entrées
+             if (!strncmp(line, "!txp", 4)) {
+@@ -1019,7 +1097,7 @@ static void bleLoop()
+             uint32_t lps = 0, nowMs = millis();
+             if (lpsAt && nowMs > lpsAt) lps = (uint32_t)((uint64_t)(loopCount - lpsCount) * 1000 / (nowMs - lpsAt));
+             lpsAt = nowMs; lpsCount = loopCount;
+-            bleSay("bridge ble 9 rate %s mtu %u in %lu out %lu drops %lu budget %lu wifi %d itvl %u nerr %lu sent %lu lps %lu crc %lu merge %d/%d txp %d%s rssi %d ota 1 c5ota 1\n",
++            bleSay("bridge ble 10 rate %s mtu %u in %lu out %lu drops %lu budget %lu wifi %d itvl %u nerr %lu sent %lu lps %lu crc %lu merge %d/%d txp %d%s rssi %d ota 1 c5ota 1\n",
+                    bleWantAll ? "all" : bleRateHz ? String(bleRateHz).c_str() : "auto", bleMtu,
+                    (unsigned long)thin.recordsIn, (unsigned long)thin.recordsOut, (unsigned long)thin.drops,
+                    (unsigned long)bleBudget, wifiOn ? 1 : 0, itvl, (unsigned long)bleNotifyErrors,
+@@ -1146,7 +1224,7 @@ void loop()
+ #endif
+ 
+ #ifdef BRIDGE_BLE
+-    if (wifiOn && !burstLen && !linkWatch && millis() - wifiLastMsp > WIFI_IDLE_OFF_MS) wifiDown();
++    if (wifiOn && !burstLen && !linkWatch && !radioOn && millis() - wifiLastMsp > WIFI_IDLE_OFF_MS) wifiDown();
+ #endif
+     // A host that never sends the closing SET_SEND_UID: the burst ends when
+     // the UART goes quiet.
+diff --git a/elrs-espnow-bridge/test/test_radiosw.cpp b/elrs-espnow-bridge/test/test_radiosw.cpp
+new file mode 100644
+index 0000000..622b98b
+--- /dev/null
++++ b/elrs-espnow-bridge/test/test_radiosw.cpp
+@@ -0,0 +1,40 @@
++// PC test : g++ -std=c++14 -I lib/radiosw -I lib/msp test/test_radiosw.cpp lib/msp/msp.cpp lib/msp/crc.cpp -o t && ./t
++#include "radiosw.h"
++#include <assert.h>
++#include <stdio.h>
++#include <string.h>
++#include <vector>
++using namespace radiosw;
++
++static std::vector<uint8_t> msp(uint16_t fn, std::vector<uint8_t> p) {
++    std::vector<uint8_t> f = {'$', 'X', '<', 0, (uint8_t)fn, (uint8_t)(fn >> 8), (uint8_t)p.size(), (uint8_t)(p.size() >> 8)};
++    f.insert(f.end(), p.begin(), p.end());
++    uint8_t c = 0; for (size_t i = 3; i < f.size(); i++) c = crc8(c, f[i]);
++    f.push_back(c); return f;
++}
++int main() {
++    // trame réelle d'ELRS (devBackpack.cpp : état, délai sur 2 octets)
++    auto on = msp(0x0305, {1, 0, 0}), off = msp(0x0305, {0, 0, 0});
++    assert(parse(on.data(), on.size()) == 1 && parse(off.data(), off.size()) == 0);
++    auto late = msp(0x0305, {1, 30, 0}); assert(parse(late.data(), late.size()) == 1);   // délai DVR réglé : même inter
++    auto tlm = msp(0x0011, {1, 0, 0}); assert(parse(tlm.data(), tlm.size()) == -1);      // télémétrie : pas un inter
++    auto bad = on; bad[8] ^= 1; assert(parse(bad.data(), bad.size()) == -1);             // somme fausse
++    assert(parse(on.data(), on.size() - 1) == -1 && parse(nullptr, 0) == -1);            // tronquée, vide
++    auto lie = on; lie[6] = 200; assert(parse(lie.data(), lie.size()) == -1);            // taille annoncée trop grande
++    auto resp = on; resp[2] = '>'; assert(parse(resp.data(), resp.size()) == -1);
++    auto empty = msp(0x0305, {}); assert(parse(empty.data(), empty.size()) == -1);
++
++    uint8_t u[6];
++    assert(parseUid("ab12cd34ef56", u) && u[0] == 0xaa && u[1] == 0x12 && u[5] == 0x56);   // bit multicast retiré
++    assert(!parseUid("ab12cd34ef5", u) && !parseUid("ab12cd34ef567", u) && !parseUid("000000000000", u) && !parseUid("xb12cd34ef56", u) && !parseUid("", u));
++
++    Switch s;
++    assert(s.feed(1, 1000) && !s.feed(1, 1002) && !s.feed(1, 1100));      // copies écartées
++    assert(s.feed(0, 1150) && !s.feed(0, 1151) && s.feed(1, 1300));       // aller-retour rapide : trois vraies bascules
++    assert(s.count == 3 && s.missed == 0);
++    assert(s.feed(1, 5000) && s.missed == 1 && s.count == 4);             // le retour n'a pas été entendu
++    assert(!s.feed(-1, 6000) && s.count == 4);
++    Switch w; w.last = 1; w.lastAt = 0xFFFFFF00u; assert(!w.feed(1, 10)); // horloge millis() qui repasse à zéro
++    s.reset(); assert(s.count == 0 && s.last == -1);
++    puts("radiosw : OK");
++}
