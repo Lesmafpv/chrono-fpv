@@ -14,7 +14,7 @@ Correctif pour le boîtier 2 cartes en Bluetooth. En câble USB, rien ne change.
 - Bluetooth : une commande envoyée au boîtier pouvait parfois se perdre.
 
 **Amélioré**
-- Mises à jour par Bluetooth de la C5 et du pont XIAO bien plus rapides.
+- **Mises à jour par Bluetooth bien plus rapides : au moins 65 % de temps en moins.** Le pont XIAO se met à jour en moins d'une minute, au lieu d'environ 3 minutes. La C5 en profite aussi.
 - La version du pont installée est affichée, et vérifiée à la fin de la mise à jour.
 
 **À faire si tu as le boîtier 2 cartes**
