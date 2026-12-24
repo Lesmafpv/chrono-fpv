@@ -5,7 +5,7 @@ Le détail technique est dans `CHANGELOG.md`.
 
 ---
 
-## Chrono FPV – Version 1.0.1 (en préparation)
+## Chrono FPV – Version 1.0.1 (24/12/2026)
 
 Correctif pour le boîtier 2 cartes en Bluetooth. En câble USB, rien ne change.
 
