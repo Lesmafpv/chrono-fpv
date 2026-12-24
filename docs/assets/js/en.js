@@ -240,7 +240,7 @@ window.CF_EN = {
  "t237": "What’s new",
  "t238": "Published versions are read straight from GitHub. Anything still being tested is marked as such.",
  "t239": "Released",
- "t240": "1.0",
+ "t240": "1.0.1",
  "t241": "Available version, ready to download now.",
  "t242": "Download the APK",
  "t243": "In progress",

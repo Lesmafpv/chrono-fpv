@@ -1,5 +1,20 @@
 [
  {
+  "tag_name": "v1.0.1",
+  "name": "Chrono FPV 1.0.1",
+  "prerelease": false,
+  "draft": false,
+  "published_at": "2026-12-24T09:05:58Z",
+  "body": "## Chrono FPV 1.0.1\r\n\r\nCorrectif pour le boîtier 2 cartes en Bluetooth. En câble USB, rien ne change.\r\n\r\n**Corrections**\r\n\r\n- **Mise à jour par Bluetooth** : elle pouvait échouer avec le message « empreinte différente ». C'est corrigé avec le nouveau pont XIAO v13.\r\n- Une commande envoyée au boîtier en Bluetooth pouvait parfois se perdre.\r\n\r\n**Amélioré**\r\n\r\n- **Mises à jour par Bluetooth bien plus rapides : au moins 65 % de temps en moins.** Le pont XIAO se met à jour en moins d'une minute, au lieu d'environ 3 minutes. La C5 en profite aussi.\r\n- La version du pont installée est affichée, et vérifiée à la fin de la mise à jour.\r\n\r\n**À faire si tu as le boîtier 2 cartes.** Installe une fois le pont XIAO v13 par USB, boîtier éteint : *Réglages › Matériel et firmware › Mettre à jour un firmware*. Les mises à jour suivantes pourront se faire en Bluetooth, à la nouvelle vitesse. Si tu viens de la 1.0, la C5 n'a pas besoin de mise à jour.\r\n\r\n**À savoir.** Tes pilotes, ton historique, tes réglages et tes gates sont conservés.\r\n\r\n**Installation et sources**\r\n- L'appli te proposera la mise à jour. Première installation : télécharge `Chrono-FPV-1.0.1.apk`, ouvre-le sur ton téléphone (Android 8.0 ou plus récent) et accepte l'installation.\r\n- Le code source est dans ce dépôt, firmwares modifiés compris (dossier `sources`).\r\n- Site : https://lesmafpv.github.io/chrono-fpv/\r\n\r\nMerci à Louis Hitchcock, auteur de FPVGate C5MK.\r\n\r\n---\r\n\r\n**English**\r\n\r\nFix for the 2-board box over Bluetooth. Nothing changes with a USB cable.\r\n\r\n**Fixes**\r\n\r\n- **Updates over Bluetooth** could fail with a checksum error (“empreinte différente”). Fixed with the new XIAO bridge v13.\r\n- A command sent to the box over Bluetooth could sometimes be lost.\r\n\r\n**Improved**\r\n\r\n- **Much faster Bluetooth updates: at least 65% less time.** The XIAO bridge now updates in under a minute, instead of about 3 minutes. The C5 benefits too.\r\n- The installed bridge version is shown, and checked at the end of the update.\r\n\r\n**If you have the 2-board box:** install XIAO bridge v13 once over USB, with the box switched off: *Settings › Hardware and firmware › Update a firmware*. Later updates can use Bluetooth, at the new speed. If you come from 1.0, the C5 doesn't need an update.\r\n\r\n**Good to know.** Your pilots, history, settings and gates are kept.\r\n\r\n**Install and source**\r\n- The app will offer the update. First install: download `Chrono-FPV-1.0.1.apk`, open it on your phone (Android 8.0 or later) and allow the installation.\r\n- The source code is in this repository, including the modified firmwares (`sources` folder).\r\n\r\nThanks to Louis Hitchcock, author of FPVGate C5MK.",
+  "assets": [
+   {
+    "name": "Chrono-FPV-1.0.1.apk",
+    "size": 15960048,
+    "browser_download_url": "https://github.com/Lesmafpv/chrono-fpv/releases/download/v1.0.1/Chrono-FPV-1.0.1.apk"
+   }
+  ]
+ },
+ {
   "tag_name": "v1.0",
   "name": "Chrono FPV 1.0",
   "prerelease": false,
